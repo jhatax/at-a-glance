@@ -75,7 +75,7 @@ test('unrelated or incomplete messages do not start climate/location polling', a
   assert.deepEqual(harness.messages, [{ SYNC: 1 }]);
 });
 
-test('a repeated SYNC acknowledgment resends the cached pair through the climate queue', async () => {
+test('a repeated SYNC acknowledgment resends the cached pair through the request chain', async () => {
   const harness = createHarness({
     savedSettings: JSON.stringify({ WEATHER_UPDATE_MINUTES: 30 }),
   });
@@ -167,6 +167,45 @@ test('saving the same interval resends cached data without replacing the timer',
   assert.equal(harness.timers.size, 1);
   assert.equal(harness.timers.get(timer[0]), timer[1]);
   assert.deepEqual(harness.messages.at(-1), cached);
+});
+
+test('settings saves remain ordered while an earlier save retries', async () => {
+  const harness = createHarness({ autoAcknowledge: false });
+  await harness.sync();
+  await harness.settleMessage();
+  await harness.completeRefresh();
+  await harness.settleMessage();
+
+  const displayModeKey = harness.messageKeys.DISPLAY_MODE;
+  const sentDisplayModes = () =>
+    harness.messages
+      .filter((payload) => displayModeKey in payload)
+      .map((payload) => payload[displayModeKey]);
+
+  harness.emit('webviewclosed', {
+    response: JSON.stringify({ WEATHER_UPDATE_MINUTES: 15, DISPLAY_MODE: 1 }),
+  });
+  await settlePromises();
+  await harness.settleMessage(false);
+
+  harness.emit('webviewclosed', {
+    response: JSON.stringify({ WEATHER_UPDATE_MINUTES: 15, DISPLAY_MODE: 2 }),
+  });
+  await settlePromises();
+  assert.deepEqual(sentDisplayModes(), [1]);
+  assert.equal(harness.pendingSends.length, 0);
+
+  await harness.fireTimer(1000);
+  assert.deepEqual(sentDisplayModes(), [1, 1]);
+  await harness.settleMessage(); // The older settings save succeeds.
+  await harness.settleMessage(); // Its cached replay completes before the newer save.
+  assert.deepEqual(sentDisplayModes(), [1, 1, 2]);
+
+  await harness.settleMessage(); // The newer settings save succeeds.
+  await harness.settleMessage(); // Its cached replay completes.
+  assert.deepEqual(sentDisplayModes(), [1, 1, 2]);
+  assert.equal(harness.pendingSends.length, 0);
+  assert.equal(harness.timers.size, 1);
 });
 
 test('closing configuration without saving leaves the refresh timer unchanged', async () => {

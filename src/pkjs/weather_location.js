@@ -8,16 +8,14 @@ const location_request_options = {
   enableHighAccuracy: false,
 };
 
-function createRefreshController(updateClimateLocation, updateUser) {
+function createRefreshController(requestQ, sendPayload) {
   var waitInterval = -1;
   var waitTimeoutHandle = null;
   var lastKnownLocation = null;
   var lastKnownLookup = null;
   var lastKnownClimate = null;
-  var requestChain = new ClimateLocationRequestQueue();
-  var sendUserMsg = updateUser;
 
-  if (!updateClimateLocation || typeof updateClimateLocation !== 'function') {
+  if (!sendPayload || typeof sendPayload !== 'function') {
     throw new Error('Refresh controller requires weather and location sender to watchface');
   }
 
@@ -156,16 +154,16 @@ function createRefreshController(updateClimateLocation, updateUser) {
     lastKnownLookup = null;
     lastKnownClimate = null;
     return new Promise((resolve) =>
-      updateClimateLocation(
-        {
+      sendPayload({
+        payload: {
           TEMPERATURE: 0,
           WEATHER_CONDITION: -1,
           IS_DAY: 0,
           MAYBE_CURRENT_LOCATION: '',
         },
-        resolve,
-        resolve
-      )
+        success: resolve,
+        failure: resolve,
+      })
     );
   }
 
@@ -202,15 +200,15 @@ function createRefreshController(updateClimateLocation, updateUser) {
         // Use promise adoption to chain this promise's execution to the request for
         // location, climate, and lookup. This ensures no out of order execution.
         return new Promise((resolve) =>
-          updateClimateLocation(
-            payload,
-            () => {
+          sendPayload({
+            payload: payload,
+            success: () => {
               lastKnownClimate = cli;
               lastKnownLookup = loc;
               resolve();
             },
-            resolve
-          )
+            failure: resolve,
+          })
         );
       }
     });
@@ -245,25 +243,6 @@ function createRefreshController(updateClimateLocation, updateUser) {
     });
   }
 
-  function oneShotCachedClimateAndLocation() {
-    return new Promise((resolve) => {
-      if (lastKnownClimate && lastKnownLookup) {
-        updateClimateLocation(
-          {
-            TEMPERATURE: lastKnownClimate.TEMPERATURE,
-            WEATHER_CONDITION: lastKnownClimate.WEATHER_CONDITION,
-            IS_DAY: lastKnownClimate.IS_DAY,
-            MAYBE_CURRENT_LOCATION: lastKnownLookup,
-          },
-          resolve,
-          resolve
-        );
-      } else {
-        resolve();
-      }
-    });
-  }
-
   function scheduleNextRefresh() {
     if (waitTimeoutHandle) {
       clearTimeout(waitTimeoutHandle);
@@ -277,57 +256,63 @@ function createRefreshController(updateClimateLocation, updateUser) {
       clearTimeout(waitTimeoutHandle);
       waitTimeoutHandle = null;
     }
-    requestChain.startHere(() => {
-      return requestLocation()
-        .then((location) => {
-          return refreshClimateAndLocation(location);
-        })
-        .catch(clearClimateAndLocation)
-        .finally(scheduleNextRefresh);
-    });
+    return requestLocation()
+      .then((location) => {
+        return refreshClimateAndLocation(location);
+      })
+      .catch(clearClimateAndLocation);
   }
 
   function fetchWaitRepeat() {
-    // Check if BT connection is alive
-    if (sendUserMsg && typeof sendUserMsg === 'function') {
-      // Set max-attempts to 3
-      // If the ping fails, you still want to schedule the next refresh
-      sendUserMsg({ PING: 1 }, fetchUpdate, scheduleNextRefresh, 3);
-    } else {
-      // Possible reasons we get here:
-      // 1. First time fetching an update
-      // 2. No sendUserMsg was provided during creation
-      fetchUpdate();
-    }
+    // Start by enqueueing a sendPayload
+    // Success: resolve this promise
+    // Failure: schedule refresh
+    requestQ.enqueue(() => {
+      return new Promise((resolve, reject) => {
+        sendPayload({
+          payload: { PING: 1 },
+          success: resolve,
+          failure: reject,
+          maxAttempts: 3,
+        });
+      })
+        .then(() => {
+          return fetchUpdate();
+        })
+        .then(scheduleNextRefresh)
+        .catch(scheduleNextRefresh);
+    });
   }
 
   function kickoffUpdates(minutes) {
     var changed = waitInterval !== minutes;
     if (changed || waitTimeoutHandle === null) {
+      // Determine Location, Climate
       waitInterval = minutes;
       fetchWaitRepeat();
     } else {
-      // Interval unchanged and waitTimeoutHandle is valid
-      requestChain.startHere(oneShotCachedClimateAndLocation);
+      // Send Cached Location, Climate if available
+      requestQ.enqueue(() => {
+        if (lastKnownClimate && lastKnownLookup) {
+          return new Promise((resolve) =>
+            sendPayload({
+              payload: {
+                TEMPERATURE: lastKnownClimate.TEMPERATURE,
+                WEATHER_CONDITION: lastKnownClimate.WEATHER_CONDITION,
+                IS_DAY: lastKnownClimate.IS_DAY,
+                MAYBE_CURRENT_LOCATION: lastKnownLookup,
+              },
+              success: resolve,
+              failure: resolve,
+            })
+          );
+        }
+      });
     }
   }
 
   return kickoffUpdates;
 }
-
-class ClimateLocationRequestQueue {
-  constructor() {
-    this.chain = Promise.resolve();
-  }
-
-  startHere(runMe) {
-    this.chain = this.chain.then(() => {
-      return runMe();
-    });
-    return this.chain;
-  }
-}
-
 module.exports = {
   createRefreshController: createRefreshController,
 };

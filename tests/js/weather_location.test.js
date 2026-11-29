@@ -79,6 +79,43 @@ test('GPS failure clears the display and the next refresh recovers', async () =>
   assert.equal(harness.climateMessages.at(-1).MAYBE_CURRENT_LOCATION, 'CITY A');
 });
 
+test('a queued replay skips a cleared cache and the next scheduled refresh recovers', async () => {
+  const harness = createHarness({ autoAcknowledge: false });
+  await harness.sync();
+  await harness.settleMessage();
+  await harness.completeRefresh();
+  await harness.settleMessage();
+  const initialPayload = harness.climateMessages[0];
+
+  harness.emit('webviewclosed', {
+    response: JSON.stringify({ WEATHER_UPDATE_MINUTES: 30 }),
+  });
+  await settlePromises();
+  await harness.sync(); // Queue a replay while the cache is still populated.
+  await harness.settleMessage(); // Deliver settings, releasing the queued refresh.
+  await harness.settleMessage(); // PING succeeds.
+  harness.positions.shift().failure({ code: 1, message: 'GPS unavailable' });
+  await settlePromises();
+  await harness.settleMessage(); // Deliver unavailable data, then run the replay.
+
+  assert.deepEqual(harness.climateMessages, [
+    initialPayload,
+    { TEMPERATURE: 0, WEATHER_CONDITION: -1, IS_DAY: 0, MAYBE_CURRENT_LOCATION: '' },
+  ]);
+  assert.equal(harness.pendingSends.length, 0);
+  assert.equal(harness.timers.size, 1);
+
+  await harness.fireTimer(30 * 60 * 1000);
+  assert.deepEqual(harness.messages.at(-1), { PING: 1 });
+  await harness.settleMessage();
+  await harness.completeRefresh();
+  await harness.settleMessage();
+  assert.equal(harness.climateMessages.length, 3);
+  assert.deepEqual(harness.climateMessages.at(-1), initialPayload);
+  assert.equal(harness.pendingSends.length, 0);
+  assert.equal(harness.timers.size, 1);
+});
+
 test('weather failure clears both caches and forces a new lookup', async () => {
   const harness = createHarness();
   await harness.sync();
@@ -368,19 +405,19 @@ test('failed weather delivery is retried next cycle and only acknowledged data s
   await harness.completeRefresh();
   const payload = harness.climateMessages[0];
 
-  for (let attempt = 1; attempt <= 6; attempt++) {
+  for (let attempt = 1; attempt <= 4; attempt++) {
     await harness.settleMessage(false);
-    if (attempt < 6) {
+    if (attempt < 4) {
       await harness.fireTimer(attempt * 1000);
     }
   }
-  assert.equal(harness.climateMessages.length, 6);
+  assert.equal(harness.climateMessages.length, 4);
   assert.equal(harness.pendingSends.length, 0);
 
   await harness.fireTimer(15 * 60 * 1000);
   await harness.settleMessage(); // The next PING succeeds.
   await harness.completeRefresh();
-  assert.equal(harness.climateMessages.length, 7);
+  assert.equal(harness.climateMessages.length, 5);
   assert.deepEqual(harness.climateMessages.at(-1), payload);
   await harness.settleMessage(); // Cache advances only after this acknowledgment.
 
@@ -388,7 +425,7 @@ test('failed weather delivery is retried next cycle and only acknowledged data s
   assert.equal(harness.positions.length, 0);
   await harness.settleMessage();
   await harness.completeRefresh(originalLocation, null);
-  assert.equal(harness.climateMessages.length, 7);
+  assert.equal(harness.climateMessages.length, 5);
   assert.equal(harness.pendingSends.length, 0);
   assert.equal(harness.timers.size, 1);
 });

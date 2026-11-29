@@ -42,16 +42,16 @@ void test_comms__open_retries(
   test_pebble.open_result = APP_MSG_BUSY;
   initialize_inbox_outbox(&retry_timer);
   cl_assert(test_pebble.opens == 1 && test_active_timers() == 1);
-  for (unsigned attempt = 2; attempt <= 6; ++attempt) {
+  for (unsigned attempt = 2; attempt <= 4; ++attempt) {
     cl_assert_equal_i(attempt * 1000, test_next_timer_delay());
     test_fire_timer();
     cl_assert_equal_i(attempt, test_pebble.opens);
-    cl_assert_equal_i((attempt < 6), test_active_timers());
+    cl_assert_equal_i((attempt < 4), test_active_timers());
   }
   // Exhaustion stops. A later initialization starts a fresh bounded sequence.
   test_pebble.open_result = APP_MSG_OK;
   initialize_inbox_outbox(&retry_timer);
-  cl_assert(test_pebble.opens == 7 && !test_active_timers());
+  cl_assert(test_pebble.opens == 5 && !test_active_timers());
 #ifdef PBL_HEALTH
   // Thirteen seven-byte tuple headers, one count byte, 69 value bytes.
   cl_assert_equal_i(161, test_pebble.inbox_size);
@@ -83,13 +83,13 @@ void test_comms__sync_failure_paths(
     unsigned begins, writes, sends;
   } scenarios[] = {
       [NO_CONNECTION] = {"no connection", 0, 0, 0},
-      [BEGIN_BUSY] = {"outbox begin busy", 6, 0, 0},
-      [NULL_OUTBOX] = {"missing outbox iterator", 6, 0, 0},
-      [WRITE_FULL] = {"dictionary full", 6, 6, 0},
-      [SEND_BUSY] = {"outbox send busy", 6, 6, 6},
-      [ACK_TIMEOUT] = {"delivery acknowledgment timeout", 6, 6, 6},
+      [BEGIN_BUSY] = {"outbox begin busy", 4, 0, 0},
+      [NULL_OUTBOX] = {"missing outbox iterator", 4, 0, 0},
+      [WRITE_FULL] = {"dictionary full", 4, 4, 0},
+      [SEND_BUSY] = {"outbox send busy", 4, 4, 4},
+      [ACK_TIMEOUT] = {"delivery acknowledgment timeout", 4, 4, 4},
   };
-  // Each transport failure must use the same six-attempt budget.
+  // Each transport failure must use the same four-attempt budget.
   for (size_t failure = 0; failure < ARRAY_LENGTH(scenarios); ++failure) {
     test_context("sync failure=%s", scenarios[failure].name);
     WatchfaceSettings settings;
@@ -115,7 +115,7 @@ void test_comms__sync_failure_paths(
     }
     receive_sync(&settings);
     if (failure == ACK_TIMEOUT) outbox_failed_callback(NULL, APP_MSG_SEND_TIMEOUT, &settings);
-    for (unsigned attempt = 1; attempt < 6; ++attempt) {
+    for (unsigned attempt = 1; attempt < 4; ++attempt) {
       cl_assert(test_active_timers() == 1 && retry_timer);
       cl_assert_equal_i(attempt * 1000, test_next_timer_delay());
       test_fire_timer();
@@ -160,7 +160,7 @@ void test_comms__resync_replaces_retry(
   cl_assert_equal_i(2000, test_next_timer_delay());
   receive_sync(&settings);
   cl_assert(test_pebble.cancellations == 1 && test_next_timer_delay() == 1000);
-  for (unsigned attempt = 1; attempt < 6; ++attempt) test_fire_timer();
+  for (unsigned attempt = 1; attempt < 4; ++attempt) test_fire_timer();
   cl_assert(!retry_timer && !test_active_timers());
   // Phone-app resync remains available after exhaustion.
   test_pebble.connected = true;

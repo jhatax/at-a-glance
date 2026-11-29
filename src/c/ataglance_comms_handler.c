@@ -25,7 +25,7 @@
 #define APP_MESSAGE_OUTBOX_SIZE 64
 
 #define MESSAGE_SEND_RETRY_MS 1000
-#define MAX_ATTEMPTS 6
+#define MAX_ATTEMPTS 4
 
 static uint8_t s_weather_sync_attempts = 0;
 static AppTimer** s_retry_timer = NULL;

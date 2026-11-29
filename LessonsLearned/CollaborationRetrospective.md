@@ -1,10 +1,12 @@
 # Collaboration retrospective
 
+Retain established context and passing evidence. Repeat work only when changes or new evidence warrant it. Judge edge cases against normal use, likely consequences, and accepted recovery.
+
 Teamwork. Agreed November 25, 2026, after reviewing the November 23–25 watchface work.
 
 The native suite passed functional checks while unnecessary boundaries, repeated compilation, and unclear terminology obscured its flow. Completion requires architectural review as well as passing tests. Learning and useful refinement remain valuable parts of the work.
 
-## Twelve rules
+## Rules
 
 1. **Comprehension is a design invariant:** Manoj must understand, maintain, and explain the whole system six months later. Delegation preserves this requirement.
 2. Start tooling design with the operator's normal workflow and required output. Before coding, confirm the intended change, tests, expected output, interaction model, defaults, and integration with existing tooling. Settle ownership and terminology.
@@ -12,12 +14,11 @@ The native suite passed functional checks while unnecessary boundaries, repeated
 4. Show one complete execution path before generalizing or adding extension points.
 5. Repeated confusion triggers design review before more explanation or documentation.
 6. Trace actual callers before declaring a convention necessary.
-7. Validate findings against reachable triggers, consequences, and accepted recovery behavior.
-8. Measure total operator and developer effort: execution, diagnosis, repair, learning, and maintenance.
-9. Build experimental machinery for reuse in implementation and extension; carry proven machinery forward.
-10. Challenge instructions when they conflict with the user's stated goal.
-11. Preserve documentation contracts alongside implementation and test evidence.
-12. Stop adding machinery when its measurable benefit is negligible.
+7. Measure total operator and developer effort: execution, diagnosis, repair, learning, and maintenance.
+8. Build experimental machinery for reuse in implementation and extension; carry proven machinery forward.
+9. Challenge instructions when they conflict with the user's stated goal.
+10. Preserve documentation contracts alongside implementation and test evidence.
+11. Stop adding machinery when its measurable benefit is negligible.
 
 ## Other agreements
 

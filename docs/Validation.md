@@ -75,7 +75,7 @@ To run only the climate/location tests:
 node --test tests/js/weather_location.test.js
 ```
 
-The tests use Node's built-in test runner and one shared harness in `tests/js/harness.js`. Each test gets an isolated environment running the production entry point, refresh controller, and message queues. The harness supplies Pebble events, storage, geolocation, network responses, message sends, and timers; Clay is stubbed. Tests cover startup SYNC, saved intervals, PKJS cadence timers, PING-gated acquisition, fresh climate fetches, location reuse, changed-field delivery, acknowledged caches, failures, timeouts, and late responses. Native C tests cover the watch's startup reply and retry decisions. Use the emulator or phone companion to validate actual AppMessage delivery.
+The tests use Node's built-in test runner and one shared harness in `tests/js/harness.js`. Each test gets an isolated environment running the production entry point, shared request queue, retry sender, and refresh controller. The harness supplies Pebble events, storage, geolocation, network responses, message sends, and timers; Clay is stubbed. Tests cover startup SYNC, saved intervals, settings-save order through retries, PKJS cadence timers, PING-gated acquisition, fresh climate fetches, location reuse, changed-field delivery, acknowledged caches, replay after cache clearing, failures, timeouts, and late responses. Native C tests cover the watch's startup reply and retry decisions. Use the emulator or phone companion to validate actual AppMessage delivery.
 
 ## Operator Evidence Review Expectations
 
@@ -184,7 +184,7 @@ Use [SettingsandConfiguration](SettingsandConfiguration.md) for the message-key 
 
 Key `10005` changes the watch’s persisted interval only. Change the interval through Clay to exercise PKJS scheduling, then restart the phone companion to check restoration from saved Clay settings. Restart the watchface separately to check its persisted copy.
 
-Check startup synchronization with the phone app disconnected: C must skip the outbox and count disconnected checks toward its six-attempt limit. Reconnect during retries and confirm the next attempt sends SYNC. Exhaustion ends that sync attempt.
+Check startup synchronization with the phone app disconnected: C must skip the outbox and count disconnected checks toward its four-attempt limit. Reconnect during retries and confirm the next attempt sends SYNC. Exhaustion ends that sync attempt.
 
 After synchronization, disconnect before a scheduled PKJS check. Three failed PING sends must skip GPS and network acquisition, preserve visible data, and schedule another check after the selected interval. Reconnect and confirm acquisition resumes.
 
@@ -200,7 +200,7 @@ pebble send-app-message --emulator emery --int 10002=0 10003=-1 10004=0 --string
 
 Confirm that palette and unit changes preserve received weather and location. The combined unavailable payload must show unavailable weather and `---` for location. A partial weather packet must invalidate prior weather.
 
-Manual messages exercise C ingress; use the phone companion to check coordinated acquisition, failure, timeout, and late-response handling. At unchanged coordinates, change weather and confirm all three climate fields are sent without the unchanged location. Unchanged results must produce no data message. Failed data delivery must not advance the caches; the next acquisition must be able to resend the changes. Move beyond the coordinate tolerance and confirm a new lookup and location send, even when the returned name is unchanged.
+Manual messages exercise C ingress; use the phone companion to check coordinated acquisition, failure, timeout, and late-response handling. At unchanged coordinates, change weather and confirm all three climate fields are sent without the unchanged location. Unchanged results must produce no data message. Failed data delivery must stop after four total attempts and must not advance the caches; the next acquisition must be able to resend the changes. Move beyond the coordinate tolerance and confirm a new lookup and location send, even when the returned name is unchanged.
 
 To verify the [refresh-order invariant](SettingsandConfiguration.md#weather-scheduling-and-delivery), delay acknowledgment of an unavailable payload and queue another refresh or cached replay. Confirm the next queued operation waits until that send succeeds or exhausts retries. Repeat with a valid-data send and a cached replay awaiting acknowledgment. Check that an older unavailable update cannot clear data from a later refresh and that the next cadence timeout is scheduled after the acquisition and send outcome settle.
 
@@ -219,7 +219,7 @@ pebble send-app-message --emulator emery --int 10021=0
 
 #### Refresh Interval Changes
 
-Change the interval through Clay and confirm a connectivity probe starts immediately. After acquisition settles, confirm the next timeout uses the new interval. Save the same interval again and confirm cached weather and location are resent without replacing the active cadence timeout. Cancel configuration and confirm polling stays unchanged.
+Change the interval through Clay and confirm settings delivery precedes the queued connectivity probe and refresh. After acquisition settles, confirm the next timeout uses the new interval. Save the same interval again and confirm cached weather and location are resent without replacing the active cadence timeout. Cancel configuration and confirm polling stays unchanged.
 
 #### System Time Format
 

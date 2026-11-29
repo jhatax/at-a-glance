@@ -122,7 +122,7 @@ PKJS owns the refresh loop. It waits for startup synchronization, restores the s
 
 ```text
 src/pkjs/index.js ready
-  -> enqueue SYNC=1 through the settings/control queue
+  -> enqueue SYNC=1 delivery on requestQ through sendPayload
 
 AppMessage inbox handler in ataglance_comms_handler.c
   -> respond_to_sync(context)
@@ -136,8 +136,9 @@ src/pkjs/index.js appmessage handler
   -> receive SYNC=1 from C
   -> read and validate the saved Clay interval
   -> kickoffUpdates(minutes)
+       -> enqueue the probe and refresh on requestQ
        -> probe connectivity with PING=1
-       -> on send success, queue location and climate acquisition
+       -> on send success, acquire location and climate
        -> send changed fields, or all unavailable fields on acquisition failure
        -> wait for send success or exhausted retries
        -> schedule the next check before the next queued operation starts
@@ -145,10 +146,12 @@ src/pkjs/index.js appmessage handler
 
 src/pkjs/index.js webviewclosed handler
   -> Clay saves the submitted settings in localStorage
-  -> normalize and enqueue settings
+  -> normalize settings and enqueue delivery on requestQ through sendPayload
   -> kickoffUpdates(minutes)
-       -> changed interval starts a probe
-       -> unchanged interval with an active timeout queues available cached data for replay
+       -> changed interval enqueues a probe and refresh
+       -> unchanged interval with an active timeout enqueues cached replay
+            -> check cache availability when the replay starts
+            -> complete without sending if the cache is empty
 
 C receives a changed WEATHER_UPDATE_MINUTES
   -> persist the accepted value
@@ -392,15 +395,14 @@ The steps module demonstrates the intended boundary:
 ### AppMessage sends
 
 - PKJS announces readiness with `SYNC=1`; C replies with `SYNC=1` after watchface creation and AppMessage opening.
-- PKJS uses two independent serialized queues: settings/control and climate/location.
-- Each queue retries messages independently, with a per-message attempt limit.
-- Climate retries do not block the settings/control queue.
+- `index.js` owns one shared request queue for startup `SYNC`, settings delivery, climate/location refreshes, and cached replay.
+- Each queued operation calls `sendPayload` directly and waits for delivery success or exhausted retries. Retries remain in that operation.
 
 [SettingsandConfiguration](SettingsandConfiguration.md) owns Clay field mapping, explicit message-key IDs, retry limits, PKJS normalization, and persistence rules.
 
 ### Climate-specific transport behavior
 
-- `weather_location.js` serializes acquisition, delivery, unavailable updates, and cached replay through one Promise chain. Each operation waits for delivery to succeed or exhaust retries before the next starts. This preserves refresh order through the phone-to-watch boundary.
+- `weather_location.js` submits refreshes and cached replay to the shared request queue. A refresh includes the connectivity probe, acquisition, delivery, unavailable updates, and scheduling the next check. Cached replay checks and reads the cache when its queued function starts. This preserves refresh order through the phone-to-watch boundary.
 - [SettingsandConfiguration](SettingsandConfiguration.md#weather-scheduling-and-delivery) defines connectivity probes, changed-field payloads, acknowledged caches, invalidation, and request timeouts.
 - C accepts weather and location independently. `climate.c` owns both source states and their text layers. Empty or malformed location data renders `---`; a repaint without a location tuple preserves the buffer.
 - `TEMPERATURE` arrives in Celsius tenths and is rendered according to settings. `WEATHER_CONDITION` and `IS_DAY` select the condition glyph.

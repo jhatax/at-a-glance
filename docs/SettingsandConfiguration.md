@@ -39,9 +39,8 @@ Weather, location, and one-shot health overrides are transient AppMessage data. 
 | --- | --- |
 | `package.json` | Explicit `messageKeys` numeric IDs and generated symbols |
 | `src/pkjs/config.json` | Clay settings page fields, labels, options, capability filters, and form defaults |
-| `src/pkjs/index.js` | Clay result parsing, settings normalization, health capability checks, and startup synchronization |
+| `src/pkjs/index.js` | Clay result parsing, settings normalization, health capability checks, startup synchronization, the shared request queue, and per-message delivery retries |
 | `src/pkjs/weather_location.js` | Refresh scheduling, connectivity probes, serialized acquisition, location reuse, and changed-field payloads |
-| `src/pkjs/app_message_queue.js` | Serialized sends and bounded retries for each queue |
 | `src/modules/settings.h` | Runtime setting enums, defaults, validation macros, and `WatchfaceSettings` shape |
 | `src/modules/settings.c` | Defaults application, persisted read/write, and persisted-value sanitization |
 | `src/c/ataglance.c` | Settings loading, service subscriptions, and AppMessage callback registration |
@@ -62,7 +61,8 @@ Pebble showConfiguration event
   -> webviewclosed event
   -> clay.getSettings(e.response)
   -> PKJS normalizes settings, including the weather interval
-  -> settings/control queue
+  -> enqueue settings delivery on requestQ
+  -> sendPayload({ payload: dict })
   -> Pebble.sendAppMessage(dict)
 ```
 
@@ -95,24 +95,33 @@ PKJS computes `STEPS_GOAL` when active-watch information identifies a non-Aplite
 
 PKJS owns the weather schedule. Clay offers `15`, `30`, `45`, and `60` minutes. PKJS parses saved or submitted values, defaults unparseable values to 15, and clamps the result to 15–60. C persists its own copy, accepts only the four supported intervals, and retains its current value when a live update is invalid.
 
+## PKJS Message Delivery
+
+One shared `requestQ` in `src/pkjs/index.js` orders startup `SYNC`, settings delivery, climate/location refreshes, and cached replay. Each queued function starts when the previous operation completes. It returns a Promise covering its asynchronous work, including delivery retries; an empty cached replay returns normally without sending.
+
+`sendPayload(message)` wraps `Pebble.sendAppMessage` and owns each message's retry count and timer. Retries stay within the current queued operation. Delivery success or final failure completes that operation before the next starts, preserving settings-save order as well as refresh order.
+
+Settings, startup `SYNC`, climate updates, unavailable updates, and cached replay use at most four total attempts: the initial send and three retries after delays of one, two, and three seconds. `PING` uses three total attempts, with retry delays of one and two seconds. Delivery success calls `message.success`; exhaustion calls `message.failure`, when provided.
+
 ## Weather Scheduling And Delivery
 
 Data accuracy requires refresh operations to complete in request order. The Promise chain includes acquisition, changed-data delivery, unavailable delivery, and cached replay. Each queued operation waits for prior sends to succeed or exhaust their retries before starting. This prevents an older unavailable update from clearing newer weather and location data.
 
 ### Startup synchronization
 
-- On `ready`, PKJS sends `SYNC=1` through the settings/control queue.
+- On `ready`, PKJS enqueues `SYNC=1` delivery through `sendPayload`.
 - C creates the watchface before registering callbacks and opening AppMessage. On receipt of `SYNC`, C replies with `SYNC=1` and continues parsing other tuples.
-- C checks the phone app connection before each reply attempt. Disconnected checks and failed sends share a limit of six attempts, with retry delays of one through five seconds. Successful delivery resets retry state; exhaustion ends the sync attempt.
+- C checks the phone app connection before each reply attempt. Disconnected checks and failed sends share a limit of four total attempts, with retry delays of one, two, and three seconds. Successful delivery resets retry state; exhaustion ends the sync attempt.
 - After startup sync exhausts its attempts, resync from the phone app to start another attempt.
 - On receipt of C’s `SYNC=1`, PKJS reads `clay-settings` from local storage, validates `WEATHER_UPDATE_MINUTES`, and calls `kickoffUpdates(minutes)`. Missing, malformed, or unparseable saved settings use 15 minutes.
 
 ### Refresh scheduling
 
-- Startup and interval changes start a connectivity probe immediately. PKJS sends `PING=1` through the control queue, allowing three total attempts with retry delays of one and two seconds. Its send-success callback starts acquisition; C sends no application-level PING reply.
+- Startup and interval changes enqueue a connectivity probe and refresh. When the operation starts, PKJS sends `PING=1` through `sendPayload`, allowing three total attempts with retry delays of one and two seconds. Successful delivery starts acquisition; C sends no application-level PING reply.
 - Failed probes skip acquisition and schedule the next check after the selected interval. Existing watch data remains visible.
 - PKJS schedules the next check with one timeout after the acquisition chain settles. Both changed-data and unavailable-message sends remain in the chain until delivery succeeds or retries are exhausted.
-- A changed interval starts a new probe; acquisition clears the prior timeout. The next timeout uses the new interval. With an unchanged interval and an active timeout, `kickoffUpdates()` resends the cached pair, when available, and leaves the timeout in place. With no active timeout, it starts a probe.
+- A changed interval enqueues a new probe and refresh; acquisition clears the prior timeout. The next timeout uses the new interval. With no active timeout, `kickoffUpdates()` also enqueues a probe and refresh.
+- With an unchanged interval and an active timeout, `kickoffUpdates()` enqueues a cached replay and leaves the timeout in place. The queued function checks cache availability when it starts. An empty cache completes without sending; a populated cache sends the pair and waits for the delivery outcome.
 
 ### Acquisition and delivery
 

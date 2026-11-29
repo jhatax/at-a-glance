@@ -107,10 +107,7 @@ function createHarness({ savedSettings = null, autoAcknowledge = true } = {}) {
     if (name === './config.json') {
       return require('../../src/pkjs/config.json');
     }
-    assert.ok(
-      name === './app_message_queue' || name === './weather_location',
-      `Unexpected dependency: ${name}`
-    );
+    assert.equal(name, './weather_location', `Unexpected dependency: ${name}`);
     if (!modules.has(name)) {
       const filename = join(pkjsPath, name + '.js');
       const module = { exports: {} };

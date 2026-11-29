@@ -52,12 +52,13 @@ package.json
 |               - Clay bootstrap                    - generated message key symbols
 |               - startup SYNC and saved interval restoration
 |               - health gating and settings/control sends
+|               - requestQ orders startup, settings, refreshes, and cached replay
+|               - sendPayload wraps all PKJS sends with bounded retries
 |               src/pkjs/weather_location.js
 |               - cadence timer and PING probes
-|               - one Promise chain for acquisition, delivery, and cached replay
+|               - queued refresh covers PING, acquisition, delivery, and scheduling
+|               - cached replay checks and reads the cache when its turn starts
 |               - changed-field and unavailable payloads
-|               src/pkjs/app_message_queue.js
-|               - independent control and climate queues with bounded retries
 V               ────────────────────────────────────────────────────────────────────
 wscript
 - source globs -  JS bundle
@@ -152,7 +153,7 @@ substratum_computations.c ──────────────────
 ────────────────────────────────────────────────────────────────────────────
 ```
 
-The PKJS request chain preserves refresh order through acquisition and send completion, including unavailable updates and cached replay. [SettingsandConfiguration](SettingsandConfiguration.md#weather-scheduling-and-delivery) owns this data-accuracy invariant.
+The shared PKJS request queue preserves settings-save and refresh order through send completion, including unavailable updates and cached replay. [SettingsandConfiguration](SettingsandConfiguration.md#pkjs-message-delivery) owns the ordering and delivery contract.
 
 ### Header groups
 

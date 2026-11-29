@@ -2,7 +2,6 @@
 var Clay = require('@rebble/clay');
 var clayConfig = require('./config.json');
 var messageKeys = require('message_keys');
-var createAppMessageQueue = require('./app_message_queue').createAppMessageQueue;
 var createRefreshController = require('./weather_location').createRefreshController;
 
 const STEPS_GOAL_MIN = 4000;
@@ -15,15 +14,53 @@ const WEATHER_UPDATE_MINUTES_DEFAULT = 15;
 // Max-update interval is 6-hours
 const WEATHER_UPDATE_MINUTES_MIN = 15;
 const WEATHER_UPDATE_MINUTES_MAX = 60;
-function sendPebbleMessage(payload, success, failure) {
-  Pebble.sendAppMessage(payload, success, failure);
+
+// Message delivery robustness
+const APP_MESSAGE_RETRY_DELAY_MS = 1 * 1000;
+const APP_MESSAGE_MAX_ATTEMPTS = 4;
+
+var clay = new Clay(clayConfig, null, { autoHandleEvents: false });
+
+class MessageQueue {
+  constructor() {
+    this.Q = Promise.resolve();
+  }
+
+  enqueue(visitItem) {
+    this.Q = this.Q.then(() => {
+      return visitItem();
+    });
+    return this.Q;
+  }
 }
 
-var updateUser = createAppMessageQueue(sendPebbleMessage);
-var updateClimateLocation = createAppMessageQueue(sendPebbleMessage);
-var clay = new Clay(clayConfig, null, { autoHandleEvents: false });
-var kickoffUpdates = createRefreshController(updateClimateLocation, updateUser);
-var health_capable = supportsHealth();
+var requestQ = new MessageQueue();
+var kickoffUpdates = createRefreshController(requestQ, sendPayload);
+
+function sendPayload(message) {
+  if (!message || !message.payload) {
+    message.failure();
+    return;
+  }
+
+  if (!message.attempts || isNaN(parseInt(message.attempts))) {
+    message.attempts = 0;
+  }
+  if (!message.maxAttempts || isNaN(parseInt(message.maxAttempts))) {
+    message.maxAttempts = APP_MESSAGE_MAX_ATTEMPTS;
+  }
+  ++message.attempts;
+  console.log(message.attempts + ', ' + message.maxAttempts);
+  console.log(JSON.stringify(message.payload));
+  Pebble.sendAppMessage(message.payload, message.success, (e) => {
+    if (message.attempts < message.maxAttempts) {
+      console.log('Message send failed');
+      setTimeout(() => sendPayload(message), APP_MESSAGE_RETRY_DELAY_MS * message.attempts);
+    } else if (message.failure && typeof message.failure === 'function') {
+      message.failure(e);
+    }
+  });
+}
 
 function supportsHealth() {
   var watch = Pebble.getActiveWatchInfo ? Pebble.getActiveWatchInfo() : null;
@@ -74,9 +111,7 @@ function validateWeatherUpdateMinutes(input) {
   return toReturn >= WEATHER_UPDATE_MINUTES_MIN ? toReturn : WEATHER_UPDATE_MINUTES_MIN;
 }
 
-Pebble.addEventListener('showConfiguration', function () {
-  Pebble.openURL(clay.generateUrl());
-});
+Pebble.addEventListener('showConfiguration', () => Pebble.openURL(clay.generateUrl()));
 
 Pebble.addEventListener('appmessage', (env) => {
   if (env && env.payload && env.payload.SYNC === 1) {
@@ -105,7 +140,7 @@ Pebble.addEventListener('webviewclosed', (env) => {
   // so, messageKeys.KEY_NAME
   var dict = clay.getSettings(env.response);
 
-  if (health_capable) {
+  if (supportsHealth()) {
     dict[messageKeys.STEPS_GOAL] = calculateStepsGoal(dict);
   } else {
     delete dict[messageKeys.STEPS_GOAL];
@@ -117,9 +152,19 @@ Pebble.addEventListener('webviewclosed', (env) => {
   dict[messageKeys.WEATHER_UPDATE_MINUTES] = validateWeatherUpdateMinutes(
     dict[messageKeys.WEATHER_UPDATE_MINUTES]
   );
-  updateUser(dict);
+  requestQ.enqueue(() => {
+    return new Promise((resolve) =>
+      sendPayload({ payload: dict, success: resolve, failure: resolve })
+    );
+  });
   // Update interval might have changed; so kickoff updates
   kickoffUpdates(dict[messageKeys.WEATHER_UPDATE_MINUTES]);
 });
 
-Pebble.addEventListener('ready', () => updateUser({ SYNC: 1 }));
+Pebble.addEventListener('ready', () =>
+  requestQ.enqueue(() => {
+    return new Promise((resolve) =>
+      sendPayload({ payload: { SYNC: 1 }, success: resolve, failure: resolve })
+    );
+  })
+);

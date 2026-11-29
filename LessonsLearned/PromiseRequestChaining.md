@@ -15,23 +15,23 @@ How do fresh weather, cached replay, and unavailable updates share one order fro
 ## Lessons from the watchface
 
 1. **Carry the fresh refresh through delivery.** The original fresh path did this correctly. It returned a Promise that waited for the AppMessage acknowledgment or final failure. Acknowledgment updated the cache before releasing the next operation.
-2. **Queue the replay before reading the cache.** The original replay read the old cache while a newer message awaited acknowledgment. The delivery queue sent messages in submission order, so the old replay followed the fresh update. The reproduced sequence was 20°C → 21°C → 22°C → 21°C. Another 22°C reading was then suppressed because the phone already held 22°C in its cache. Passing the replay function to the request chain deferred the cache read until its turn and changed the sequence to 20°C → 21°C → 22°C → 22°C.
-3. **Give the queue method and its stored Promise distinct names.** The first revision assigned a Promise to `this.chain` and also declared `chain()`. The instance property hid the method, so the call threw. The watchface now uses `startHere()` to append work.
+2. **Queue the replay before reading the cache.** The original replay read the old cache while a newer message awaited acknowledgment. The former delivery queue sent messages in submission order, so the old replay followed the fresh update. The reproduced sequence was 20°C → 21°C → 22°C → 21°C. Another 22°C reading was then suppressed because the phone already held 22°C in its cache. Passing the replay function to the request chain deferred the cache read until its turn and changed the sequence to 20°C → 21°C → 22°C → 22°C.
+3. **Give the queue method and its stored Promise distinct names.** The first revision assigned a Promise to `this.chain` and also declared `chain()`. The instance property hid the method, so the call threw. The watchface now uses `enqueue()` to append work and `Q` to store the Promise.
 4. **Return a Promise from the handler that should wait for it.** A `.then()` or `.catch()` handler can return a Promise and the next link waits for it. A `new Promise(executor)` executor runs immediately and JavaScript discards its return value. The nested replay wrapper resolved its inner Promise and left its outer Promise pending. One Promise tied to the delivery callbacks fixed it.
 5. **Resolve when delivery reaches a final outcome.** Calling `resolve()` immediately after `updateClimateLocation()` released the request chain as soon as the send entered the delivery queue. Passing callbacks that resolve after acknowledgment or final failure moved completion to the right point.
-6. **Complete the empty-cache branch.** If the cache is empty, there is no send and no delivery callback. Resolve immediately so the next request can start.
+6. **Check and read the cache when the replay starts.** An earlier queued refresh can clear a cache that was populated when replay was requested. Check availability inside the queued function. If the cache is empty, return normally so the next request can start. If a Promise was already created, resolve it without sending.
 7. **Let clear own and return its Promise.** Applying the replay pattern to clear was the right reuse. Both adapt the same delivery callbacks. The intermediate `clearClimateAndLocation(resolve)` signature conflicted with `.catch(clearClimateAndLocation)`, which passes the rejection reason. The final helper creates its own Promise. The rejection handler adopts it directly, and the missing-data branch uses `return clearClimateAndLocation()`. An outer wrapper that calls clear and immediately resolves would release the chain early again.
 
 ## The complete flow
 
-The request chain controls when each operation acquires data, reads the cache, or changes it. The AppMessage queue controls when prepared messages go to the watch and when delivery attempts end. The Promise returned by each operation connects those boundaries.
+The shared request queue in `index.js` orders startup synchronization, settings delivery, refreshes, and cached replay. Each operation starts acquisition, cache access, or delivery when its turn begins. `sendPayload` retries the same message within that operation. The operation's Promise waits for acknowledgment or final failure before releasing the queue. [Settings and Configuration](../docs/SettingsandConfiguration.md#pkjs-message-delivery) owns the ordering and retry contract.
 
 ```mermaid
 sequenceDiagram
     participant Q as Request chain
     participant N as GPS and HTTP
     participant C as Phone cache
-    participant D as AppMessage queue
+    participant D as Retry sender
     participant W as Watch
 
     Note over Q,W: Example order is fresh refresh, cached replay, then failed refresh
@@ -39,7 +39,7 @@ sequenceDiagram
     N-->>Q: Return both results
     Q->>C: Compare with the cache
     alt Data changed
-        Q->>D: Queue fresh fields and wait
+        Q->>D: Send fresh fields and wait
         D->>W: Attempt delivery with bounded retries
         alt Acknowledged
             D-->>Q: Success callback
@@ -53,7 +53,7 @@ sequenceDiagram
 
     Q->>C: Replay reads the cache when its turn starts
     alt Cache contains a complete pair
-        Q->>D: Queue cached pair and wait
+        Q->>D: Send cached pair and wait
         D->>W: Attempt delivery with bounded retries
         D-->>Q: Acknowledgment or final failure
     else Cache is empty
@@ -63,19 +63,19 @@ sequenceDiagram
     Q->>N: Start the next acquisition
     N-->>Q: Failure or missing data
     Q->>C: Clear coordinates, climate, and lookup
-    Q->>D: Queue unavailable payload and wait
+    Q->>D: Send unavailable payload and wait
     D->>W: Attempt delivery with bounded retries
     D-->>Q: Acknowledgment or final failure
     Note over Q: The next queued operation can start
 ```
 
-Startup sync and configuration call `kickoffUpdates()`. A changed interval or missing timer starts a connectivity probe. A successful probe queues a fresh refresh. Its `.finally(scheduleNextRefresh)` re-arms the timer after the operation finishes. A failed probe also re-arms the timer. With an unchanged interval and a set timer, kickoff queues a replay and keeps that timer. The timer can coexist with queued work, so the request chain governs ordering.
+Startup sync and configuration call `kickoffUpdates()`. A changed interval or missing timer enqueues one operation covering the connectivity probe, acquisition, delivery, and scheduling the next check. A failed probe skips acquisition and schedules the next check. With an unchanged interval and a set timer, kickoff queues a replay and keeps that timer. Replay checks the cache when its turn starts and completes without sending if an earlier refresh cleared it.
 
 `Promise.all()` joins the weather and lookup results. If either rejects, the aggregate rejects while the other request can still finish. The network callbacks return results to the aggregate. Cache writes belong to the ordered operation, and a failed acquisition clears the cache before sending unavailable data.
 
 ## Canonical implementation
 
-This standalone example keeps the watchface's two boundaries. It sends complete snapshots for clarity. The watchface builds changed-field payloads and uses a separate queue for control messages. The `send` function calls the success callback on acknowledgment or the failure callback after its last attempt. The example returns the original operation to the caller and stores a separate queue tail that recovers from unexpected rejection. Each caller can still handle the operation's error.
+This standalone example separates operation ordering from delivery callbacks. It sends complete snapshots for clarity. The watchface builds changed-field payloads and uses `sendPayload` for climate, settings, and control messages. The example's `send` adapter calls the success callback on acknowledgment or the failure callback after its last attempt. The example returns the original operation to the caller and stores a separate queue tail that recovers from unexpected rejection. Each caller can still handle the operation's error.
 
 ```javascript
 const assert = require('node:assert/strict');
@@ -233,6 +233,6 @@ awk '/^```javascript$/ { code = 1; next } /^```$/ && code { exit } code' Lessons
 
 ## Read Next
 
-- [Weather and location controller](../src/pkjs/weather_location.js) for the production request chain and cache rules.
-- [AppMessage queue](../src/pkjs/app_message_queue.js) for acknowledgment, retry, and final failure callbacks.
+- [Weather and location controller](../src/pkjs/weather_location.js) for queued refresh operations and cache rules.
+- [PKJS entry point](../src/pkjs/index.js) for the shared request queue, `sendPayload`, acknowledgment, retry, and final failure callbacks.
 - [Settings and Configuration](../docs/SettingsandConfiguration.md) for startup sync and refresh cadence.
