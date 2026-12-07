@@ -1,8 +1,24 @@
 #include "settings.h"
 
 // The ID / key that specifies where settings are persisted in storage
-static const uint32_t c_key_current_settings = 3;
-static const uint32_t c_key_prior_settings = 2;
+// Need to be declared in ascending-order
+enum {
+  SETTINGS_OG = 2,
+  SETTINGS_1_8,
+  SETTINGS_CURR,
+};
+
+// Version 4 Persisted keys:
+// 1. Display Mode
+// 2. Battery Orientation
+// 3. If Health, Steps_Goal
+typedef struct AAGSettingsToPersist {
+  SupportedDisplayModes display_mode;
+  uint8_t battery_orientation;
+#ifdef PBL_HEALTH
+  uint16_t steps_goal;
+#endif
+} PersistedSettings;
 
 static void settings_apply_defaults(
     WatchfaceSettings* settings) {
@@ -13,50 +29,51 @@ static void settings_apply_defaults(
   *settings = (WatchfaceSettings){
       .temp_unit = TEMP_UNIT_DEFAULT,
       .display_mode = DISPLAY_MODE_DEFAULT,
-      .weather_update_minutes = WEATHER_UPDATE_MINUTES_DEFAULT,
       .battery_orientation = BATTERY_ORIENTATION_DEFAULT,
 #ifdef PBL_HEALTH
-      .hr_sample_minutes = HR_SAMPLE_MINUTES_DEFAULT,
       .steps_goal = STEPS_GOAL_DEFAULT,
 #endif
   };
 }
 
-static void settings_sanitize(
+static bool settings_sanitize(
     WatchfaceSettings* settings) {
   if (!settings) {
-    return;
+    // Nothing to change
+    return false;
   }
+  bool changed = false;
+  // Temperature Unit is not persisted; it is received every init and subsequent
+  // change from PKJS (when user updates their preference, for example).
   if (!TEMP_UNIT_VALID(settings->temp_unit)) {
     settings->temp_unit = TEMP_UNIT_DEFAULT;
   }
 #ifdef PBL_HEALTH
-  if (!HR_SAMPLE_MINUTES_VALID(settings->hr_sample_minutes)) {
-    settings->hr_sample_minutes = HR_SAMPLE_MINUTES_DEFAULT;
-  }
   if (!STEPS_GOAL_VALID(settings->steps_goal)) {
     settings->steps_goal = STEPS_GOAL_DEFAULT;
+    changed = true;
   }
 #endif
   if (!DISPLAY_MODE_VALID(settings->display_mode)) {
     settings->display_mode = DISPLAY_MODE_DEFAULT;
-  }
-  if (!WEATHER_UPDATE_MINUTES_VALID(settings->weather_update_minutes)) {
-    uint8_t update = HELPER_CLAMP_TO_RANGE(
-        settings->weather_update_minutes,
-        WEATHER_UPDATE_MINUTES_MIN,
-        WEATHER_UPDATE_MINUTES_MAX);
-    update -= (update % WEATHER_UPDATE_LCM);
-    settings->weather_update_minutes = update;
+    changed = true;
   }
   if (!BATTERY_ORIENTATION_VALID(settings->battery_orientation)) {
     settings->battery_orientation = BATTERY_ORIENTATION_DEFAULT;
+    changed = true;
   }
+  return changed;
 }
 
-static void read_legacy_key(
-    const uint8_t to_read,
+static bool read_og_key(
     WatchfaceSettings* settings) {
+  if (!settings) return false;
+
+  const uint8_t key = SETTINGS_OG;
+  if (!persist_exists(key)) return false;
+
+  // Get the original settings shape:
+  // + time_format, hr_sample_minutes, weather_update_minutes
   struct LegacySettings {
     uint8_t temp_unit;
     uint8_t time_format;
@@ -68,72 +85,98 @@ static void read_legacy_key(
 #endif
     uint8_t battery_orientation;
   };
-  // This is a legacy settings shape; get it from storage
-  // then never refer to it again, i.e. delete it.
-  // Persist the new shape to storage.
   struct LegacySettings legacy = {0};
-  int bytes_read = persist_read_data(c_key_prior_settings, &legacy, to_read);
+  const uint16_t to_read = sizeof(legacy);
+  int32_t bytes_read = persist_read_data(key, &legacy, to_read);
   if (bytes_read != to_read) {
     APP_LOG(
         APP_LOG_LEVEL_WARNING,
         "Persisted settings read failed: result=%d expected=%d",
         bytes_read,
         to_read);
-    persist_delete(c_key_prior_settings);
+    if (bytes_read > 0) {
+      // Indicates an incomplete write in the earlier step
+      persist_delete(key);
+    }
+    return false;
   } else {
     *settings = (WatchfaceSettings){
-        .temp_unit = legacy.temp_unit,
         .display_mode = legacy.display_mode,
         .battery_orientation = legacy.battery_orientation,
-        .weather_update_minutes = legacy.weather_update_minutes,
 #ifdef PBL_HEALTH
-        .hr_sample_minutes = legacy.hr_sample_minutes,
         .steps_goal = legacy.steps_goal,
 #endif
     };
-    if (settings_save(settings)) persist_delete(c_key_prior_settings);
+    return true;
   }
 }
 
-static void settings_read_stored(
+static bool read_18_key(
     WatchfaceSettings* settings) {
-  if (!settings) {
-    return;
-  }
+  if (!settings) return false;
+  const uint8_t key = SETTINGS_1_8;
 
-  if (!persist_exists(c_key_current_settings) && !persist_exists(c_key_prior_settings)) {
-    return;
-  }
+  if (!persist_exists(key)) return false;
 
-  uint16_t to_read = 0;
-  if (persist_exists(c_key_current_settings)) {
-    to_read = persist_get_size(c_key_current_settings);
-  }
-  if (to_read <= 0 && persist_exists(c_key_prior_settings)) {
-    to_read = persist_get_size(c_key_prior_settings);
-  }
-
-  uint16_t bytes_read = 0;
-  uint16_t expected_size = sizeof(WatchfaceSettings);
-  if (to_read > expected_size && persist_exists(c_key_prior_settings)) {
-    read_legacy_key(to_read, settings);
-  } else if (to_read == expected_size && persist_exists(c_key_current_settings)) {
-    bytes_read = persist_read_data(c_key_current_settings, settings, to_read);
-    if (bytes_read != to_read) {
-      APP_LOG(
-          APP_LOG_LEVEL_WARNING,
-          "Persisted settings read failed: result=%d expected=%d",
-          bytes_read,
-          to_read);
-      memset(settings, 0, sizeof(WatchfaceSettings));
-      persist_delete(c_key_current_settings);
-    } else if (persist_exists(c_key_prior_settings)) {
-      persist_delete(c_key_prior_settings);
+  // Get the 1_8 settings shape:
+  // + hr_sample_minutes, weather_update_minutes
+  struct LegacySettings {
+    uint8_t temp_unit;
+    SupportedDisplayModes display_mode;
+    uint8_t weather_update_minutes;
+#ifdef PBL_HEALTH
+    uint8_t hr_sample_minutes;
+    uint16_t steps_goal;
+#endif
+    uint8_t battery_orientation;
+  };
+  struct LegacySettings legacy = {0};
+  const uint16_t to_read = sizeof(legacy);
+  int32_t bytes_read = persist_read_data(key, &legacy, to_read);
+  if (bytes_read != to_read) {
+    APP_LOG(
+        APP_LOG_LEVEL_WARNING,
+        "Persisted settings read failed: result=%d expected=%d",
+        bytes_read,
+        to_read);
+    if (bytes_read > 0) {
+      // Indicates an incomplete write in the earlier step
+      persist_delete(key);
     }
+    return false;
   } else {
-    // Not equal to or greater than the expected size. delete truncated keys if they exist
-    if (persist_exists(c_key_prior_settings)) persist_delete(c_key_prior_settings);
-    if (persist_exists(c_key_current_settings)) persist_delete(c_key_current_settings);
+    *settings = (WatchfaceSettings){
+        .display_mode = legacy.display_mode,
+        .battery_orientation = legacy.battery_orientation,
+#ifdef PBL_HEALTH
+        .steps_goal = legacy.steps_goal,
+#endif
+    };
+    return true;
+  }
+}
+
+static bool read_legacy_key(
+    const uint8_t key,
+    WatchfaceSettings* settings) {
+  if (!settings) return false;
+
+  switch (key) {
+    case SETTINGS_1_8:
+      return read_18_key(settings);
+    case SETTINGS_OG:
+      return read_og_key(settings);
+    default:
+      return false;
+  }
+}
+
+static void delete_keys_descending_order(
+    uint8_t key_start) {
+  for (uint8_t key = key_start; key >= SETTINGS_OG; --key) {
+    if (persist_exists(key)) {
+      persist_delete(key);
+    }
   }
 }
 
@@ -162,21 +205,6 @@ bool settings_set_temp_unit(
   return true;
 }
 
-bool settings_set_weather_update_minutes(
-    WatchfaceSettings* settings,
-    int minutes) {
-  if (!settings) {
-    return false;
-  }
-  if (!WEATHER_UPDATE_MINUTES_VALID(minutes)) {
-    APP_LOG(APP_LOG_LEVEL_WARNING, "Settings rejected WEATHER_UPDATE_MINUTES: value=%d", minutes);
-    return false;
-  }
-
-  settings->weather_update_minutes = (uint8_t)minutes;
-  return true;
-}
-
 bool settings_set_battery_orientation(
     WatchfaceSettings* settings,
     int orientation) {
@@ -190,18 +218,6 @@ bool settings_set_battery_orientation(
 }
 
 #ifdef PBL_HEALTH
-bool settings_set_hr_sample_minutes(
-    WatchfaceSettings* settings,
-    int minutes) {
-  if (!settings || !HR_SAMPLE_MINUTES_VALID(minutes)) {
-    APP_LOG(APP_LOG_LEVEL_WARNING, "Settings rejected HR_SAMPLE_MINUTES: value=%d", minutes);
-    return false;
-  }
-
-  settings->hr_sample_minutes = (uint8_t)minutes;
-  return true;
-}
-
 bool settings_set_steps_goal(
     WatchfaceSettings* settings,
     int goal) {
@@ -220,9 +236,75 @@ void settings_load(
     return;
   }
 
-  settings_apply_defaults(settings);
-  settings_read_stored(settings);
-  settings_sanitize(settings);
+  int32_t to_read = 0;
+  uint8_t key = SETTINGS_CURR;
+  int32_t bytes_read = 0;
+  bool should_persist = false;
+  bool reset = false;
+
+  for (; key >= SETTINGS_OG; --key) {
+    if (persist_exists(key)) {
+      to_read = persist_get_size(key);
+      if (to_read >= 0)
+        break;
+      else
+        to_read = 0;
+    }
+  }
+
+  // Some data exists to be read
+  if (to_read > 0) {
+    if (key == SETTINGS_CURR) {
+      if (to_read == sizeof(PersistedSettings)) {
+        PersistedSettings saved = {0};
+        bytes_read = persist_read_data(key, &saved, to_read);
+        if (bytes_read != to_read) {
+          APP_LOG(
+              APP_LOG_LEVEL_WARNING,
+              "Persisted settings read failed: result=%d expected=%d",
+              bytes_read,
+              to_read);
+          // The write number of bytes exist to be read; there was just a read-error
+          // It has been logged; start the watch with reset / sanitized settings this time
+          // Don't persist anything because settings might be good.
+          reset = true;
+        } else {
+          settings->battery_orientation = saved.battery_orientation;
+          settings->display_mode = saved.display_mode;
+#ifdef PBL_HEALTH
+          settings->steps_goal = saved.steps_goal;
+#endif
+        }
+      } else {
+        // Wrong size of the current settings object to read
+        // Therefore, settings should be deleted and persisted anew
+        persist_delete(key);
+        reset = should_persist = true;
+      }
+    } else {
+      // There is a legacy key for which a size was read
+      if (read_legacy_key(key, settings)) {
+        should_persist = true;
+      } else {
+        // Couldn't read the legacy key either, reset settings
+        reset = true;
+      }
+    }
+  } else {
+    // Nothing has been persisted as no text exists to be read
+    reset = true;
+  }
+
+  if (reset) settings_apply_defaults(settings);
+  if (settings_sanitize(settings)) should_persist = true;
+  bool did_persist = false;
+  if (should_persist) {
+    did_persist = settings_save(settings);
+  }
+  if (SETTINGS_CURR == key || did_persist) {
+    // Delete all legacy keys
+    delete_keys_descending_order(SETTINGS_1_8);
+  }
 }
 
 // It is critical that you are deliberately frugal with writing to persisted storage
@@ -233,15 +315,22 @@ bool settings_save(
   if (!settings) {
     return false;
   }
-  uint16_t expected_size = sizeof(WatchfaceSettings);
-  uint16_t bytes_written = persist_write_data(c_key_current_settings, settings, expected_size);
-  if (bytes_written != (int)sizeof(*settings)) {
+  PersistedSettings toPersist = (PersistedSettings){
+      .display_mode = settings->display_mode,
+      .battery_orientation = settings->battery_orientation,
+#ifdef PBL_HEALTH
+      .steps_goal = settings->steps_goal,
+#endif
+  };
+  const uint16_t expected_size = sizeof(toPersist);
+  int32_t bytes_written = persist_write_data(SETTINGS_CURR, &toPersist, expected_size);
+  if (bytes_written != expected_size) {
     APP_LOG(
         APP_LOG_LEVEL_WARNING,
         "Persisted settings write failed: result=%d expected=%d",
         bytes_written,
         expected_size);
-    if (persist_exists(c_key_current_settings)) persist_delete(c_key_current_settings);
+    if (bytes_written > 0) persist_delete(SETTINGS_CURR);
     return false;
   }
 
