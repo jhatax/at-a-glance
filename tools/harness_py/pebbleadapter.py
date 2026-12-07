@@ -61,11 +61,11 @@ def _load_pebble_tool() -> Path:
   compiler_path = sdk_root / "toolchain" / "arm-none-eabi" / "bin" / "arm-none-eabi-gcc"
   if not compiler_path.is_file():
     raise ImportError(f"Active SDK has no Pebble compiler: {compiler_path}")
-  return compiler_path
+  return compiler_path.parent
 
 
 try:
-  _load_pebble_tool()
+  _PEBBLE_COMPILER_PATH = _load_pebble_tool()
   from compilerdbgenerator import generate_compile_database
   from libpebble2.communication import PebbleConnection
   from libpebble2.communication.transports.qemu.protocol import (
@@ -208,6 +208,9 @@ class PebbleAdapter:
     command = SDKProjectCommand()
     command.sdk = None
     command._verbosity = 1 if verbose else 0
+    waf_env = {
+        "PATH": os.pathsep.join((str(_PEBBLE_COMPILER_PATH), os.environ.get("PATH", os.defpath)))
+    }
     build_log_path = output_path or Path("build.log")
     capture_output = verbose or output_path is not None
     if capture_output:
@@ -224,8 +227,8 @@ class PebbleAdapter:
         sys.stderr.flush()
         os.dup2(output.fileno(), 1)
         os.dup2(output.fileno(), 2)
-      command._waf("configure")
-      command._waf("build")
+      command._waf("configure", extra_env=waf_env)
+      command._waf("build", extra_env=waf_env)
     except Exception as exc: # noqa: BLE001
       build_exception = exc
     finally:
