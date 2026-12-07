@@ -24,6 +24,7 @@ static void start_comms_scenario(
   test_storage_reset();
   test_watchface_reset();
   settings_load(settings);
+  test_storage_write_calls = 0;
   initialize_inbox_outbox(&retry_timer);
 }
 
@@ -53,8 +54,11 @@ void test_comms__open_retries(
   initialize_inbox_outbox(&retry_timer);
   cl_assert(test_pebble.opens == 5 && !test_active_timers());
 #ifdef PBL_HEALTH
-  // Thirteen seven-byte tuple headers, one count byte, 69 value bytes.
-  cl_assert_equal_i(161, test_pebble.inbox_size);
+  // Three settings, seven readings and flags, and one location string.
+  cl_assert_equal_i(
+      sizeof(uint8_t) + 11 * sizeof(Tuple) + 3 * sizeof(uint16_t) + 7 * sizeof(uint32_t) +
+          WATCHFACE_EVENT_LOCATION_BUFFER_SIZE,
+      test_pebble.inbox_size);
 #else
   cl_assert_equal_i(124, test_pebble.inbox_size);
 #endif
@@ -185,7 +189,7 @@ void test_comms__coalesced_inbox(
   test_dict_int(&iter, &tuples[7], 10021, 12345);
   inbox_received_handler(&iter, &settings);
   cl_assert(test_pebble.sends == 1 && settings.temp_unit == TEMP_UNIT_C);
-  cl_assert(test_storage_write_calls == 1 && persist_exists(3));
+  cl_assert_equal_i(0, test_storage_write_calls);
   cl_assert(test_watchface.refreshes == 1 && !test_watchface.repaints);
   WatchfaceUpdateMask expected = WATCHFACE_UPDATE_CLIMATE | WATCHFACE_UPDATE_LOCATION;
 #ifdef PBL_HEALTH
@@ -196,11 +200,8 @@ void test_comms__coalesced_inbox(
   cl_assert(test_watchface.data.current_climate.complete);
   cl_assert_equal_i(215, test_watchface.data.current_climate.celsius_tenths);
   cl_assert(strcmp(test_watchface.data.pin.name, "San Jose") == 0);
-  WatchfaceSettings reloaded;
-  settings_load(&reloaded);
-  cl_assert_equal_i(TEMP_UNIT_C, reloaded.temp_unit);
   inbox_received_handler(&iter, &settings);
-  cl_assert_equal_i(1, test_storage_write_calls);
+  cl_assert_equal_i(0, test_storage_write_calls);
   outbox_sent_callback(NULL, &settings);
 }
 
@@ -218,18 +219,18 @@ void test_comms__inbox_persistence_policy(
   inbox_received_handler(&iter, &settings);
   cl_assert(!test_storage_write_calls && test_watchface.data.current_climate.received);
   cl_assert(!test_watchface.data.current_climate.complete);
-#ifdef PBL_HEALTH
   iter = (DictionaryIterator){0};
-  test_dict_int(&iter, &tuple, MESSAGE_KEY_HR_SAMPLE_MINUTES, 30);
+  int orientation = !settings.battery_orientation;
+  test_dict_int(&iter, &tuple, MESSAGE_KEY_BATTERY_ORIENTATION, orientation);
   inbox_received_handler(&iter, &settings);
-  cl_assert(test_pebble.health_changes == 1 && test_pebble.health_period == 1800);
+  cl_assert_equal_i(orientation, settings.battery_orientation);
   cl_assert_equal_i(1, test_storage_write_calls);
   inbox_received_handler(&iter, &settings);
-  cl_assert(test_pebble.health_changes == 1 && test_storage_write_calls == 1);
-  ((Tuple*)tuple.bytes)->value->int32 = 0;
+  cl_assert_equal_i(1, test_storage_write_calls);
+  ((Tuple*)tuple.bytes)->value->int32 = BATTERY_ORIENTATION_MAX + 1;
   inbox_received_handler(&iter, &settings);
-  cl_assert(test_pebble.health_changes == 1 && test_storage_write_calls == 1);
-#endif
+  cl_assert_equal_i(orientation, settings.battery_orientation);
+  cl_assert_equal_i(1, test_storage_write_calls);
   unsigned writes = test_storage_write_calls;
   test_watchface_reset();
   inbox_received_handler(NULL, &settings);

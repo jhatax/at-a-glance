@@ -36,8 +36,6 @@ typedef struct {
   unsigned opens, begins, sends, writes, cancellations, registrations;
   uint32_t inbox_size, outbox_size, written_key;
   uint8_t written_value;
-  uint16_t health_period;
-  unsigned health_changes;
 } TestPebble;
 
 extern TestPebble test_pebble;

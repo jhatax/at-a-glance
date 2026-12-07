@@ -9,10 +9,8 @@ static WatchfaceSettings default_settings(
   WatchfaceSettings settings = {
       .temp_unit = TEMP_UNIT_DEFAULT,
       .display_mode = DISPLAY_MODE_DEFAULT,
-      .weather_update_minutes = WEATHER_UPDATE_MINUTES_DEFAULT,
       .battery_orientation = BATTERY_ORIENTATION_DEFAULT,
 #ifdef PBL_HEALTH
-      .hr_sample_minutes = HR_SAMPLE_MINUTES_DEFAULT,
       .steps_goal = STEPS_GOAL_DEFAULT,
 #endif
   };
@@ -27,11 +25,9 @@ void test_runtime__settings_dispatch(
     WatchfaceUpdateMask updates;
   } cases[] = {
       {WATCHFACE_DATA_TEMP_UNIT, WATCHFACE_UPDATE_CLIMATE},
-      {WATCHFACE_DATA_WEATHER_UPDATE_MINUTES, WATCHFACE_UPDATE_NONE},
       {WATCHFACE_DATA_BATTERY_ORIENTATION,
        WATCHFACE_UPDATE_BATTERY_ORIENTATION | WATCHFACE_UPDATE_BT_LAYOUT},
 #ifdef PBL_HEALTH
-      {WATCHFACE_DATA_HR_SAMPLE_MINUTES, WATCHFACE_UPDATE_NONE},
       {WATCHFACE_DATA_STEPS_GOAL, WATCHFACE_UPDATE_HEALTH},
 #endif
   };
@@ -43,25 +39,19 @@ void test_runtime__settings_dispatch(
         .parsed = cases[i].field,
         .received = cases[i].field,
         .temp_unit = TEMP_UNIT_C,
-        .weather_update_minutes = 60,
         .battery_orientation = !BATTERY_ORIENTATION_DEFAULT,
-        .hr_sample_minutes = 30,
         .steps_goal = 20000};
     watchface_apply_received_data(&data, &settings);
-    cl_assert(data.settings_changed);
+    cl_assert_equal_i(cases[i].field != WATCHFACE_DATA_TEMP_UNIT, data.settings_changed);
     cl_assert_equal_i(0, test_watchface.repaints);
     cl_assert_equal_i(cases[i].updates, test_watchface.updates);
     cl_assert_equal_i((cases[i].updates != WATCHFACE_UPDATE_NONE), test_watchface.refreshes);
     cl_assert(test_watchface.relayouts == (cases[i].field == WATCHFACE_DATA_BATTERY_ORIENTATION));
     if (cases[i].field == WATCHFACE_DATA_TEMP_UNIT)
       cl_assert_equal_i(TEMP_UNIT_C, settings.temp_unit);
-    if (cases[i].field == WATCHFACE_DATA_WEATHER_UPDATE_MINUTES)
-      cl_assert_equal_i(60, settings.weather_update_minutes);
     if (cases[i].field == WATCHFACE_DATA_BATTERY_ORIENTATION)
       cl_assert_equal_i(!BATTERY_ORIENTATION_DEFAULT, settings.battery_orientation);
 #ifdef PBL_HEALTH
-    if (cases[i].field == WATCHFACE_DATA_HR_SAMPLE_MINUTES)
-      cl_assert_equal_i(30, settings.hr_sample_minutes);
     if (cases[i].field == WATCHFACE_DATA_STEPS_GOAL) cl_assert_equal_i(20000, settings.steps_goal);
 #endif
     // Repeating an acknowledged setting has no refresh or persistence trigger.
@@ -96,11 +86,10 @@ void test_runtime__repaint_precedence(
 
 void test_runtime__rejected_settings(
     void) {
-  WatchfaceDataMask mask = WATCHFACE_DATA_TEMP_UNIT | WATCHFACE_DATA_DISPLAY_MODE |
-                           WATCHFACE_DATA_WEATHER_UPDATE_MINUTES |
-                           WATCHFACE_DATA_BATTERY_ORIENTATION;
+  WatchfaceDataMask mask =
+      WATCHFACE_DATA_TEMP_UNIT | WATCHFACE_DATA_DISPLAY_MODE | WATCHFACE_DATA_BATTERY_ORIENTATION;
 #ifdef PBL_HEALTH
-  mask |= WATCHFACE_DATA_HR_SAMPLE_MINUTES | WATCHFACE_DATA_STEPS_GOAL;
+  mask |= WATCHFACE_DATA_STEPS_GOAL;
 #endif
   for (int parsed = 0; parsed <= 1; ++parsed) {
     test_watchface_reset();
@@ -112,9 +101,7 @@ void test_runtime__rejected_settings(
         .parsed = parsed ? mask : 0,
         .temp_unit = -1,
         .display_mode = -1,
-        .weather_update_minutes = 16,
         .battery_orientation = 2,
-        .hr_sample_minutes = 0,
         .steps_goal = 0};
     watchface_apply_received_data(&data, &settings);
     cl_assert(memcmp(&settings, before, sizeof(before)) == 0);

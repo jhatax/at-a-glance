@@ -175,18 +175,12 @@ bool connection_service_peek_pebble_app_connection(
     void) {
   return test_pebble.connected;
 }
-bool health_service_set_heart_rate_sample_period(
-    uint16_t seconds) {
-  test_pebble.health_period = seconds;
-  ++test_pebble.health_changes;
-  return true;
-}
 
 // Persistent storage.
 static struct {
   uint8_t data[16];
   size_t size;
-} storage[4];
+} storage[5];
 
 unsigned test_storage_write_calls;
 unsigned test_storage_delete_calls;

@@ -145,6 +145,9 @@ fi
 # Suite-to-source table. Add an entry here when adding a suite.
 for suite in $selected_suites; do
   case "$suite" in
+    climate)
+      printf '%s\n' src/modules/climate.c
+      ;;
     comms)
       printf '%s\n' src/c/ataglance_comms_handler.c src/c/ataglance_message_parser.c \
         src/modules/watchface_runtime_boundary.c src/modules/settings.c

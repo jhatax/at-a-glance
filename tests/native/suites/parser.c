@@ -30,10 +30,8 @@ void test_parser__settings_mapping(
   } cases[] = {
       {MESSAGE_KEY_TEMP_UNIT, WATCHFACE_DATA_TEMP_UNIT, 1},
       {MESSAGE_KEY_DISPLAY_MODE, WATCHFACE_DATA_DISPLAY_MODE, 1},
-      {MESSAGE_KEY_WEATHER_UPDATE_MINUTES, WATCHFACE_DATA_WEATHER_UPDATE_MINUTES, 60},
       {MESSAGE_KEY_BATTERY_ORIENTATION, WATCHFACE_DATA_BATTERY_ORIENTATION, 1},
 #ifdef PBL_HEALTH
-      {MESSAGE_KEY_HR_SAMPLE_MINUTES, WATCHFACE_DATA_HR_SAMPLE_MINUTES, 30},
       {MESSAGE_KEY_STEPS_GOAL, WATCHFACE_DATA_STEPS_GOAL, 20000},
 #endif
   };
@@ -49,9 +47,9 @@ void test_parser__settings_mapping(
   parse_settings_data(&iter, &data);
   cl_assert(data.received == expected && data.parsed == expected);
   cl_assert(data.temp_unit == 1 && data.display_mode == 1);
-  cl_assert(data.weather_update_minutes == 60 && data.battery_orientation == 1);
+  cl_assert(data.battery_orientation == 1);
 #ifdef PBL_HEALTH
-  cl_assert(data.hr_sample_minutes == 30 && data.steps_goal == 20000);
+  cl_assert(data.steps_goal == 20000);
 #endif
   // Parsing describes input; settings validation belongs to the runtime boundary.
   data = (WatchfaceEventData){0};
@@ -61,11 +59,10 @@ void test_parser__settings_mapping(
 #ifndef PBL_HEALTH
   iter = (DictionaryIterator){0};
   data = (WatchfaceEventData){0};
-  test_dict_int(&iter, &storage[0], MESSAGE_KEY_HR_SAMPLE_MINUTES, 30);
-  test_dict_int(&iter, &storage[1], MESSAGE_KEY_STEPS_GOAL, 20000);
+  test_dict_int(&iter, &storage[0], MESSAGE_KEY_STEPS_GOAL, 20000);
   parse_settings_data(&iter, &data);
   cl_assert(!data.received && !data.parsed);
-  cl_assert(!data.hr_sample_minutes && !data.steps_goal);
+  cl_assert(!data.steps_goal);
 #endif
 }
 

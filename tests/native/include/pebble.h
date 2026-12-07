@@ -73,9 +73,7 @@ enum {
   MESSAGE_KEY_TEMPERATURE = 10002,
   MESSAGE_KEY_WEATHER_CONDITION = 10003,
   MESSAGE_KEY_IS_DAY = 10004,
-  MESSAGE_KEY_WEATHER_UPDATE_MINUTES = 10005,
   MESSAGE_KEY_DISPLAY_MODE = 10006,
-  MESSAGE_KEY_HR_SAMPLE_MINUTES = 10007,
   MESSAGE_KEY_STEPS_GOAL = 10008,
   MESSAGE_KEY_MAYBE_CURRENT_LOCATION = 10011,
   MESSAGE_KEY_SYNC = 10012,
@@ -84,14 +82,28 @@ enum {
 
 // Evaluate log arguments so warning checks match the production build.
 #define APP_LOG(...) test_app_log(__VA_ARGS__)
-enum { APP_LOG_LEVEL_WARNING, APP_LOG_LEVEL_ERROR };
+enum { APP_LOG_LEVEL_WARNING, APP_LOG_LEVEL_ERROR, APP_LOG_LEVEL_DEBUG };
 void test_app_log(
     int level,
     const char* format,
     ...);
 
 #define GColorClear ((GColor){.argb = 0})
+#define GColorBlack ((GColor){.argb = 0xC0})
+#define GColorBlue ((GColor){.argb = 0xC3})
+#define GColorDarkGray ((GColor){.argb = 0xD5})
+#define GColorElectricBlue ((GColor){.argb = 0xDF})
+#define GColorWindsorTan ((GColor){.argb = 0xE4})
+#define GColorLightGray ((GColor){.argb = 0xEA})
+#define GColorBabyBlueEyes ((GColor){.argb = 0xEB})
+#define GColorChromeYellow ((GColor){.argb = 0xF8})
 #define GColorWhite ((GColor){.argb = 0xFF})
+
+#ifdef PBL_COLOR
+#define PBL_IF_COLOR_ELSE(color_value, monochrome_value) (color_value)
+#else
+#define PBL_IF_COLOR_ELSE(color_value, monochrome_value) (monochrome_value)
+#endif
 
 #ifndef PBL_DISPLAY_WIDTH
 #define PBL_DISPLAY_WIDTH 144
@@ -129,6 +141,26 @@ typedef struct {
 
 typedef enum { GTextAlignmentLeft, GTextAlignmentCenter, GTextAlignmentRight } GTextAlignment;
 typedef struct Layer Layer;
+typedef struct TextLayer TextLayer;
+typedef struct GContext GContext;
+typedef struct GBitmap GBitmap;
+typedef void (*LayerUpdateProc)(
+    Layer* layer,
+    GContext* ctx);
+typedef enum { GCornerNone } GCornerMask;
+void text_layer_destroy(TextLayer* layer);
+void layer_destroy(Layer* layer);
+void layer_mark_dirty(Layer* layer);
+GRect layer_get_bounds(Layer* layer);
+void graphics_context_set_fill_color(
+    GContext* ctx,
+    GColor color);
+void graphics_fill_rect(
+    GContext* ctx,
+    GRect rect,
+    uint16_t radius,
+    GCornerMask corners);
+
 typedef struct {
   uint32_t num_points;
   GPoint* points;
@@ -176,6 +208,5 @@ AppMessageResult app_message_open(
 AppMessageResult app_message_outbox_begin(DictionaryIterator** iterator);
 AppMessageResult app_message_outbox_send(void);
 bool connection_service_peek_pebble_app_connection(void);
-bool health_service_set_heart_rate_sample_period(uint16_t interval_sec);
 
 typedef void* GFont;
