@@ -142,8 +142,7 @@ function calculateIsDay(sunrise, sunset) {
     !Number.isFinite(sunsetSeconds) ||
     sunriseSeconds >= sunsetSeconds
   ) {
-    // If a value can't be discerned, show logos for "night"
-    return 0;
+    return -1;
   }
 
   const nowSeconds = Date.now() / 1000;
@@ -172,17 +171,6 @@ function mapWeatherCondition(conditionCode) {
     default:
       return -1;
   }
-}
-
-function areEqualObjects(objA, objB) {
-  if (!objA || !objB || typeof objA !== 'object' || typeof objB !== 'object') {
-    return false;
-  }
-  if (objA === objB) return true;
-  return (
-    JSON.stringify(objA, Object.keys(objA).sort()) ===
-    JSON.stringify(objB, Object.keys(objB).sort())
-  );
 }
 
 let weatherSubscription = null;
@@ -221,34 +209,89 @@ function deriveCelsiusTenths(temp) {
   }
 }
 
-let prevPayload = {};
+let prevClimate = {};
+let prevLocation = null;
+
+function areEqualObjects(objA, objB) {
+  if (!objA || !objB || typeof objA !== 'object' || typeof objB !== 'object') {
+    return false;
+  }
+  if (objA === objB) return true;
+  return (
+    JSON.stringify(objA, Object.keys(objA).sort()) ===
+    JSON.stringify(objB, Object.keys(objB).sort())
+  );
+}
 
 function processDataPacket(packet) {
   if (packet.instances && packet.instances.length > 0) {
-    var payload = {};
-    const properties = packet.instances[0].properties || {};
-    payload.MAYBE_CURRENT_LOCATION = (
-      ((properties.name || {}).shortText || {}).text || ''
-    ).toUpperCase();
-    payload.IS_DAY = calculateIsDay(properties.sunrise, properties.sunset);
-    payload.WEATHER_CONDITION = mapWeatherCondition(properties.condition_code);
-    payload.TEMPERATURE = deriveCelsiusTenths(properties.temperature);
-    if (!areEqualObjects(payload, prevPayload)) {
-      // Send revised packet to the watch face
-      prevPayload = payload;
-      if (payload.TEMPERATURE != WEATHER_TEMP_INVALID_CELSIUS_TENTHS) {
-        // Temperature tenths are valid
+    requestQ.enqueue(() => {
+      var properties = packet.instances[0].properties || {};
+      var climate = {};
+      var location = null;
+      // All three climate values must be valid: Temperature, is_day, condition
+      var returned = deriveCelsiusTenths(properties.temperature);
+      var climate_valid = WEATHER_TEMP_INVALID_CELSIUS_TENTHS != returned;
+      if (climate_valid) {
+        climate.TEMPERATURE = returned;
+        returned = calculateIsDay(properties.sunrise, properties.sunset);
+        climate_valid = -1 != returned;
+      }
+      if (climate_valid) {
+        climate.IS_DAY = returned;
+        returned = mapWeatherCondition(properties.condition_code);
+        climate_valid = -1 != returned;
+      }
+      if (climate_valid) {
+        climate.WEATHER_CONDITION = returned;
+        climate_valid = climate_valid && !areEqualObjects(climate, prevClimate);
+      }
+      var payload = {};
+      if (!climate_valid) {
+        climate = {};
+      } else {
+        Object.assign(payload, climate);
+      }
+
+      // Check for location; include it only if:
+      // a) it has been provided in the update
+      // b) it is different from prior location
+      const locationText = ((properties.name || {}).shortText || {}).text;
+      // If name, shortText, or text haven't been specified, the value will be undefined
+      if (typeof locationText === 'string') {
+        const location = locationText.trim().toUpperCase();
+        if (location !== prevLocation) {
+          payload.MAYBE_CURRENT_LOCATION = location;
+        }
+      }
+
+      // At this point, there might not be anything in the payload to send
+      if (Object.keys(payload).length) {
+        // Has the temperature unit been set yet? If not, set Farhenheit, AAG's default.
         if (previousUnit == -1) {
-          // Temperature Unit hasn't been sent yet; let's use the default Farhenheit
           payload.TEMP_UNIT = 0;
         }
       }
-      requestQ.enqueue(() => {
+      if (Object.keys(payload).length) {
         return new Promise((resolve) =>
-          sendPayload({ payload, success: resolve, failure: resolve })
+          sendPayload({
+            payload,
+            success: () => {
+              if (typeof payload.MAYBE_CURRENT_LOCATION === 'string') {
+                prevLocation = payload.MAYBE_CURRENT_LOCATION;
+              }
+              if (previousUnit == -1 && Number.isFinite(payload.TEMP_UNIT)) {
+                // The TEMP_UNIT was added to the payload because there isn't a default
+                previousUnit = payload.TEMP_UNIT;
+              }
+              if (Object.keys(climate).length) Object.assign(prevClimate, climate);
+              resolve();
+            },
+            failure: resolve,
+          })
         );
-      });
-    }
+      }
+    });
   }
 }
 
@@ -272,17 +315,24 @@ function subscribeToTemperatureUnit() {
       item: 'units',
       properties: ['temperature'],
       onData: ({ instances = [] }) => {
-        const temperature = ((instances[0] || {}).properties || {}).temperature;
-        const unit = temperature && temperature.shortText && temperature.shortText.text;
-        if ((unit !== '°F' && unit !== '°C') || unit === previousUnit) {
-          return;
-        }
-
-        previousUnit = unit;
-        const payload = { TEMP_UNIT: unit === '°F' ? 0 : 1 };
         requestQ.enqueue(() => {
+          const temperature = ((instances[0] || {}).properties || {}).temperature;
+          const unit = temperature && temperature.shortText && temperature.shortText.text;
+          if (unit !== '°F' && unit !== '°C') {
+            return;
+          }
+
+          const payload = { TEMP_UNIT: unit === '°F' ? 0 : 1 };
+          if (unit === previousUnit) return;
           return new Promise((resolve) =>
-            sendPayload({ payload, success: resolve, failure: resolve })
+            sendPayload({
+              payload,
+              success: () => {
+                previousUnit = unit;
+                resolve();
+              },
+              failure: resolve,
+            })
           );
         });
       },
