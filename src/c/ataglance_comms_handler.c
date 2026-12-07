@@ -47,13 +47,13 @@ uint32_t app_message_inbox_size() {
   // 2. TEMPERATURE | 10002 | sizeof(int32_t)
   // 3. WEATHER_CONDITION | 10003 | sizeof(int32_t)
   // 4. IS_DAY | 10004 | sizeof(int32_t)
-  // 5. DISPLAY_MODE | 10006 | APP_MESSAGE_CONFIG_VALUE_SIZE
-  // 6. STEPS_GOAL | 10008 | sizeof(int32_t)
-  // STEPS_GOAL_CUSTOM and STEPS_GOAL_PRESET do not cross the JS<->C boundary
+  // 5. DISPLAY_MODE | 10005 | APP_MESSAGE_CONFIG_VALUE_SIZE
+  // 6. STEPS_GOAL | 10006 | sizeof(int32_t)
+  // STEPS_GOAL_CUSTOM (7) and STEPS_GOAL_PRESET (8) do not cross the JS<->C boundary
   // these two are processed in the handler for WebViewClosed.
-  // 7. LOCATION | 10011 | 15 Latin-1 characters, up to 31 UTF-8 bytes
-  // 8. SYNC | 10012 | sizeof(int32_t)
-  // 9. BATTERY_ORIENTATION | 10013 | APP_MESSAGE_CONFIG_VALUE_SIZE
+  // 7. MAYBE_CURRENT_LOCATION | 10009 | 15 Latin-1 characters, up to 31 UTF-8 bytes
+  // 8. SYNC | 10010 | sizeof(int32_t)
+  // 9. BATTERY_ORIENTATION | 10011 | APP_MESSAGE_CONFIG_VALUE_SIZE
   //
   // One-shot-only tuples:
   // 10. ONESHOT_BPM | 10020 | sizeof(int32_t)
