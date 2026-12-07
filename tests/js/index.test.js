@@ -1,226 +1,179 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { createHarness, settlePromises, originalLocation } = require('./harness');
+const { createHarness, settlePromises } = require('./harness');
 
-test('ready waits for the SYNC acknowledgment before starting the saved interval', async () => {
-  const harness = createHarness({
-    savedSettings: JSON.stringify({ WEATHER_UPDATE_MINUTES: '45' }),
-  });
+test('ready sends SYNC and waits for the watch reply before subscribing', async () => {
+  const harness = createHarness();
   harness.emit('ready');
   await settlePromises();
 
   assert.deepEqual(harness.messages, [{ SYNC: 1 }]);
-  // Successful transport delivery alone must not start climate/location polling.
-  assert.equal(harness.positions.length, 0);
-  assert.equal(harness.requests.length, 0);
-  assert.equal(harness.timers.size, 0);
+  assert.equal(harness.subscriptions.length, 0);
 
-  harness.emit('appmessage', { payload: { SYNC: 1 } });
-  await settlePromises();
-  assert.equal(harness.positions.length, 1);
-  await harness.completeRefresh();
-
-  assert.deepEqual(harness.messages, [
-    { SYNC: 1 },
-    { PING: 1 },
-    { TEMPERATURE: 200, WEATHER_CONDITION: 0, IS_DAY: 1, MAYBE_CURRENT_LOCATION: 'CITY A' },
-  ]);
-  assert.equal(harness.timers.size, 1);
-  assert.equal(harness.timers.values().next().value.delay, 45 * 60 * 1000);
+  await harness.sync();
+  assert.deepEqual(
+    harness.subscriptions.map(({ category, item }) => category + '/' + item),
+    ['preferences/units', 'weather/location']
+  );
 });
 
-for (const [label, settings] of [
-  ['missing settings', null],
-  ['missing interval', '{}'],
-  ['malformed settings', '{bad'],
-  ['unparseable interval', '{"WEATHER_UPDATE_MINUTES":"invalid"}'],
-]) {
-  test(`SYNC acknowledgment uses the default for ${label}`, async () => {
-    const harness = createHarness({ savedSettings: settings });
-    harness.emit('ready');
-    await settlePromises();
-    assert.equal(harness.positions.length, 0);
-    assert.equal(harness.requests.length, 0);
-
-    harness.emit('appmessage', { payload: { SYNC: 1 } });
-    await settlePromises();
-    await harness.completeRefresh();
-
-    assert.equal(harness.messages.length, 3);
-    assert.equal(harness.timers.size, 1);
-    assert.equal(harness.timers.values().next().value.delay, 15 * 60 * 1000);
-  });
-}
-
-test('unrelated or incomplete messages do not start climate/location polling', async () => {
+test('unrelated or incomplete messages do not start subscriptions', async () => {
   const harness = createHarness();
-  harness.emit('ready');
   for (const event of [
     undefined,
     {},
     { payload: null },
     { payload: {} },
-    { payload: { WEATHER_UPDATE_MINUTES: 30 } },
+    { payload: { PING: 1 } },
     { payload: { SYNC: 0 } },
     { payload: { SYNC: 2 } },
     { payload: { SYNC: '1' } },
   ]) {
     harness.emit('appmessage', event);
   }
-  await settlePromises();
 
-  assert.equal(harness.positions.length, 0);
-  assert.equal(harness.requests.length, 0);
-  assert.equal(harness.timers.size, 0);
-  assert.deepEqual(harness.messages, [{ SYNC: 1 }]);
+  assert.equal(harness.subscriptions.length, 0);
+  assert.deepEqual(harness.messages, []);
 });
 
-test('a repeated SYNC acknowledgment resends the cached pair through the request chain', async () => {
-  const harness = createHarness({
-    savedSettings: JSON.stringify({ WEATHER_UPDATE_MINUTES: 30 }),
-  });
+test('repeated SYNC replies keep one subscription for each source', async () => {
+  const harness = createHarness();
+  await harness.sync();
+  await harness.sync();
+
+  assert.equal(harness.subscriptions.length, 2);
+});
+
+test('SYNC still works on a phone without the Plugins API', async () => {
+  const harness = createHarness({ pluginsAvailable: false });
   harness.emit('ready');
-  harness.emit('appmessage', { payload: { SYNC: 1 } });
   await settlePromises();
-  await harness.completeRefresh();
-  const timer = [...harness.timers.entries()][0];
+  await harness.sync();
 
-  harness.emit('appmessage', { payload: { SYNC: 1 } });
-  await settlePromises();
-
-  const expected = {
-    TEMPERATURE: 200,
-    WEATHER_CONDITION: 0,
-    IS_DAY: 1,
-    MAYBE_CURRENT_LOCATION: 'CITY A',
-  };
-  assert.deepEqual(harness.messages, [{ SYNC: 1 }, { PING: 1 }, expected, expected]);
-  assert.equal(harness.positions.length, 0);
-  assert.equal(harness.requests.length, 2);
-  assert.equal(harness.timers.size, 1);
-  assert.equal(harness.timers.get(timer[0]), timer[1]);
+  assert.deepEqual(harness.messages, [{ SYNC: 1 }]);
+  assert.equal(harness.subscriptions.length, 0);
 });
 
-for (const [input, minutes] of [
-  [0, 15],
-  [-1, 15],
-  [360, 60],
-  ['60', 60],
+test('opening configuration passes the Clay URL to Pebble', () => {
+  const configurationUrl = 'https://example.test/clay?settings=watchface#configuration';
+  const harness = createHarness({ configurationUrl });
+
+  harness.emit('showConfiguration');
+
+  assert.deepEqual(harness.openedUrls, [configurationUrl]);
+});
+
+for (const [label, preset, custom, expected] of [
+  ['preset', '8000', '', 8000],
+  ['custom goal overrides the preset', '8000', '12000', 12000],
+  ['custom goal below the minimum', '8000', '3000', 4000],
+  ['custom goal above the maximum', '8000', '40000', 32000],
+  ['missing goal uses the default', '', '', 10000],
 ]) {
-  test(`saved interval ${input} uses ${minutes} minutes`, async () => {
-    const harness = createHarness({
-      savedSettings: JSON.stringify({ WEATHER_UPDATE_MINUTES: input }),
+  test('saving health settings sends one step goal for ' + label, async () => {
+    const harness = createHarness({ watchInfo: { platform: 'emery', firmware: { major: 4 } } });
+    const { DISPLAY_MODE, STEPS_GOAL } = harness.messageKeys;
+
+    harness.emit('webviewclosed', {
+      response: JSON.stringify({
+        DISPLAY_MODE: 1,
+        STEPS_GOAL_PRESET: preset,
+        STEPS_GOAL_CUSTOM: custom,
+      }),
     });
-    await harness.sync();
-    await harness.completeRefresh();
-    assert.equal(harness.timers.size, 1);
-    assert.equal(harness.timers.values().next().value.delay, minutes * 60 * 1000);
+    await settlePromises();
+
+    assert.deepEqual(harness.messages, [{ [DISPLAY_MODE]: 1, [STEPS_GOAL]: expected }]);
   });
 }
 
-test('configuration changes replace the old timer and retain the interval on repeated SYNC', async () => {
-  const harness = createHarness({
-    savedSettings: JSON.stringify({ WEATHER_UPDATE_MINUTES: 45 }),
-  });
-  await harness.sync();
-  await harness.completeRefresh();
-  const oldTimerId = harness.timers.keys().next().value;
+test('saving settings omits the step goal on a watch without Health', async () => {
+  const harness = createHarness({ watchInfo: { platform: 'aplite', firmware: { major: 4 } } });
+  const { DISPLAY_MODE } = harness.messageKeys;
 
   harness.emit('webviewclosed', {
-    response: JSON.stringify({ WEATHER_UPDATE_MINUTES: '30' }),
-  });
-  await settlePromises();
-  assert.equal(harness.timers.has(oldTimerId), false);
-  assert.equal(harness.timers.size, 0);
-  assert.equal(harness.positions.length, 1);
-  assert.equal(harness.messages.at(-2)[harness.messageKeys.WEATHER_UPDATE_MINUTES], 30);
-  assert.deepEqual(harness.messages.at(-1), { PING: 1 });
-  await harness.completeRefresh(originalLocation, null);
-  assert.equal(harness.timers.size, 1);
-  assert.equal(harness.timers.values().next().value.delay, 30 * 60 * 1000);
-
-  // SYNC reloads Clay storage; it must retain the configured interval and timer.
-  const timer = [...harness.timers.entries()][0];
-  await harness.sync();
-  assert.equal(harness.positions.length, 0);
-  assert.equal(harness.timers.get(timer[0]), timer[1]);
-  await harness.advanceRefresh(30);
-  await harness.completeRefresh(originalLocation, null);
-  assert.equal(harness.timers.size, 1);
-  assert.equal(harness.timers.values().next().value.delay, 30 * 60 * 1000);
-});
-
-test('saving the same interval resends cached data without replacing the timer', async () => {
-  const harness = createHarness();
-  await harness.sync();
-  await harness.completeRefresh();
-  const timer = [...harness.timers.entries()][0];
-  const cached = harness.messages.at(-1);
-
-  harness.emit('webviewclosed', {
-    response: JSON.stringify({ WEATHER_UPDATE_MINUTES: 15 }),
+    response: JSON.stringify({
+      DISPLAY_MODE: 1,
+      STEPS_GOAL_PRESET: '8000',
+      STEPS_GOAL_CUSTOM: '12000',
+    }),
   });
   await settlePromises();
 
-  assert.equal(harness.positions.length, 0);
-  assert.equal(harness.requests.length, 2);
-  assert.equal(harness.timers.size, 1);
-  assert.equal(harness.timers.get(timer[0]), timer[1]);
-  assert.deepEqual(harness.messages.at(-1), cached);
+  assert.deepEqual(harness.messages, [{ [DISPLAY_MODE]: 1 }]);
 });
 
 test('settings saves remain ordered while an earlier save retries', async () => {
   const harness = createHarness({ autoAcknowledge: false });
   await harness.sync();
-  await harness.settleMessage();
-  await harness.completeRefresh();
-  await harness.settleMessage();
-
   const displayModeKey = harness.messageKeys.DISPLAY_MODE;
-  const sentDisplayModes = () =>
-    harness.messages
-      .filter((payload) => displayModeKey in payload)
-      .map((payload) => payload[displayModeKey]);
 
-  harness.emit('webviewclosed', {
-    response: JSON.stringify({ WEATHER_UPDATE_MINUTES: 15, DISPLAY_MODE: 1 }),
-  });
+  harness.emit('webviewclosed', { response: JSON.stringify({ DISPLAY_MODE: 1 }) });
   await settlePromises();
+  const firstPayload = harness.pendingSends[0].payload;
   await harness.settleMessage(false);
 
-  harness.emit('webviewclosed', {
-    response: JSON.stringify({ WEATHER_UPDATE_MINUTES: 15, DISPLAY_MODE: 2 }),
-  });
+  harness.emit('webviewclosed', { response: JSON.stringify({ DISPLAY_MODE: 2 }) });
   await settlePromises();
-  assert.deepEqual(sentDisplayModes(), [1]);
+  assert.deepEqual(harness.messages, [{ [displayModeKey]: 1 }]);
   assert.equal(harness.pendingSends.length, 0);
 
   await harness.fireTimer(1000);
-  assert.deepEqual(sentDisplayModes(), [1, 1]);
-  await harness.settleMessage(); // The older settings save succeeds.
-  await harness.settleMessage(); // Its cached replay completes before the newer save.
-  assert.deepEqual(sentDisplayModes(), [1, 1, 2]);
-
-  await harness.settleMessage(); // The newer settings save succeeds.
-  await harness.settleMessage(); // Its cached replay completes.
-  assert.deepEqual(sentDisplayModes(), [1, 1, 2]);
+  assert.deepEqual(harness.messages, [{ [displayModeKey]: 1 }, { [displayModeKey]: 1 }]);
+  assert.strictEqual(harness.pendingSends[0].payload, firstPayload);
+  await harness.settleMessage();
+  assert.notStrictEqual(harness.pendingSends[0].payload, firstPayload);
+  await harness.settleMessage();
+  assert.deepEqual(harness.messages, [
+    { [displayModeKey]: 1 },
+    { [displayModeKey]: 1 },
+    { [displayModeKey]: 2 },
+  ]);
   assert.equal(harness.pendingSends.length, 0);
-  assert.equal(harness.timers.size, 1);
+  assert.equal(harness.timers.size, 0);
+  assert.equal(harness.subscriptions.length, 2);
 });
 
-test('closing configuration without saving leaves the refresh timer unchanged', async () => {
+test('exhausting the SYNC send retries lets the next queued message proceed', async () => {
+  const harness = createHarness({ autoAcknowledge: false });
+  const displayModeKey = harness.messageKeys.DISPLAY_MODE;
+  harness.emit('ready');
+  harness.emit('webviewclosed', { response: JSON.stringify({ DISPLAY_MODE: 1 }) });
+  await settlePromises();
+  const syncPayload = harness.pendingSends[0].payload;
+
+  for (const delay of [1000, 2000, 3000]) {
+    await harness.settleMessage(false);
+    await harness.fireTimer(delay);
+    assert.strictEqual(harness.pendingSends[0].payload, syncPayload);
+  }
+  await harness.settleMessage(false);
+
+  assert.deepEqual(harness.messages, [
+    { SYNC: 1 },
+    { SYNC: 1 },
+    { SYNC: 1 },
+    { SYNC: 1 },
+    { [displayModeKey]: 1 },
+  ]);
+  await harness.settleMessage();
+  assert.equal(harness.timers.size, 0);
+
+  harness.emit('ready');
+  await settlePromises();
+  assert.deepEqual(harness.messages.at(-1), { SYNC: 1 });
+  assert.notStrictEqual(harness.pendingSends[0].payload, syncPayload);
+  await harness.settleMessage();
+});
+
+test('closing configuration without saving sends no AppMessage', async () => {
   const harness = createHarness();
   await harness.sync();
-  await harness.completeRefresh();
-  const timer = [...harness.timers.entries()][0];
-
   for (const event of [undefined, {}, { response: '' }]) {
     harness.emit('webviewclosed', event);
   }
   await settlePromises();
 
-  assert.equal(harness.positions.length, 0);
-  assert.equal(harness.messages.length, 2);
-  assert.equal(harness.timers.size, 1);
-  assert.equal(harness.timers.get(timer[0]), timer[1]);
+  assert.deepEqual(harness.messages, []);
+  assert.equal(harness.subscriptions.length, 2);
 });
