@@ -23,7 +23,7 @@ static void apply_settings_data(
     return;
   }
 
-  uint16_t previous = 0;
+  int32_t previous = 0;
 
   if (data->parsed & WATCHFACE_DATA_DISPLAY_MODE) {
     SupportedDisplayModes previous = settings->display_mode;
@@ -38,7 +38,6 @@ static void apply_settings_data(
     previous = settings->temp_unit;
     if (settings_set_temp_unit(settings, data->temp_unit) && (settings->temp_unit != previous)) {
       *refresh = (WatchfaceUpdateMask)(*refresh | WATCHFACE_UPDATE_CLIMATE);
-      data->settings_changed = true;
     }
   }
 
@@ -51,27 +50,11 @@ static void apply_settings_data(
     }
   }
 
-  if (data->parsed & WATCHFACE_DATA_WEATHER_UPDATE_MINUTES) {
-    previous = settings->weather_update_minutes;
-    if (settings_set_weather_update_minutes(settings, data->weather_update_minutes) &&
-        (settings->weather_update_minutes != previous)) {
-      data->settings_changed = true;
-    }
-  }
-
 #ifdef PBL_HEALTH
   if (data->parsed & WATCHFACE_DATA_STEPS_GOAL) {
     previous = settings->steps_goal;
     if (settings_set_steps_goal(settings, data->steps_goal) && (settings->steps_goal != previous)) {
       *refresh = (WatchfaceUpdateMask)(*refresh | WATCHFACE_UPDATE_HEALTH);
-      data->settings_changed = true;
-    }
-  }
-
-  if (data->parsed & WATCHFACE_DATA_HR_SAMPLE_MINUTES) {
-    previous = settings->hr_sample_minutes;
-    if (settings_set_hr_sample_minutes(settings, data->hr_sample_minutes) &&
-        (settings->hr_sample_minutes != previous)) {
       data->settings_changed = true;
     }
   }
@@ -101,6 +84,7 @@ static void apply_weather_data(
   if (!data || !refresh) {
     return;
   }
+
   if (data->received & c_weather_mask) {
     data->current_climate.received = true;
     // Data was received; should be refreshed

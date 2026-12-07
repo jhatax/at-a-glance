@@ -121,8 +121,6 @@ static void subscribe_to_services() {
   s_health_events_subscribed = health_service_events_subscribe(health_handler, NULL);
   if (!s_health_events_subscribed) {
     APP_LOG(APP_LOG_LEVEL_WARNING, "Health service subscription failed");
-  } else {
-    health_service_set_heart_rate_sample_period((uint16_t)s_settings.hr_sample_minutes * 60);
   }
 #endif
 }

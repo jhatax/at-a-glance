@@ -47,28 +47,24 @@ uint32_t app_message_inbox_size() {
   // 2. TEMPERATURE | 10002 | sizeof(int32_t)
   // 3. WEATHER_CONDITION | 10003 | sizeof(int32_t)
   // 4. IS_DAY | 10004 | sizeof(int32_t)
-  // 5. WEATHER_UPDATE_MINUTES | 10005 | APP_MESSAGE_CONFIG_VALUE_SIZE
-  // 6. DISPLAY_MODE | 10006 | APP_MESSAGE_CONFIG_VALUE_SIZE
-  // 7. HR_SAMPLE_MINUTES | 10007 | APP_MESSAGE_CONFIG_VALUE_SIZE
-  // 8. STEPS_GOAL | 10008 | sizeof(int32_t)
+  // 5. DISPLAY_MODE | 10006 | APP_MESSAGE_CONFIG_VALUE_SIZE
+  // 6. STEPS_GOAL | 10008 | sizeof(int32_t)
   // STEPS_GOAL_CUSTOM and STEPS_GOAL_PRESET do not cross the JS<->C boundary
   // these two are processed in the handler for WebViewClosed.
-  // 9. LOCATION | 10011 | 15 Latin-1 characters, up to 31 UTF-8 bytes
-  // 10. SYNC | 10012 | sizeof(int32_t)
-  // 11. BATTERY_ORIENTATION | 10013 | APP_MESSAGE_CONFIG_VALUE_SIZE
+  // 7. LOCATION | 10011 | 15 Latin-1 characters, up to 31 UTF-8 bytes
+  // 8. SYNC | 10012 | sizeof(int32_t)
+  // 9. BATTERY_ORIENTATION | 10013 | APP_MESSAGE_CONFIG_VALUE_SIZE
   //
   // One-shot-only tuples:
-  // 12. ONESHOT_BPM | 10020 | sizeof(int32_t)
-  // 13. ONESHOT_STEPS | 10021 | sizeof(int32_t)
+  // 10. ONESHOT_BPM | 10020 | sizeof(int32_t)
+  // 11. ONESHOT_STEPS | 10021 | sizeof(int32_t)
 #if defined(PBL_HEALTH)
   return dict_calc_buffer_size(
-      13,  // tuples
+      11,  // tuples
       APP_MESSAGE_CONFIG_VALUE_SIZE,
       sizeof(int32_t),
       sizeof(int32_t),
       sizeof(int32_t),
-      APP_MESSAGE_CONFIG_VALUE_SIZE,
-      APP_MESSAGE_CONFIG_VALUE_SIZE,
       APP_MESSAGE_CONFIG_VALUE_SIZE,
       sizeof(int32_t),
       WATCHFACE_EVENT_LOCATION_BUFFER_SIZE,
@@ -78,12 +74,11 @@ uint32_t app_message_inbox_size() {
       sizeof(int32_t));
 #else
   return dict_calc_buffer_size(
-      9,  // tuples
+      8,  // tuples
       APP_MESSAGE_CONFIG_VALUE_SIZE,
       sizeof(int32_t),
       sizeof(int32_t),
       sizeof(int32_t),
-      APP_MESSAGE_CONFIG_VALUE_SIZE,
       APP_MESSAGE_CONFIG_VALUE_SIZE,
       WATCHFACE_EVENT_LOCATION_BUFFER_SIZE,
       sizeof(int32_t),
@@ -111,10 +106,9 @@ void attempt_inbox_initialization(
   }
   uint8_t* attempts = (uint8_t*)context;
   uint32_t inbox_size = HELPER_MAX(APP_MESSAGE_INBOX_SIZE_MINIMUM, app_message_inbox_size());
-  // Need a minimum of 10-bytes to send the weather_update_minutes to JS
   AppMessageResult result = app_message_open(
       HELPER_MAX(APP_MESSAGE_INBOX_SIZE_MINIMUM, app_message_inbox_size()),
-      HELPER_MAX(10, APP_MESSAGE_OUTBOX_SIZE_MINIMUM));
+      APP_MESSAGE_OUTBOX_SIZE_MINIMUM);
 
   // We got here because we were called -> by initialize_inbox_outbox or a timer fired
   // therefore, we should reset s_init_timer to NULL
@@ -150,10 +144,6 @@ void inbox_received_handler(
     return;
   }
   WatchfaceSettings* settings = (WatchfaceSettings*)context;
-#ifdef PBL_HEALTH
-  uint8_t prev_hr_sampling = settings->hr_sample_minutes;
-#endif
-
   if (!settings) {
     APP_LOG(APP_LOG_LEVEL_WARNING, "AppMessage context should never be NULL");
     return;
@@ -195,13 +185,6 @@ void inbox_received_handler(
   if (data.settings_changed) {
     settings_save(settings);
   }
-
-#ifdef PBL_HEALTH
-  // Change HR-Sample Minutes per user's preference
-  if (prev_hr_sampling != settings->hr_sample_minutes) {
-    health_service_set_heart_rate_sample_period((uint16_t)settings->hr_sample_minutes * 60);
-  }
-#endif
 }
 
 // Mechanism to request a single refresh of climate and location

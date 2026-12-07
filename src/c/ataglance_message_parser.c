@@ -97,24 +97,12 @@ void parse_settings_data(
       &data->display_mode);
   parse_int_tuple(
       iter,
-      MESSAGE_KEY_WEATHER_UPDATE_MINUTES,
-      data,
-      WATCHFACE_DATA_WEATHER_UPDATE_MINUTES,
-      &data->weather_update_minutes);
-  parse_int_tuple(
-      iter,
       MESSAGE_KEY_BATTERY_ORIENTATION,
       data,
       WATCHFACE_DATA_BATTERY_ORIENTATION,
       &data->battery_orientation);
 
 #ifdef PBL_HEALTH
-  parse_int_tuple(
-      iter,
-      MESSAGE_KEY_HR_SAMPLE_MINUTES,
-      data,
-      WATCHFACE_DATA_HR_SAMPLE_MINUTES,
-      &data->hr_sample_minutes);
   parse_int_tuple(iter, MESSAGE_KEY_STEPS_GOAL, data, WATCHFACE_DATA_STEPS_GOAL, &data->steps_goal);
 #endif
 }
