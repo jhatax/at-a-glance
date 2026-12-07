@@ -23,7 +23,7 @@ enum {
 };
 
 enum {
-  STEPS_GOAL_MIN = 4000,
+  STEPS_GOAL_MIN = 1,
   STEPS_GOAL_DEFAULT = 10000,
   STEPS_GOAL_MAX = 32000,
 };
