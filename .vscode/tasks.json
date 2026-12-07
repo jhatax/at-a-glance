@@ -41,9 +41,9 @@
       "group": "test"
     },
     {
-      "label": "QA: dev-smoke (emulator)",
+      "label": "QA: Smoke Test (emulator)",
       "type": "shell",
-      "command": "./aag-build-qa.sh --exec dev-smoke",
+      "command": "./aag-build-qa.sh --exec qa-smoke",
       "problemMatcher": [],
       "group": "test",
       "presentation": {

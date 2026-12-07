@@ -65,5 +65,8 @@
   "clangd.onConfigChanged": "restart",
   "yapf.importStrategy": "useBundled",
   "ruff.importStrategy": "useBundled",
-  "ruff.lineLength": 100
+  "ruff.lineLength": 100,
+  "[jsonc]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  }
 }
