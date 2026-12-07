@@ -223,33 +223,41 @@ function areEqualObjects(objA, objB) {
   );
 }
 
+function buildClimatePayload(properties) {
+  if (!properties) return null;
+
+  // All three climate values must be valid: Temperature, is_day, condition
+  var climate = {};
+  var returned = deriveCelsiusTenths(properties.temperature);
+  var climate_valid = WEATHER_TEMP_INVALID_CELSIUS_TENTHS != returned;
+  if (climate_valid) {
+    climate.TEMPERATURE = returned;
+    returned = calculateIsDay(properties.sunrise, properties.sunset);
+    climate_valid = -1 != returned;
+  }
+  if (climate_valid) {
+    climate.IS_DAY = returned;
+    returned = mapWeatherCondition(properties.condition_code);
+    climate_valid = -1 != returned;
+  }
+  if (climate_valid) {
+    climate.WEATHER_CONDITION = returned;
+    climate_valid = climate_valid && !areEqualObjects(climate, prevClimate);
+  }
+  if (!climate_valid) {
+    climate = null;
+  }
+  return climate;
+}
+
 function processDataPacket(packet) {
-  if (packet.instances && packet.instances.length > 0) {
+  if (packet && packet.instances && packet.instances.length > 0) {
     requestQ.enqueue(() => {
-      var properties = packet.instances[0].properties || {};
-      var climate = {};
-      var location = null;
-      // All three climate values must be valid: Temperature, is_day, condition
-      var returned = deriveCelsiusTenths(properties.temperature);
-      var climate_valid = WEATHER_TEMP_INVALID_CELSIUS_TENTHS != returned;
-      if (climate_valid) {
-        climate.TEMPERATURE = returned;
-        returned = calculateIsDay(properties.sunrise, properties.sunset);
-        climate_valid = -1 != returned;
-      }
-      if (climate_valid) {
-        climate.IS_DAY = returned;
-        returned = mapWeatherCondition(properties.condition_code);
-        climate_valid = -1 != returned;
-      }
-      if (climate_valid) {
-        climate.WEATHER_CONDITION = returned;
-        climate_valid = climate_valid && !areEqualObjects(climate, prevClimate);
-      }
+      const properties = packet.instances[0].properties || {};
       var payload = {};
-      if (!climate_valid) {
-        climate = {};
-      } else {
+      var climate = buildClimatePayload(properties);
+      if (climate && Object.keys(climate).length == 3) {
+        // Double-checked to have only 3-keys!
         Object.assign(payload, climate);
       }
 
@@ -267,7 +275,7 @@ function processDataPacket(packet) {
 
       // At this point, there might not be anything in the payload to send
       if (Object.keys(payload).length) {
-        // Has the temperature unit been set yet? If not, set Farhenheit, AAG's default.
+        // as we will send data, add the AAG default 'F' temp_unit if previousUnit == -1.
         if (previousUnit == -1) {
           payload.TEMP_UNIT = 0;
         }
@@ -284,7 +292,7 @@ function processDataPacket(packet) {
                 // The TEMP_UNIT was added to the payload because there isn't a default
                 previousUnit = payload.TEMP_UNIT;
               }
-              if (Object.keys(climate).length) Object.assign(prevClimate, climate);
+              if (climate && Object.keys(climate).length) Object.assign(prevClimate, climate);
               resolve();
             },
             failure: resolve,
