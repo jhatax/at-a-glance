@@ -66,7 +66,9 @@ test('opening configuration passes the Clay URL to Pebble', () => {
 for (const [label, preset, custom, expected] of [
   ['preset', '8000', '', 8000],
   ['custom goal overrides the preset', '8000', '12000', 12000],
-  ['custom goal below the minimum', '8000', '3000', 4000],
+  ['custom goal below the former minimum', '8000', '3000', 3000],
+  ['custom goal at the minimum', '8000', '1', 1],
+  ['custom goal below the minimum', '8000', '0', 1],
   ['custom goal above the maximum', '8000', '40000', 32000],
   ['missing goal uses the default', '', '', 10000],
 ]) {

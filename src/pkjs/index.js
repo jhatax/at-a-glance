@@ -3,7 +3,7 @@ var Clay = require('@rebble/clay');
 var clayConfig = require('./config.json');
 var messageKeys = require('message_keys');
 
-const STEPS_GOAL_MIN = 4000;
+const STEPS_GOAL_MIN = 1;
 const STEPS_GOAL_DEFAULT = 10000;
 const STEPS_GOAL_MAX = 32000;
 
