@@ -259,8 +259,8 @@ void test_settings__setter_boundaries(
     cl_assert_equal_i(value, settings.battery_orientation);
   }
 #ifdef PBL_HEALTH
-  cl_assert(settings_set_steps_goal(&settings, 4000));
-  cl_assert_equal_i(4000, settings.steps_goal);
+  cl_assert(settings_set_steps_goal(&settings, 1));
+  cl_assert_equal_i(1, settings.steps_goal);
   cl_assert(settings_set_steps_goal(&settings, 32000));
   cl_assert_equal_i(32000, settings.steps_goal);
 #endif
