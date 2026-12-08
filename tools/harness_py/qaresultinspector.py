@@ -22,22 +22,23 @@ def handle_compare_runs(run_selectors: list[str]) -> int:
   return 0
 
 
+# this need to call a helper because it can only return 0 or 1
 def handle_view_run(run_selector: str) -> int:
-  return handle_compare_runs([run_selector])
+  _view_run(run_selector)
+  return 0
 
 
 def _compare_runs(selectors: list[str]) -> Path:
-
   global _initialized
-
-  if not 1 <= len(selectors) <= MAX_COMPARISON_RUNS:
+  deduped = dict.fromkeys(selectors)
+  if not 1 <= len(deduped) <= MAX_COMPARISON_RUNS:
     raise ValueError(f"Compare requires <1 to {MAX_COMPARISON_RUNS}> run selectors")
 
   if not QARUNS_ROOT.is_dir():
     raise ValueError(f"There are no qa-runs to compare '{QARUNS_ROOT}'")
 
-  if len(selectors) == 1:
-    return _view_run(selectors[0])
+  if len(deduped) == 1:
+    return _view_run(next(iter(deduped)))
 
   if not _initialized:
     if not COMPARISONS_ROOT.exists():
@@ -45,7 +46,7 @@ def _compare_runs(selectors: list[str]) -> Path:
     _initialized = True
 
   # if one of the specified runs cannot be found, an error is raised
-  paths: list[Path] = [_resolve_run_root(selector, QARUNS_ROOT) for selector in selectors]
+  paths: list[Path] = [_resolve_run_root(selector, QARUNS_ROOT) for selector in deduped]
 
   output_dir: Path = COMPARISONS_ROOT / "__vs__".join((path.stem) for path in paths)
 
@@ -53,20 +54,19 @@ def _compare_runs(selectors: list[str]) -> Path:
     output_dir.mkdir(parents=True, exist_ok=True)
 
   # always load payloads so that we can print summary to the console
-  payloads = [_load_qarun(path) for path in paths]
+  qaruns = [_load_qarun(path) for path in paths]
 
-  comp_path = output_dir / "comparison.md"
+  comp_path = output_dir / 'comparison.md'
   if comp_path.is_file():
     print("== Report found, printing key info and sharing location ==")
-    print(render_report_top(payloads, "# QA Summary Report"))
+    print(render_report_top(qaruns, "# QA Summary Report"))
   else:
     print("== No report available, generating comparison and sharing file-path ==")
-    with output_dir / "comparison.json".open("w", encoding="utf-8") as handle:
-      json.dump({"runs": [payload.as_dict() for payload in payloads]}, handle, indent=2)
+    with (output_dir / 'comparison.json').open("w", encoding="utf-8") as handle:
+      json.dump({"runs": [qarun.as_dict() for qarun in qaruns]}, handle, indent=2)
       handle.write("\n")
-
     with comp_path.open("w", encoding="utf-8") as handle:
-      handle.write(f"{generate_report(payloads, '# QA Summary Report')}\n")
+      handle.write(f"{generate_report(qaruns, '# QA Summary Report')}\n")
   return comp_path
 
 
