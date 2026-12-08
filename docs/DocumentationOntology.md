@@ -11,8 +11,6 @@ Use this map to find the canonical document for each _At A Glance_ question and 
 1. One first-class concept has one canonical home.
 2. The documentation set is complete when its first-class concepts have one clear owner.
 
-This document owns the domain map and relationship graph. [DocumentationContracts](DocumentationContracts.md) owns document scope and the procedure for changing the set.
-
 ## Canonical Knowledge Domains
 
 Place each concept in its canonical home. Other documents link to that home and explain only the context their readers need.
@@ -31,6 +29,7 @@ Place each concept in its canonical home. Other documents link to that home and 
 | How do I build, install, and prepare a release artifact? | [BuildandInstall](BuildandInstall.md) | Workflow |
 | What validation and evidence does a change need? | [Validation](Validation.md) | Validation |
 | How do I run, write, and debug native C tests? | [Native C tests](../tests/native/README.md) | Native C testing |
+| How do I run, write, and debug JS tests? | [JS tests](../tests/js/README.md) | JS testing |
 | How do I operate the QA harness? | [QA README](../qa/README.md) | QA operations |
 | How do I write scenarios, Matrices, and suites? | [WritingTestCasesAndPlans](../qa/docs/WritingTestCasesAndPlans.md) | QA grammar |
 | How does the QA harness execute and report? | [QAHarnessImplementationFlow](../qa/docs/QAHarnessImplementationFlow.md) | QA implementation |

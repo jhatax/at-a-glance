@@ -1,26 +1,11 @@
 # Product Invariants
 
-This document defines the product truths that must remain stable as the watch face evolves.
-
-These are acceptance properties that every implementation must satisfy. They are written to be simple to understand and verify.
+This document defines the product truths that must remain stable as the watch face evolves. These are acceptance properties that every implementation must satisfy. They are written to be simple to understand and verify.
 
 ## Adjacent
 
 - [Design](Design.md) establishes product motivation and usability outcomes.
 - [VisualVocabulary](VisualVocabulary.md) defines the visual grammar for these invariants.
-
-## Read Next
-
-- [RuntimeArchitecture](RuntimeArchitecture.md) describes the runtime structure that satisfies these invariants.
-- [UserInterface](UserInterface.md) records the current visual realization.
-
-## Glanceability & Automatic Perception
-
-- The watch face must be immediately legible within a glance (sub-second attention span).
-- The information must be understandable without decoding it field by field.
-- The product hierarchy is stable across display families.
-- Values and state changes do not shift the visual footprint.
-- The user must gain perceptual fluency with the display over time.
 
 ## First-Class Device Support
 
@@ -56,3 +41,8 @@ These are acceptance properties that every implementation must satisfy. They are
 ## Out of Range Perception
 
 - Out of range information is recognizable immediately without causing alarm or demanding attention.
+
+## Read Next
+
+- [RuntimeArchitecture](RuntimeArchitecture.md) describes the runtime structure that satisfies these invariants.
+- [UserInterface](UserInterface.md) records the current visual realization.

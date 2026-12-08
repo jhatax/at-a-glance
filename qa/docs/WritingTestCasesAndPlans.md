@@ -1,17 +1,15 @@
-# Writing Test Cases And Plans
+# Writing Test Cases and Plans
 
-Use this grammar to write QA scenarios, reusable step files, Matrices, and suites. Validate a plan before executing it.
+Start with one scenario and check what the harness will run. Use a matrix when you want the same steps on several displays or emulators. Use a suite when you want to run plans you already have.
 
 ## Adjacent
 
-- [QA README](../README.md) for commands and artifacts.
-- [Validation](../../docs/Validation.md) for contributor validation paths.
+- [QA README](../README.md) for running plans and reading results.
+- [Validation](../../docs/Validation.md) for choosing what to check.
 
-## Read Next
+## Write and preview a scenario
 
-- [QAHarnessImplementationFlow](QAHarnessImplementationFlow.md) for runtime ownership and handoffs.
-
-## Scenario
+Save this as `qa/plans/weather-preview.scenario`. It sends a clear daytime reading of 26.5°C to Emery in white mode and asks for one screenshot.
 
 ```text
 PREAMBLE
@@ -25,42 +23,17 @@ EXECUTE
 END
 ```
 
-A scenario is a filename-identified plan.
+Run the preview from the repository root:
 
-- Preamble: Declares one screenshot policy, one or more emulators, and one or more displays.
-- Execute block: Contains ordered inline steps.
-- Parser: Turns each `STEP` into a capability plus raw fields.
-- Resolver: Creates supported `(emulator, display)` configurations, applies the screenshot policy, and expands each step across those configurations.
-
-## Matrix
-
-```text
-PREAMBLE
-  SCREENSHOTS yes
-  EMULATORS emery chalk flint
-  DISPLAYS white black
-END
-
-STEPS
-  smoke.steps
-END
+```sh
+./aag-build-qa.sh --validate weather-preview
 ```
 
-A Matrix is a filename-identified plan that reuses one or more `.steps` files against its own PREAMBLE.
+Look for one executable step and one expected screenshot. Once you have a build, run `./aag-build-qa.sh --exec weather-preview` and review the result. See [Run a plan](../README.md#run-a-plan) for dry-runs, confirmation, and finding the report.
 
-- Matrix PREAMBLE: The only source of emulator, display, and screenshot policy.
-- Resolver: Reduces those values to supported execution tuples.
-- Steps files: Are parsed in reference order. Each file path is relative to the Matrix file.
-- Expansion: Applies the screenshot policy and expands every parsed step across the supported tuples.
+## Reuse steps in a matrix
 
-Create a Matrix in this order:
-
-1. Write one or more reusable `.steps` files.
-2. Create the Matrix `PREAMBLE` and close it with `END`.
-3. Add a `STEPS` block after the preamble.
-4. List one `.steps` file path per line and close the block with `END`.
-
-Steps files contain only an `EXECUTE` block; lines before `EXECUTE` and after its `END` are ignored:
+Save the shared actions as `qa/plans/weather-preview.steps`. A steps file contains an `EXECUTE` block. The matrix supplies the emulators, displays, and screenshot policy.
 
 ```text
 EXECUTE
@@ -69,192 +42,73 @@ EXECUTE
 END
 ```
 
-## Suite
+Save this as `qa/plans/weather-matrix.matrix`:
 
 ```text
-MEMBERS
-  INCLUDE SCENARIO canary
-  INCLUDE MATRIX visual-refresh
-  INCLUDE SUITE focused-capabilities
+PREAMBLE
+  SCREENSHOTS yes
+  EMULATORS emery chalk
+  DISPLAYS white black
+END
+
+STEPS
+  weather-preview.steps
 END
 ```
 
-A suite is ordered aggregation.
+List one `.steps` path per line, relative to the matrix file. The resolver reads the files in that order and expands each step across the supported emulator and display pairs. Validating `weather-matrix` shows eight executable steps with eight expected screenshots.
 
-- Suite contents: Member references. Each leaf scenario or Matrix owns its screenshot policy, emulators, displays, and steps.
-- Members: Scenarios, Matrices, or nested suites.
-- Resolution: Each member is resolved independently, preserving its own tuples and screenshot policy.
-- Result: Executable steps are merged into the suite's identity-keyed plan collection.
+## Combine plans in a suite
 
-## Grammar rules
+Save this as `qa/plans/weather-suite.suite`:
 
-- Lines containing `#` are ignored entirely. A `#` is never an inline comment marker.
-- The grammar vocabulary is explicit. Unsupported directives and non-grammar lines are ignored.
-- `PREAMBLE`, `EXECUTE`, `STEPS`, and `MEMBERS` are blocks terminated by `END`.
-- A Scenario ends after its `EXECUTE` block. A Matrix `PREAMBLE` ends before its required `STEPS` block. A `.steps` file ends after its `EXECUTE` block. A Suite ends after its `MEMBERS` block.
-- `SCREENSHOTS` accepts `yes` or `no`.
-- `EMULATORS` accepts one or more supported emulator names: `aplite`, `basalt`, `chalk`, `diorite`, `emery`, `flint`, or `gabbro`.
-- `DISPLAYS` accepts one or more known display names: `white`, `black`, `celeste`, or `oxford`. `celeste` and `oxford` are supported on `basalt`, `chalk`, `emery`, and `gabbro`.
-- `STEP` declares one capability and its fields.
-- `INCLUDE SCENARIO`, `INCLUDE MATRIX`, and `INCLUDE SUITE` are legal only in `MEMBERS`.
-- Suites contain only `MEMBERS`; preamble, execute, and other blocks in a suite are ignored.
-- Repeated and cyclic include references are recorded as discards; each member is traversed once.
-- A scenario or Matrix must have at least one executable step; a suite must have at least one member.
+```text
+MEMBERS
+  INCLUDE SCENARIO weather-preview
+  INCLUDE MATRIX weather-matrix
+END
+```
+
+Use a member's filename without its extension. `INCLUDE SUITE` can reference another suite. Each scenario or matrix keeps its own preamble. This suite resolves to eight steps because the Emery white weather step is identical in both members.
+
+## Plan rules
+
+- Close each `PREAMBLE`, `EXECUTE`, `STEPS`, or `MEMBERS` block with `END`.
+- A scenario has a preamble and inline `EXECUTE` steps. A matrix has a preamble and a `STEPS` block. A suite uses `MEMBERS`, and a reusable steps file uses `EXECUTE`.
+- In a preamble, give `SCREENSHOTS` one value, `yes` or `no`. Give `EMULATORS` and `DISPLAYS` one or more names.
+- Keep comments on their own lines. The parser ignores the whole line wherever it finds `#`. It also skips text outside the grammar, so validate after editing.
+- A scenario or matrix needs at least one executable step. A suite needs at least one member and must resolve to executable steps.
+
+Use `aplite`, `basalt`, `chalk`, `diorite`, `emery`, `flint`, or `gabbro`. All support `white` and `black`. Basalt, Chalk, Emery, and Gabbro also support `celeste` and `oxford`. Steps inherit their display from the plan.
 
 ## Steps and arguments
 
-Supported capabilities are `weather`, `battery`, `health`, `location`, `bluetooth`, and `all`.
+Write `STEP <capability> field=value ...` in an `EXECUTE` block. Supply every field once. Field order is flexible. Quote text that contains spaces, such as `location="San Francisco"`.
 
-| Capability | Arguments | Value constraints or notes |
+| Capability | Required fields | What to enter |
 | --- | --- | --- |
-| `weather` | `temp`, `code`, `is_day` | `temp` is in celsius-tenths; `is_day` is `0` or `1`. |
-| `battery` | `level`, `charging`, `orientation` | `level` is `0` through `100`; `charging` and `orientation` are `0` or `1`. |
-| `health` | `bpm`, `steps` | Health metric values are supplied as integers. |
-| `location` | `location` | `location` is text sent through the location AppMessage field. |
-| `bluetooth` | `connected` | `connected` is `0` or `1`. |
-| `all` | `temp`, `code`, `is_day`, `bpm`, `steps`, `level`, `charging`, `orientation`, `location`, `connected` | Supplies weather, health, battery, location, and Bluetooth values; supported on health-capable emulators. |
+| `weather` | `temp`, `code`, `is_day` | Temperature in integer Celsius tenths, integer condition code, and `0` for night or `1` for day. |
+| `battery` | `level`, `charging`, `orientation` | Level from 0 through 100. Charging is `0` or `1`. Orientation is `0` horizontal or `1` vertical. |
+| `health` | `bpm`, `steps` | Integer values for [one-shot Health overrides](../../docs/Validation.md#one-shot-health). |
+| `location` | `location` | Text to show on the watch. |
+| `bluetooth` | `connected` | `0` disconnected or `1` connected. |
+| `all` | `temp`, `code`, `is_day`, `bpm`, `steps`, `level`, `charging`, `orientation`, `location`, `connected` | The combined fields above. |
 
-Field rules:
+Use `health` and `all` on Health-capable emulators. Aplite supports weather, battery, location, and Bluetooth steps. An `all` step sets battery state, sends the watch data and display mode in one AppMessage, and then changes Bluetooth state.
 
-- Every supported field is required.
-- Unknown, missing, or duplicate fields produce parser discards.
-- The parser keeps values as strings.
-- The parser owns grammar checks.
-- The resolver converts values to execution types and discards a step when typed construction rejects them.
-- Specify strings containing spaces with quotes.
+## Read the preview
 
-The order of `field=value` arguments is flexible. These two steps are equivalent:
-
-```text
-STEP battery level=19 charging=0 orientation=0
-STEP battery orientation=0 charging=0 level=19
-```
-
-Argument names determine the parsed fields. The resolver reads named fields to construct a typed step and compute its identity.
-
-`DISPLAYS` selects displays for a scenario or Matrix. The resolver discards display/emulator combinations outside the support matrix. Steps inherit display selection from the plan.
-
-### Weather
-
-```text
-STEP weather temp=<celsius-tenths> code=<weather-code> is_day=<0|1>
-```
-
-Fields are `temp`, `code`, and `is_day`.
-
-### Battery
-
-```text
-STEP battery level=<percent> charging=<0|1> orientation=<0|1>
-```
-
-Fields are `level`, `charging`, and `orientation`.
-
-`level` accepts `0` through `100`. `charging` and `orientation` accept `0` or `1`.
-
-### Health
-
-```text
-STEP health bpm=<value> steps=<value>
-```
-
-Fields are `bpm` and `steps`.
-
-### Location
-
-```text
-STEP location location=<text>
-```
-
-The field is `location`. The location text is sent to the watch through the location AppMessage field.
-
-### Bluetooth
-
-```text
-STEP bluetooth connected=<0|1>
-```
-
-The field is `connected`. Screenshot-enabled steps capture the state before and after the connection change.
-
-### All
-
-```text
-STEP all bpm=101 steps=10500 level=90 charging=1 orientation=0 temp=300 code=1 is_day=0 location="San Francisco" connected=1
-```
-
-`all` step:
-
-- Supplies weather, health, battery, location, and Bluetooth values in one step.
-- Requires `temp`, `code`, `is_day`, `bpm`, `steps`, `level`, `charging`, `orientation`, `location`, and `connected`.
-- Runs on health-capable emulators: `basalt`, `chalk`, `diorite`, `emery`, `flint`, and `gabbro`.
-- Sets battery state through the emulator, sends weather, location, health, orientation, and display mode in one AppMessage, then changes Bluetooth state.
-
-## Screenshot policy
-
-Screenshot policy:
-
-- `SCREENSHOTS yes`: Sets `capture_screenshots` on every expanded step.
-- Expected counts: Weather, battery, health, and location expect one image. Bluetooth and `all` expect two because they capture before and after the connection-state change.
-- `SCREENSHOTS no`: Gives each step an expected count of zero.
-- Policy ownership: The resolver applies the scenario or Matrix policy when expanding steps.
-- Captured counts: Start at zero and increment when execution captures a screenshot.
-- Identity: The stable `shots` marker records that screenshots are required. Expected and captured counts stay outside the identity.
-
-## Identity and de-duplication
-
-Step expansion and identity:
-
-```text
-parsed step
-  -> expand across each supported (emulator, display) tuple
-  -> create an artifact identity
-  -> insert into the insertion-ordered PlanDefinition.steps dictionary
-  -> skip equal identities
-```
-
-Identity includes capability, concrete execution values, emulator, display, and the optional `shots` marker. Equal steps from different scenarios share an identity.
-
-Discard and validation behavior:
-
-- Unknown displays: Discarded during parsing.
-- Known but unsupported displays: Discarded during resolution for the requested emulator.
-- Unsupported capability/emulator combinations: Discarded during resolution.
-- Invalid step expansions: Discarded during resolution.
-- Operator output: Display discarded items after the executable steps.
-- Empty configurations or steps: Fail plan validation.
-- Any discard: Requires operator confirmation; `--force` does not bypass the prompt.
-
-## Authoring workflow
-
-1. Create `qa/plans/<name>.scenario`, `qa/plans/<name>.matrix`, or `qa/plans/<name>.suite`.
-2. Put reusable `EXECUTE` blocks in `qa/plans/<name>.steps` files and reference them from Matrices.
-3. Follow the block grammar and use supported names and fields.
-4. Validate it with `./aag-build-qa.sh --validate <name>`.
-5. Use `--dry-run` to inspect the resolved plan.
-6. Run the plan with `--exec <name>` or `--exec <name> --force`. `--exec-plan` is an accepted alias for `--exec`.
-7. Inspect the generated `report.json`, `summary.md`, `commands.log`, and screenshots.
+- **Steps.** The resolver gives each concrete step an identity based on its capability, values, emulator, display, and screenshot request. Equal identities run once.
+- **Screenshots.** With `SCREENSHOTS yes`, weather, battery, health, and location steps expect one image. Bluetooth and `all` expect one before and one after the connection change. With `SCREENSHOTS no`, a step expects zero images.
+- **Discards.** Look for unknown or incompatible displays, unsupported capabilities, rejected step inputs, and repeated or cyclic includes. Fix the plan or review the discards before running. They require confirmation even with `--force`.
+- **Errors.** A broken block or a plan with no executable steps stops validation. Use the printed reason to find the source line or plan that needs attention.
 
 ## Fixtures and tests
 
-Fixture locations:
+Under `tools/harness_py/unittests/fixtures/`, use the `scenarios/` and `invalid-scenarios/` fixtures when changing the grammar or resolver. Use `invalid-reports/` for report validation. Run `npm run test:harness` from the repository root.
 
-- Valid grammar fixtures: `tools/harness_py/unittests/fixtures/scenarios/`
-- Rejected plans: `tools/harness_py/unittests/fixtures/invalid-scenarios/`
-- Invalid report fixtures: `tools/harness_py/unittests/fixtures/invalid-reports/`
+Use `./aag-build-qa.sh --plans` to list maintained plans. The [QA implementation flow](QAHarnessImplementationFlow.md) follows `qa-smoke` from its matrix and shared steps through to the report.
 
-Run the harness tests from the repository root:
+## Read Next
 
-```sh
-PYTHONPATH=tools/harness_py uv run --python 3.13 python -m unittest discover -s tools/harness_py/unittests -p 'test_*.py'
-```
-
-Maintained canonical plans under `qa/plans/`:
-
-- `canary`
-- `qa-smoke`
-- `visual-refresh`
-- `smoke-bolt`
-- `pre-push-gate`
-- `pre-release-gate`
-
-Reusable steps live in `smoke.steps`, `smoke-battery.steps`, `visual-refresh.steps`, `pre-release.steps`, and `release-screenshots.steps`. Use `./aag-build-qa.sh --plans` for the current plan list.
+- [QA Harness Implementation Flow](QAHarnessImplementationFlow.md) for the parser, resolver, and execution handoffs.

@@ -1,41 +1,12 @@
 # Watchface Implementation Flow
 
-Use this map to find the source files and headers that implement the runtime responsibilities. [RuntimeArchitecture](RuntimeArchitecture.md) owns behavior and lifecycle; this document maps those contracts to files.
+Use this map to find the source files and headers that implement watch face runtime responsibilities described in [RuntimeArchitecture](RuntimeArchitecture.md).
 
 ## Adjacent
 
 - [RuntimeArchitecture](RuntimeArchitecture.md) for runtime ownership and boundaries.
 - [UserInterface](UserInterface.md) for the implemented visual reference.
 - [SettingsandConfiguration](SettingsandConfiguration.md) for settings transport and persistence.
-
-## Read Next
-
-- [Contributing](Contributing.md) for the contributor workflow around implementation changes.
-
-## Feature and Documentation Organization
-
-Paths below are relative to the repository root. `src/` contains runtime code, `resources/` contains fonts and images, and `docs/` contains the watchface documentation.
-
-### Feature Source
-
-```text
-resources/
-src/c/
-src/modules/
-src/pkjs/
-package.json
-wscript
-```
-
-### Documentation
-
-```text
-README.md
-docs/
-tests/native/README.md
-qa/README.md
-qa/docs/
-```
 
 ## Watch Face Product Implementation Map
 
@@ -50,15 +21,11 @@ package.json
 |               |
 |               src/pkjs/index.js ──────────────────> package.json message keys
 |               - Clay bootstrap                    - generated message key symbols
-|               - startup SYNC and saved interval restoration
-|               - health gating and settings/control sends
-|               - requestQ orders startup, settings, refreshes, and cached replay
-|               - sendPayload wraps all PKJS sends with bounded retries
-|               src/pkjs/weather_location.js
-|               - cadence timer and PING probes
-|               - queued refresh covers PING, acquisition, delivery, and scheduling
-|               - cached replay checks and reads the cache when its turn starts
-|               - changed-field and unavailable payloads
+|               - startup SYNC and Pebble plugin subscriptions
+|               - health gating and Clay settings normalization
+|               - weather condition, day/night, and Celsius-tenths conversion
+|               - requestQ orders sends and sendPayload handles retries
+|               - acknowledgment updates climate, location, and unit state
 V               ────────────────────────────────────────────────────────────────────
 wscript
 - source globs -  JS bundle
@@ -74,19 +41,21 @@ src/c/ataglance.c ────────────────────�
 - service subscriptions                            - runtime-visible transport keys
 - AppMessage callback registration
 - startup sync retry-timer lifetime
-- WatchfaceEventData dispatch
+- Service callbacks build WatchfaceEventData
         |
-        +-> ataglance_comms_handler.c
+        |   ataglance_comms_handler.c (registered AppMessage callbacks)
         |   - inbox/outbox callbacks and transport opening
         |   - startup sync replies/retries
-        |   - changed-settings persistence and HR cadence side effects
+        |   - best-effort save after persisted settings change
         |       -> ataglance_message_parser.c
         |          - typed tuple conversion and received/parsed masks
         |
-        v
+        +<-- inbox handler passes the parsed WatchfaceEventData
+        |
+        v   watchface_apply_received_data()
 watchface_runtime_boundary.c ─────────────────────> settings.h
 - runtime event & message adapter                  - settings defaults
-- settings mutation                                - persisted settings shape
+- settings mutation                                - runtime settings shape
 - weather and location ingress application          - validation vocabulary
 - one-shot health ingress application
 - repaint-versus-refresh decision
@@ -153,7 +122,32 @@ substratum_computations.c ──────────────────
 ────────────────────────────────────────────────────────────────────────────
 ```
 
-The shared PKJS request queue preserves settings-save and refresh order through send completion, including unavailable updates and cached replay. [SettingsandConfiguration](SettingsandConfiguration.md#pkjs-message-delivery) owns the ordering and delivery contract.
+## Feature and Documentation Organization
+
+Paths below are relative to the repository root. Key root-level folders are: `src/`, `resources/`, `docs/`, `tests/`, `qa/`, `tools/`.
+
+### Feature Source
+
+```text
+src/c/
+src/modules/
+src/pkjs/
+resources/
+package.json
+package-lock.json
+wscript
+```
+
+### Documentation
+
+```text
+README.md
+docs/
+qa/docs/
+qa/README.md
+tests/native/README.md
+tests/js/README.md
+```
 
 ### Header groups
 
@@ -169,19 +163,31 @@ The shared PKJS request queue preserves settings-save and refresh order through 
 1. Public and shared headers expose only the concepts cross-module callers need.
 2. Feature module headers must not include `watchface_layout.h`.
 
-### Core runtime relationship
-
-```text
-ataglance.c builds service events; the private message adapter parses AppMessage tuples
-  -> watchface_runtime_boundary.c decides what changed
-  -> watchface.c owns the live surface and dispatches create/repaint/refresh
-  -> layout delegates prepare geometry and style
-  -> feature modules own their Pebble layers and source state
-```
-
 ## Debug Source Placement
 
 The optional `ATAGLANCE_DEBUG=1` definition in `wscript` enables watchface diagnostics. Comment it out for normal builds.
 
 - `src/modules/watchface_debug.h` **owns debug-gate normalization only**, with `wscript` as the build-time enable point.
 - `wscript` owns the optional build-time define.
+
+### QA Source
+
+```text
+qa/plans/
+tests/native/
+tests/js/
+```
+
+#### Harnesses and Supporting Automation
+
+```text
+tools/harness_shell/
+tools/harness_py/
+```
+
+## Read Next
+
+- [Contributing](Contributing.md) for the contributor workflow around implementation changes.
+- [Native C tests](../tests/native/README.md) for running, debugging, and extending core C coverage.
+- [JS tests](../tests/js/README.md) for running, debugging, and extending core JS coverage.
+- [QA README](../qa/README.md) for the harness dedicated to builds, emulated `Pebble` QA operation, and viewing QA artifacts.

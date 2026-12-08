@@ -1,32 +1,27 @@
 # Python lessons from the QA harness
 
-How did the At A Glance QA harness grow from shell-driven checks into a Python pipeline? We settled on one concrete unit of work, the executable step, and gave each phase a clear contract. That let us add Matrix coverage, parallel emulator runs, and durable reports without making each layer understand the whole run.
+The At A Glance QA harness runs a watch face through states I want to inspect, such as a low battery, a weather change, or a Bluetooth disconnect. It started as shell-driven checks. As I added more displays, reusable plans, and screenshots, the hard part became keeping track of what should run, what actually ran, and where to find the result.
 
-## Rules to retain
+The design came together once I picked a unit of work I could follow all the way through. One **executable step** means one action with concrete values on one emulator in one display mode. The harness can name that step, run it, save its screenshots, and find its result later.
 
-- Name each handoff's caller, callee, input, output, and failure behavior.
-- Keep skipped text, reported discards, and fatal errors distinct. Lines containing `#` are skipped. Recognized invalid items that can be isolated become discards.
-- Keep the support matrix as the compatibility authority. A capability can be unsupported even when its emulator and display pair is valid.
-- Derive identity from concrete inputs. Preserve plan order with dictionaries and assign step numbers at the scheduling boundary.
-- Use an iterator for a stream, a dataclass for a record, and a context manager for a resource lifetime. The block reader, parsed step, and emulator connection are examples of those three jobs.
-- Use ordinary Python forms such as `if not runs` and `enumerate(steps.values(), start=1)`. Stream compiler logs through the reader instead of building a list solely to iterate over it.
-- Keep worker state scoped to one emulator and transport logs scoped to one step. Give file writes and result collection one owner.
-- Validate artifacts at their boundary. Reconstruct report rows from JSON and check identity, counts, and typed argument fields. Use `commands.log` for failure diagnosis.
-- Settle the smallest contract in STEPWISE, then implement one slice in TORTOISE. Check fixtures, serialization, runtime, and artifacts as applicable before calling the slice complete.
-- Read the settled decisions before opening an audit finding. Keep accepted tradeoffs in place until new evidence changes the contract.
+## Follow one battery check
+
+Say I want to check a battery at 19 percent with the bar along the right margin. I write `STEP battery level=19 charging=0 orientation=1`. A matrix can reuse that same line for different emulators and display modes.
+
+The parser reads the line and checks the field names. The resolver chooses supported emulator and display pairs, converts the values to integers, and constructs a battery step for each pair. The executor runs each step against its emulator and takes a screenshot if the plan requested one. The report ties the result and screenshot back to that step.
 
 ## How the architecture changed
 
-1. **Hand off the run once.** Early designs had Python bootstrap, emit steps or structured state, and hand control back to zsh. Each crossing added another representation of the same run. The final launcher validates shell arguments, coordinates environment work, and passes the action and plan name to Python. Python owns plan validation, execution, and reports after that handoff. Shell environment commands can still delegate an operation to the Python Pebble adapter.
-2. **Separate grammar from executable meaning.** A parser can identify a well-formed `STEP` without knowing whether it can run. Block readers consume a shared iterator of numbered lines and return grammar records, references, and diagnostics. The resolver handles expansion and compatibility. A concrete step constructor validates domain values. This replaced the temptation to check the same value in the parser, resolver, and executor. For example, a battery orientation token must have the right field name at parse time, become an integer at resolution, and satisfy the constructor's `0..1` invariant.
-3. **Put repeated variation in the plan.** Repeating display in every step tied the stimulus to a particular run configuration. Moving `DISPLAYS` to the preamble let a Matrix reuse a `.steps` file across supported emulator and display pairs. The support matrix decides which pairs and capabilities can run. A Suite composes existing plans and tracks member identities so repeated or cyclic references do not trigger another traversal. The plan exposes discarded inputs before execution and prompts even with `--force` when it has discards.
-4. **Use concrete execution facts as identity.** An insertion-ordered dictionary made the step identity useful for ordering, de-duplication, screenshot naming, and result joins. Build the ID from resolved inputs and stable screenshot intent. Keep counters, timestamps, paths, and results separate. The planner's order also survives concurrent completion because finalization builds report rows from the plan.
-5. **Keep screenshot intent with the step.** An early suite-wide policy treated any screenshot-enabled member as enabling screenshots for the entire run. That changed what other members requested. The resolver now copies the source plan's policy to each concrete step and calculates expected counts. A typed step owns capture points. Bluetooth and `all` capture before and after changing connection state, so they expect two images when enabled. The executor counts what was actually captured.
-6. **Use polymorphism where behavior differs.** The early design kept a generic step and deferred a hierarchy until it earned its place. Once capabilities needed different operation order, capture points, or restart behavior, concrete `PlanStep.run()` implementations removed dispatch logic from the executor. The capability factory selects the type. Constructor validation keeps dynamic construction readable without a parallel set of argument checks.
-7. **Follow the connection lifecycle.** A restart inside the Bluetooth step could leave a live connection behind. The step now returns a restart signal. The executor exits the adapter's `with` block, which closes the WebSocket, then restarts the emulator before the next step on that worker. A fresh connection per step keeps ownership local. Synthetic waits and best-effort screenshots were deliberate choices because the Pebble operations lack completion notifications and this harness tests the watchface.
-8. **Parallelize across independent emulators.** A serial executor was easy to reason about. Starting threads per step would have lost that property for a shared emulator. The threaded revision gives each emulator one worker and keeps that worker's steps in plan order. Workers send results and step-local log blocks through a `Queue`. One result processor collects them. Finalization uses plan order for the report, while `commands.log` preserves the diagnostic account of execution.
-9. **Keep durable facts in one format.** Early reporting work had fragile readers and unclear ownership between runtime state and report output. The final contract makes `report.json` the durable authority. A typed reader validates the report and its counts. `summary.md` can be rebuilt from that JSON, and comparison reports derive from selected runs. A run's identity is the basename of its output folder. Filtered `asdict()` was accepted where it kept serialization explicit enough without separate transfer objects.
-10. **Keep the harness focused on watchface coverage.** The portability discussion explored a generic AppMessage library. Pebble Tool already supplied an arbitrary AppMessage sender. We kept the watchface-specific contract because it gave us reusable plans, capability coverage, release checks, and comparable evidence. Reusable pieces such as the compiler database generator kept a narrow job.
+1. **Hand off the run once.** We tried having Python produce steps and send them back to zsh. That gave us two representations of the same run. The launcher now prepares the environment and passes the action and plan name to Python. Python takes the run from there, through validation, execution, and reporting.
+2. **Give each phase a question to answer.** The parser asks whether the line has the right fields. The resolver asks where the step can run. The step constructor asks whether the values make sense for that step. For battery orientation, the parser recognizes the field, the resolver turns the text into an integer, and the constructor checks that it is 0 or 1. The executor can then concentrate on running the step.
+3. **Put repeated choices in the plan.** I used to put display mode on every step. Moving it into the preamble let a matrix reuse the same battery check on several watches. The support matrix decides which combinations can run. A suite lets me put existing plans together, and the resolver tracks which members it has already seen.
+4. **Give a step an identity that survives execution.** Use the action, its resolved values, the emulator, the display, and whether screenshots were requested. Leave out timestamps, paths, and the result. A dictionary keeps the planned order and gives me one entry per identity. The same identity can name a screenshot and match the result back to the plan.
+5. **Keep screenshots with the step that asked for them.** An early suite-wide switch made one member's screenshot policy spill over into the others. Each expanded step now carries its own request. A battery step takes one image. Bluetooth and `all` take two because I want to see the state on either side of the connection change.
+6. **Let each step know how to run itself.** A generic step was enough at first. Once battery, health, and Bluetooth needed different operations and capture points, each step type earned its own `run()` method. The executor can call that method the same way for every type.
+7. **Close the connection before restarting the emulator.** Restarting inside a Bluetooth step could leave its WebSocket open. The step now asks for a restart and returns. Leaving the adapter's `with` block closes the connection, then the worker can restart the emulator before its next step. A fresh connection for each step makes that order easy to follow.
+8. **Run different emulators in parallel.** One worker per emulator keeps its steps in order. Workers put results and step logs on a queue for one collector. If Chalk finishes before Emery, the report still reads in plan order. I use `commands.log` when I need to see what happened during execution.
+9. **Save the run once.** Early report readers were hard to change because display text and execution facts were mixed together. Now `report.json` stores the facts. The harness can rebuild `summary.md` or compare runs from those facts. The output folder name is the run ID, so I can find the matching files without maintaining a second index.
+10. **Keep the harness focused on the watch face.** We considered building a general AppMessage library. Pebble Tool already let us send arbitrary messages. The useful work here was tying watch face states to reusable plans and comparable evidence.
 
 ## The four phases
 
@@ -62,26 +57,25 @@ flowchart TD
 | Execute | `qaplanexecutor_threaded.py` and `pebbleadapter.py` | Route numbered steps to emulator workers. Each worker returns a result with status, screenshot paths, and its logs. |
 | Finalize | Executor, `qaharnessruntime.py`, and `qareportrenderer.py` | Join results to the plan, write JSON, render Markdown, and return the run status. |
 
-## Settled decisions and current behavior
+## Two edges worth remembering
 
-- **Duplicate steps.** The register calls for recording discarded duplicates. In the current resolver, two identical weather templates in one scenario collapse to one step with zero discards. Repeated Suite members have their own explicit discard handling.
-- **Inspection imports.** The settled boundary calls for inspection imports to avoid Pebble Tool initialization. The current report import reaches the resolver and then the adapter, which initializes Pebble Tool. The example below therefore uses the existing harness environment even though it performs no emulator operations.
+- **Repeated includes and equal steps mean different things.** The older decision record called both discards. Today, if two inputs produce the same executable step, the resolver keeps one and carries on. If a suite references a member it has already discovered, the harness records a discard and asks for confirmation before running.
+- **Reading a report still loads the SDK.** Viewing a report performs no emulator operations. The reader reconstructs typed steps to check what it read, and that import reaches the Pebble adapter. The lesson for me is that runtime ownership and import dependencies are two things to check separately.
 
-## Canonical example using the harness
+## Try it with a real plan and report
 
-The example uses production entry points for plan resolution, emulator grouping, typed report loading, and summary regeneration. It uses the checked-in canary report as captured evidence and writes the regenerated summary into a temporary directory. The Matrix assertions check planned coverage and order. The JSON assertions check that report data survives a round trip and retains the facts needed for rendering.
+Here I use the real harness to resolve `qa-smoke` and group its steps by emulator. Then I load a saved `canary` run from its JSON and render a fresh summary in memory. I can see plan order and report reconstruction without starting an emulator.
 
 ```python
 import json
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 from qaharnessruntime import ConsolidatedQARunOutputs
 from qaplanexecutor_threaded import stratify_steps_by_emulator
 from qaplanresolver import load_and_validate_plan
-from qaresultinspector import write_summary_report
+from qareportrenderer import generate_report
 
 
 def verify_plan() -> None:
@@ -113,12 +107,9 @@ def verify_report() -> None:
     reloaded = ConsolidatedQARunOutputs.from_dict(json.loads(json.dumps(run.as_dict())))
     assert reloaded.as_dict() == run.as_dict()
 
-    with TemporaryDirectory() as directory:
-        summary_path = Path(directory) / "summary.md"
-        write_summary_report(fixture, summary_path)
-        generated = summary_path.read_text(encoding="utf-8")
-    expected = (fixture / "summary.md").read_text(encoding="utf-8")
-    assert generated.strip() == expected.strip()
+    summary = generate_report([reloaded], "# QA Summary Report")
+    assert "`canary`" in summary
+    assert summary.count("Result: **PASSED**") == 2
 
 
 verify_plan()
@@ -133,7 +124,13 @@ awk '/^```python$/ { code = 1; next } /^```$/ && code { exit } code' LessonsLear
   PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=tools/harness_py uv run --python 3.13 python -
 ````
 
-For an execution change, the next evidence is a real screenshot-enabled Matrix across multiple emulators. Confirm order within each emulator, one report result per step, and the expected screenshots. Inspect `report.json`, the regenerated summary, and `commands.log`. The example proves the plan and report handoffs with fixtures. The Matrix exercises transport and capture.
+To see what the checks catch, change the expected step count or remove `orientation` from one step in the loaded JSON before calling `from_dict()`. The first change fails a plan assertion. The second makes the report reader reject a malformed step. If I change execution or capture, I still run a real screenshot-enabled matrix and check the step order, logs, and images.
+
+## What I'd do the same way next time
+
+- Name the input, output, and owner at each handoff. Decide which bad inputs can be skipped, which should be reported, and which should stop the run.
+- Use an iterator for a stream, a dataclass for a record, and a context manager for a resource. The numbered line reader, parsed step, and emulator connection are good examples. Reach for ordinary Python such as `if not runs` and `enumerate(..., start=1)` when it says what I mean.
+- Settle one contract before implementing it. Then follow one example through the code, tests, and output. Revisit a design choice when that example gives me new evidence.
 
 ## Adjacent
 

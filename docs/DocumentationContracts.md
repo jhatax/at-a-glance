@@ -68,7 +68,7 @@ This document defines each document's purpose, scope, and navigation contract. U
 
 **Purpose:** Describes the current runtime structure and ownership boundaries. It follows initialization, event, settings, module, palette, transport, capability, and lifecycle flows through the watch face.
 
-**Sub-concepts:** Runtime ownership; initialization; event flow; settings side effects; weather-cadence scheduling; app teardown; prepared surface; architect; stylist; module lifecycle; required strata; module boundaries; steps example; palette resolution; capability guards; AppMessage coverage.
+**Sub-concepts:** Runtime ownership; initialization; event flow; settings side effects; companion data flow; app teardown; prepared surface; architect; stylist; module lifecycle; required strata; module boundaries; steps example; palette resolution; capability guards; AppMessage coverage.
 
 **Connections:** Adjacent: [ProductInvariants](ProductInvariants.md). Read next: [WatchfaceImplementationFlow](WatchfaceImplementationFlow.md), [SettingsandConfiguration](SettingsandConfiguration.md), [Validation](Validation.md).
 
@@ -82,9 +82,9 @@ This document defines each document's purpose, scope, and navigation contract. U
 
 ### 10. SettingsandConfiguration
 
-**Purpose:** Defines the settings contract from Clay and PKJS through AppMessage, C parsing, persistence, and runtime effects. It records defaults, valid values, message keys, weather scheduling and delivery, and validation obligations for changes.
+**Purpose:** Defines the settings contract from Clay and PKJS through AppMessage, C parsing, persistence, and runtime effects. It records defaults, valid values, message keys, companion subscriptions and delivery, and validation obligations for changes.
 
-**Sub-concepts:** Setting catalog; defaults; valid ranges; Clay mapping; messageKeys; PKJS normalization; startup synchronization; weather scheduling; connectivity probes; changed-field delivery; cache invalidation; persisted and ephemeral values; runtime side effects; AppMessage payloads; message-key table; persistence; validation requirements; change checklist.
+**Sub-concepts:** Setting catalog; defaults; valid ranges; Clay mapping; messageKeys; PKJS normalization; startup synchronization; companion subscriptions; changed-field delivery; retry and acknowledgment; persisted and ephemeral values; runtime side effects; AppMessage payloads; message-key table; persistence; validation requirements; change checklist.
 
 **Connections:** Adjacent: [ProductInvariants](ProductInvariants.md), [VisualVocabulary](VisualVocabulary.md). Read next: [RuntimeArchitecture](RuntimeArchitecture.md), [UserInterface](UserInterface.md), [BuildandInstall](BuildandInstall.md), [Validation](Validation.md).
 
@@ -94,7 +94,7 @@ This document defines each document's purpose, scope, and navigation contract. U
 
 **Sub-concepts:** GitHub checkout; prerequisites; environment verification; Git hook setup; editor checks; native C test entry points; source discipline; glyph development; review discipline; formatters; dependency integrity; pre-commit; documentation management; decision-log use.
 
-**Connections:** Adjacent: [BuildandInstall](BuildandInstall.md), [Validation](Validation.md), [RAID Log](RAID_LOG.md). Read next: [RuntimeArchitecture](RuntimeArchitecture.md), [SettingsandConfiguration](SettingsandConfiguration.md), [Native C tests](../tests/native/README.md), [QA README](../qa/README.md).
+**Connections:** Adjacent: [BuildandInstall](BuildandInstall.md), [Validation](Validation.md), [RAID Log](RAID_LOG.md). Read next: [RuntimeArchitecture](RuntimeArchitecture.md), [SettingsandConfiguration](SettingsandConfiguration.md), [Native C tests](../tests/native/README.md), [JS tests](../tests/js/README.md), and [QA README](../qa/README.md).
 
 ### 12. BuildandInstall
 
@@ -110,7 +110,7 @@ This document defines each document's purpose, scope, and navigation contract. U
 
 **Sub-concepts:** Validation goals; validation invariants; path selection; automated test entry points; native C coverage and geometry diagnostics; operator evidence; release validation; canonical pre-release plan; plan execution; run inspection; comparison; manual emulator commands; battery; weather and location; display mode; one-shot health; config page; debug builds.
 
-**Connections:** Adjacent: [ProductInvariants](ProductInvariants.md), [Contributing](Contributing.md), [BuildandInstall](BuildandInstall.md). Read next: [Native C tests](../tests/native/README.md), [QA README](../qa/README.md).
+**Connections:** Adjacent: [ProductInvariants](ProductInvariants.md), [Contributing](Contributing.md), [BuildandInstall](BuildandInstall.md). Read next: [Native C tests](../tests/native/README.md), [JS tests](../tests/js/README.md), and [QA README](../qa/README.md).
 
 ### 14. QA README
 
@@ -126,7 +126,7 @@ This document defines each document's purpose, scope, and navigation contract. U
 
 **Sub-concepts:** Scenario example; Matrix example; suite example; reusable steps files; plan hierarchy; step construction; scenario construction; Matrix construction; suite construction; file shapes; grammar vocabulary; grammar rules; capabilities; required fields; value ranges; emulator support; unordered field arguments; weather; battery; health; Bluetooth; all; screenshot policy; identity and de-duplication; fixtures.
 
-**Connections:** Adjacent: [QA README](../qa/README.md), [Validation](Validation.md). Read next: [QAHarnessImplementationFlow](../qa/docs/QAHarnessImplementationFlow.md).
+**Connections:** Adjacent: [QA README](../qa/README.md), [Native C tests](../tests/native/README.md), [JS tests](../tests/js/README.md), [Validation](Validation.md). Read next: [QAHarnessImplementationFlow](../qa/docs/QAHarnessImplementationFlow.md).
 
 ### 16. QAHarnessImplementationFlow
 
@@ -151,6 +151,14 @@ This document defines each document's purpose, scope, and navigation contract. U
 **Sub-concepts:** Suite and case selection; platform and health matrices; shared builds; flat run list; case process isolation; Clar registration and lifecycle; Pebble mocks; source mappings; calculated geometry; bounds output; circle observations; retained logs; failure replay; sanitizers; runner checks; pinned dependency maintenance.
 
 **Connections:** Adjacent: [Validation](Validation.md). Read next: none.
+
+### 19. JavaScript tests
+
+The [JavaScript tests README](../tests/js/README.md) shows how to run the PebbleKit JS suite, replay a failure, and add a case that drives the same events and callbacks as the companion.
+
+**Sub-concepts** include suite and case selection, test-file ownership, simulated Pebble and Clay events, send snapshots, acknowledgments, and retries.
+
+**Adjacent** to [Validation](Validation.md), which explains when to use local tests, an emulator, or a phone.
 
 ## Adding A Document
 

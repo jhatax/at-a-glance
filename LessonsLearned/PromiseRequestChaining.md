@@ -1,30 +1,28 @@
 # Promise request chaining
 
-How do fresh weather, cached replay, and unavailable updates share one order from acquisition through watch delivery? Each operation returns a Promise that settles when the next operation can safely start.
+When I come back to a Promise chain, I start with one question. What has to finish before the next operation can begin? In the watch face's old weather poller, a refresh was finished when its AppMessage was acknowledged or the last retry failed. Starting the next operation any earlier could bring an old reading back onto the watch.
 
-## Rules to retain
+## Three Promise details I keep coming back to
 
-1. Define the completion event before writing the Promise.
-2. Queue a function and read shared state when that function starts.
-3. Use `new Promise` to adapt callbacks. Use `.then()` to order operations.
-4. Return the Promise that covers all the work the next operation must await.
-5. Provide a completion path for each normal branch, including a branch with no message.
-6. Read handler arguments according to their contract. `.then()` receives the previous result. `.catch()` receives the rejection reason. The Promise executor receives `resolve` and `reject`.
-7. Update acknowledged cache state on delivery success. Release the operation after either success or final failure.
+**A handler's return value is what the next link waits for.** With `tail.then(() => send())`, the next link waits for the Promise from `send()`. With `tail.then(() => { send(); })`, the handler returns `undefined` and the chain can move on while the send is pending. Returning normally is exactly what I want when there is nothing to send.
+
+**The function passed to `new Promise()` runs immediately.** JavaScript gives it `resolve` and `reject` and ignores its return value. Use those callbacks to tell the Promise when an older callback API finishes. If I write `new Promise(() => send())`, returning the inner Promise leaves the outer one pending. Use `.then()` to order work that already returns a Promise.
+
+**Queue the function that will do the work.** In `tail.then(() => replay(cache))`, the cache is read when that handler runs. Reading it before adding the handler can capture an old value. Remember what each handler receives. `.then()` gets the previous result, and `.catch()` gets the rejection reason.
 
 ## Lessons from the watchface
 
 1. **Carry the fresh refresh through delivery.** The original fresh path did this correctly. It returned a Promise that waited for the AppMessage acknowledgment or final failure. Acknowledgment updated the cache before releasing the next operation.
 2. **Queue the replay before reading the cache.** The original replay read the old cache while a newer message awaited acknowledgment. The former delivery queue sent messages in submission order, so the old replay followed the fresh update. The reproduced sequence was 20°C → 21°C → 22°C → 21°C. Another 22°C reading was then suppressed because the phone already held 22°C in its cache. Passing the replay function to the request chain deferred the cache read until its turn and changed the sequence to 20°C → 21°C → 22°C → 22°C.
-3. **Give the queue method and its stored Promise distinct names.** The first revision assigned a Promise to `this.chain` and also declared `chain()`. The instance property hid the method, so the call threw. The watchface now uses `enqueue()` to append work and `Q` to store the Promise.
+3. **Give the queue method and its stored Promise distinct names.** The first revision assigned a Promise to `this.chain` and also declared `chain()`. The instance property hid the method, so the call threw. The revised queue used `enqueue()` for the method and `Q` for the Promise.
 4. **Return a Promise from the handler that should wait for it.** A `.then()` or `.catch()` handler can return a Promise and the next link waits for it. A `new Promise(executor)` executor runs immediately and JavaScript discards its return value. The nested replay wrapper resolved its inner Promise and left its outer Promise pending. One Promise tied to the delivery callbacks fixed it.
 5. **Resolve when delivery reaches a final outcome.** Calling `resolve()` immediately after `updateClimateLocation()` released the request chain as soon as the send entered the delivery queue. Passing callbacks that resolve after acknowledgment or final failure moved completion to the right point.
 6. **Check and read the cache when the replay starts.** An earlier queued refresh can clear a cache that was populated when replay was requested. Check availability inside the queued function. If the cache is empty, return normally so the next request can start. If a Promise was already created, resolve it without sending.
-7. **Let clear own and return its Promise.** Applying the replay pattern to clear was the right reuse. Both adapt the same delivery callbacks. The intermediate `clearClimateAndLocation(resolve)` signature conflicted with `.catch(clearClimateAndLocation)`, which passes the rejection reason. The final helper creates its own Promise. The rejection handler adopts it directly, and the missing-data branch uses `return clearClimateAndLocation()`. An outer wrapper that calls clear and immediately resolves would release the chain early again.
+7. **Let clear own and return its Promise.** Clear and replay both used the same delivery callbacks. The intermediate `clearClimateAndLocation(resolve)` signature conflicted with `.catch(clearClimateAndLocation)`, which passed the rejection reason as the argument. The final helper created its own Promise. The rejection handler returned it directly, and the missing-data branch used `return clearClimateAndLocation()`. That kept both branches in the queue until delivery finished.
 
-## The complete flow
+## Walk through the old polling flow
 
-The shared request queue in `index.js` orders startup synchronization, settings delivery, refreshes, and cached replay. Each operation starts acquisition, cache access, or delivery when its turn begins. `sendPayload` retries the same message within that operation. The operation's Promise waits for acknowledgment or final failure before releasing the queue. [Settings and Configuration](../docs/SettingsandConfiguration.md#pkjs-message-delivery) owns the ordering and retry contract.
+Before the December 7, 2026 move to Pebble plugins, the phone requested GPS coordinates, fetched weather and a location name, and remembered the last acknowledged data. A settings event could ask for a replay of that data. A failed refresh could clear it. All three paths used the same request queue and waited for delivery to finish.
 
 ```mermaid
 sequenceDiagram
@@ -69,13 +67,15 @@ sequenceDiagram
     Note over Q: The next queued operation can start
 ```
 
-Startup sync and configuration call `kickoffUpdates()`. A changed interval or missing timer enqueues one operation covering the connectivity probe, acquisition, delivery, and scheduling the next check. A failed probe skips acquisition and schedules the next check. With an unchanged interval and a set timer, kickoff queues a replay and keeps that timer. Replay checks the cache when its turn starts and completes without sending if an earlier refresh cleared it.
+Startup sync and configuration used to call `kickoffUpdates()`. A changed interval or missing timer queued a connectivity probe, acquisition, delivery, and scheduling the next check. A failed probe skipped acquisition and scheduled the next check. With an unchanged interval and a timer already set, kickoff queued a replay. That replay read the cache when its turn came and finished without sending if a preceding refresh had cleared it.
 
-`Promise.all()` joins the weather and lookup results. If either rejects, the aggregate rejects while the other request can still finish. The network callbacks return results to the aggregate. Cache writes belong to the ordered operation, and a failed acquisition clears the cache before sending unavailable data.
+Inside a refresh, `Promise.all()` joined the weather and lookup requests. If one request failed, the combined Promise rejected while the other request could still finish. The ordered refresh owned every cache write, so a late network callback could finish without restoring data the refresh had already cleared.
 
-## Canonical implementation
+## Run the polling example
 
-This standalone example separates operation ordering from delivery callbacks. It sends complete snapshots for clarity. The watchface builds changed-field payloads and uses `sendPayload` for climate, settings, and control messages. The example's `send` adapter calls the success callback on acknowledgment or the failure callback after its last attempt. The example returns the original operation to the caller and stores a separate queue tail that recovers from unexpected rejection. Each caller can still handle the operation's error.
+This example sends a complete temperature and location snapshot. Its fake sender lets me choose when to acknowledge a packet or fail it after the last retry. Follow the case that queues a refresh, a replay, and one more refresh. The first send stays pending until I acknowledge it. The replay then sends the newly acknowledged reading. The final refresh sees that same reading and has nothing to send.
+
+The queue gives the caller the original operation's Promise so the caller can see an unexpected rejection. It also keeps a tail with its own rejection handler so a failure leaves the next operation free to start.
 
 ```javascript
 const assert = require('node:assert/strict');
@@ -225,14 +225,16 @@ verify()
   .finally(() => clearTimeout(deadline));
 ```
 
-Run the JavaScript block from the repository root. The assertions control each delivery callback and check ordering, unchanged data, empty cache, failed delivery, both clear paths, and recovery after an unexpected rejection.
+Run the JavaScript block from the repository root. To see the old replay bug, move the cache read outside the queued function in `replay()` and use that saved value inside the handler. The test should fail when the replay tries to send the old reading.
 
 ````sh
 awk '/^```javascript$/ { code = 1; next } /^```$/ && code { exit } code' LessonsLearned/PromiseRequestChaining.md | node --unhandled-rejections=strict
 ````
 
-## Read Next
+## Where the same idea shows up now
 
-- [Weather and location controller](../src/pkjs/weather_location.js) for queued refresh operations and cache rules.
-- [PKJS entry point](../src/pkjs/index.js) for the shared request queue, `sendPayload`, acknowledgment, retry, and final failure callbacks.
-- [Settings and Configuration](../docs/SettingsandConfiguration.md) for startup sync and refresh cadence.
+Pebble now supplies weather and temperature-unit updates through plugins. The watch face's companion code still builds updates when their turn starts, retries the same payload, and records what was sent on acknowledgment. Settings saves share the queue. Those are the same completion and ordering rules that made the poller work.
+
+- [Weather and location controller before plugins](https://github.com/jhatax/at-a-glance/blob/c6819c518c7bbaacb0854202b7ddfc96eba3b208/src/pkjs/weather_location.js) shows the original refresh, replay, and clear paths.
+- [Current PKJS entry point](../src/pkjs/index.js) shows the queue, plugin callbacks, and retry sender.
+- [Settings and Configuration](../docs/SettingsandConfiguration.md#pkjs-message-delivery) describes the current delivery contract.

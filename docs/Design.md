@@ -7,17 +7,16 @@ This is a glance-first Pebble watch face that strives to make complex informatio
 - Organize and present precise information without interpretation.
 - Make information immediate to perceive and intuitive to understand.
 
-## Design Influences
+## Design Invariant
 
-- Cockpit instrumentation and transit signage: Clear information hierarchy, strong alignment, restrained color, and direct labeling.
+Automatic perception of information: A user must be able to understand the display quickly, with minimal effort and minimal interpretation.
 
-## Glance-First Philosophy
+### Product Implications
 
-_The information takes center stage. The watch face fades into the background._
-
-- Reward a quick glance with maximum information capture. A user must not need to stop and decode the layout.
-- Use irreducible simplicity: reduce each element until any further reduction would compromise function, recognition, or glanceability.
-- Anchor information in stable display locations to reduce cognitive load.
+- Adopt irreducible simplicity: each element is reduced until any further reduction would compromise function, recognition, or glanceability.
+- A change that improves implementation neatness but slows display readability is discarded.
+- Information is anchored in stable display locations to reduce cognitive load.
+- Colors, icons, units should be immediately obvious.
 
 ## "Calm" And Negative Space
 
@@ -25,6 +24,8 @@ Maintain clarity of information hierarchy on a calm screen, even when several me
 
 - Keep the display ordered, not crowded.
 - Negative space is part of the design.
+
+**Examples**: Cockpit instrumentation and transit signage.
 
 ## Intentional Experience Across Devices
 
@@ -38,13 +39,6 @@ All supported devices deserves an equally intentional experience within the capa
 
 - Define the information hierarchy and rules that establish shared visual DNA across all devices.
 - Shared visual DNA is about recognition; geometry dictates information placement on screen.
-
-## Design Invariant
-
-Automatic perception of information is the singular design invariant for this watch face.
-
-- A user must be able to understand the display quickly, with minimal effort and minimal interpretation.
-- If a change improves implementation neatness but makes the display slower to read, it fails the design invariant.
 
 ## Read Next
 

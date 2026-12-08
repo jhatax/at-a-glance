@@ -6,12 +6,20 @@ This document maps _At A Glance's_ runtime execution, ownership, boundaries, and
 
 - [ProductInvariants](ProductInvariants.md) defines the product properties the runtime must preserve across devices.
 
-## Watch face conceptual layers
+## Layers, Responsibilities, and Core Ideas
+
+### Interacting Layers
+
+1. PKJS handles Clay events, subscribes to companion data, and orders delivery.
+2. The Pebble platform (phone app, OS) owns weather refresh, heart-rate sampling, and all watch functionality.
+3. The watch-face C replies to startup synchronization, applies received data, and drives the user interface.
+
+# Responsibilities
 
 | Responsibility | Owner | Role |
 | --- | --- | --- |
 | Pebble lifecycle | `ataglance.c` | Own the window, load settings, register callbacks, subscribe to services, and cancel the startup sync retry timer on unload. |
-| Communications | `ataglance_comms_handler.c` | Open AppMessage, handle inbox/outbox callbacks, reply to startup synchronization with bounded retries, and apply persistence and service side effects after runtime validation. |
+| Communications | `ataglance_comms_handler.c` | Open AppMessage, handle inbox/outbox callbacks, reply to startup synchronization with bounded retries, and save persisted changes after runtime validation. |
 | Message parsing | `ataglance_message_parser.c` | Convert tuples into typed event data and receipt/parse masks. |
 | Runtime decisions | `watchface_runtime_boundary.c` | Validate and apply settings, build domain updates, and choose repaint or targeted refresh. |
 | Visual coordination | `watchface.c` | Own the live surface, manage feature lifecycles, and dispatch visual updates. |
@@ -19,18 +27,18 @@ This document maps _At A Glance's_ runtime execution, ownership, boundaries, and
 | Style | `layout_stylist.c` | Resolve palettes and fonts for the selected display mode and layout. |
 | Feature rendering | `time`, `date`, `battery`, `climate`, `steps`, and `bpm` modules | Own feature layers, source state, and rendering. Climate also owns location text. |
 
-PKJS owns configuration events, the weather cadence timer, connectivity probes, and climate/location acquisition. C completes startup synchronization and applies received data.
-
-### Core Concepts
+### Core Ideas
 
 - The display uses tiles (strata). Each tile can contain icon, text, and progress channels (substrata).
 - Service callbacks and AppMessage handlers pass event data through one runtime ingress: `watchface_apply_received_data()`.
-- The runtime combines affected strata into one refresh mask.
-- Display-mode changes repaint the watch face. New data targets the affected strata. Repaints preserve source state when no replacement data arrives.
+- The runtime combines as many updates as possible to streamline updates and preserve battery life.
+  - Display-mode changes repaint the watch face.
+  - New data targets only affected strata.
+  - Repaints preserve source state when no replacement data arrives.
 
 ## Initialization and Runtime Flows
 
-All supported devices follow these flows. Capability guards select the services and optional features available on each platform.
+All supported devices follow these flows. Capability guards select services and optional features available on each platform.
 
 ### 1. Initialization flow
 
@@ -67,15 +75,13 @@ If required strata fail to initialize, `main_window_load()` removes the window. 
 ### 2. Runtime event flow
 
 ```text
-service callback in ataglance.c
-  -> build WatchfaceEventData
-  -> watchface_apply_received_data()
 
 AppMessage inbox handler in ataglance_comms_handler.c
-  -> parse WatchfaceEventData through ataglance_message_parser.c
+  -> build WatchfaceEventData
+     -> parse WatchfaceEventData through ataglance_message_parser.c
   -> watchface_apply_received_data(&data, settings)
        -> apply_settings_data(...)
-            -> mutate settings for temp unit, display mode, battery orientation, weather cadence, HR cadence, and steps goal
+            -> apply temperature unit, display mode, battery orientation, and step goal
             -> accumulate targeted refresh mask
             -> request repaint when the accepted display mode changes
        -> apply_weather_data(...)
@@ -103,65 +109,44 @@ AppMessage inbox handler in ataglance_comms_handler.c
                  -> refresh only the addressed strata that were created
 ```
 
-### 3. Settings persistence and side effects
+**Notes:**
+
+- Runtime events from Pebble OS are handled by callbacks registered with Pebble OS.
+- Runtime Updates are delivered as messages. High-level message categories:
+  - **Control**: JS initiates `SYNC` at startup and C responds with a symmetrical `SYNC` to signal readiness for messages.
+  - **Settings**: Display mode, battery orientation, and step goal.
+  - **User Preferences**: Temperature unit {Celsius, Farhenheit}.
+  - **Weather**: Temperature, Weather Condition, and `is_day`.
+  - **Location**: Current-location text from PKJS; an empty value renders `---`.
+  - **QA-only one-shot Health**: Heart-rate and Steps overrides.
+
+### 3. Companion PKJS data flow
+
+PKJS sends readiness, Clay saves, and companion updates through the same queue. Messages are delivered in-order.
 
 ```text
-AppMessage inbox handler
-  -> reply to SYNC when present, then continue parsing
-  -> parse settings, weather, location, and one-shot health tuples
-  -> watchface_apply_received_data(&data, settings)
-  -> if any persisted setting changed
-       -> settings_save(settings)
-  -> if hr_sample_minutes changed
-       -> health_service_set_heart_rate_sample_period(...)
+PKJS ready
+  -> queue SYNC=1
+  -> C replies with bounded retries
+  -> PKJS subscribes to weather/location and preferences/units
+
+Pebble plugin or Clay settings callback
+  -> build an update
+  -> enqueue payload for delivery
+  -> send changed fields through AppMessage
+     -> on success => resolve promises, save settings, capture known good state, etc.
+  -> advance the queue after acknowledgment or exhausted retries
 ```
 
-### 4. Weather-cadence scheduling
+### 4. Settings application and persistence
 
-PKJS owns the refresh loop. It waits for startup synchronization, restores the saved interval, and probes connectivity before acquiring data. C owns the bounded startup sync reply.
+- The inbox handler parses settings and passes them to the runtime boundary.
+- Settings (theme, battery bar placement, and steps goal when available) are persisted when the user changes them.
+- A failed save leaves live settings in effect.
 
-```text
-src/pkjs/index.js ready
-  -> enqueue SYNC=1 delivery on requestQ through sendPayload
-
-AppMessage inbox handler in ataglance_comms_handler.c
-  -> respond_to_sync(context)
-       -> check the phone app connection before each attempt
-       -> if disconnected, schedule a retry without opening the outbox
-       -> if connected, send SYNC=1 to PKJS
-       -> stop after successful delivery or the reply-attempt limit
-  -> continue parsing other tuples
-
-src/pkjs/index.js appmessage handler
-  -> receive SYNC=1 from C
-  -> read and validate the saved Clay interval
-  -> kickoffUpdates(minutes)
-       -> enqueue the probe and refresh on requestQ
-       -> probe connectivity with PING=1
-       -> on send success, acquire location and climate
-       -> send changed fields, or all unavailable fields on acquisition failure
-       -> wait for send success or exhausted retries
-       -> schedule the next check before the next queued operation starts
-       -> on failed probe, skip acquisition and schedule the next check
-
-src/pkjs/index.js webviewclosed handler
-  -> Clay saves the submitted settings in localStorage
-  -> normalize settings and enqueue delivery on requestQ through sendPayload
-  -> kickoffUpdates(minutes)
-       -> changed interval enqueues a probe and refresh
-       -> unchanged interval with an active timeout enqueues cached replay
-            -> check cache availability when the replay starts
-            -> complete without sending if the cache is empty
-
-C receives a changed WEATHER_UPDATE_MINUTES
-  -> persist the accepted value
-```
-
-[SettingsandConfiguration](SettingsandConfiguration.md#weather-scheduling-and-delivery) defines the saved-value rules, timeout replacement, cache replay, attempt limits, and recovery behavior.
+[SettingsandConfiguration](SettingsandConfiguration.md#persistence) owns persistence details and rules for saving & restoring settings.
 
 ### 5. App teardown
-
-`ataglance.c` owns the startup sync retry-timer handle. The communications handler schedules retries through a pointer to that handle. Window unload cancels it before destroying the watchface. PKJS owns its separate cadence timeout.
 
 ```text
 main_window_unload(window)
@@ -185,9 +170,7 @@ deinit()
   -> set s_window to NULL
 ```
 
-Window unload releases watchface resources; `deinit()` releases the window itself. Changed settings are saved when applied, so teardown does not write settings again.
-
-## Prepared Surface
+## Displaying information
 
 The architect prepares a `WatchfaceSurface` from platform layout constants. `layout_blueprints.h` selects one of two size classes at compile time:
 
@@ -203,16 +186,44 @@ The surface is prepared as follows:
 
 [UserInterface](UserInterface.md) records current placement, palettes, typography, and screenshots.
 
-## Architect
+### Architect
 
 - Owns geometry and compact/full classification.
 - Resolves placement from the active platform's layout blueprint.
 
-## Stylist
+### Stylist
 
 - `layout_watchface_update_palette()` resolves the palette; font initialization and loading select fonts by role.
 - Owns display-mode styling decisions.
 - Supplies the palette and fonts that modules use to resolve feature-specific styling.
+
+**Runtime resolution of palettes and icon colors**
+
+- The selected display mode determines the palette.
+- A display-mode change resolves the new palette and refreshes all created strata.
+- Bitmap recoloring requires palettized PNG resources.
+
+## Capability Guards
+
+- Treat platform and runtime capabilities as conditional and subject to change.
+- Pebble platform, the watch face's manifest, permissions, and user preferences dictate capability availability.
+- Conditional capabilities: `Color`, `health`, `watch shape`, `firmware capabilities`.
+- Use SDK-Macros to test availability: `PBL_COLOR`, `PBL_BW`, `PBL_HEALTH`, `PBL_RECT`, `PBL_ROUND`, and `PBL_API_EXISTS()`.
+- Confirm capability availability whenever information is accessed, transmitted, stored, and displayed.
+
+### Climate-specific transport behavior
+
+C applies climate and location independently. The runtime marks climate complete when all three tuples parse. The climate module validates their values and renders the reading. An incomplete or invalid weather packet sent directly to C clears the prior climate reading. A refresh without new climate data preserves it.
+
+The climate module owns the location buffer and text layer. An empty or malformed location tuple displays `---`. A repaint without a new location tuple preserves the label.
+
+## Lifecycle Priorities
+
+1. Evaluate architecture changes using embedded platform affordances and limits.
+2. Build for security, usability, performance, code readability, and future maintenance.
+3. Validate before confirming feature completion.
+4. Use heap allocation only when required, pair allocations with cleanup, and clear released pointers.
+5. Do not leave stale pointers, partial layer ownership, unmatched resource lifetimes, buffer overflows, or hidden failure branches.
 
 ## Modules
 
@@ -231,11 +242,11 @@ Required strata are time, battery, date, climate, and the horizontal rule. All o
 - Optional icons never gate required text updates.
 - If a required stratum cannot be created, initialization fails and window unload releases partial state.
 
-## Reference Architecture Of A Module
+### Module: Reference Architecture
 
 Feature modules follow the same lifecycle shape, though their rendering details can differ based on what they display.
 
-### Module creation flow
+#### Module creation flow
 
 ```text
 watchface_create()
@@ -248,7 +259,7 @@ watchface_create()
        -> return success only after required layer/resource creation succeeds
 ```
 
-### Runtime data flow
+#### Runtime data flow
 
 ```text
 service callback or AppMessage callback
@@ -263,7 +274,7 @@ service callback or AppMessage callback
             -> update only module-owned layers
 ```
 
-### Module destroy flow
+#### Module destroy flow
 
 ```text
 watchface_destroy()
@@ -275,151 +286,33 @@ watchface_destroy()
 
 ### Current module variants
 
-- Text-only modules such as date and time own a text layer and refresh text from time/date state plus the active palette. Time follows the watch’s system preference through `clock_is_24h_style()` on each time refresh.
-- Service-backed modules such as battery, BPM, and steps read Pebble service state during refresh, then map that source state to text, progress, icon, or live colors.
-- Climate refresh accepts `ClimateUpdate` and location refresh accepts `LocationUpdate`. Each refresh applies received data to module-owned source state before rendering. Repaints and unit changes preserve source state when no new data arrived.
-- QA-only one-shot health setters queue a single source-state override that is consumed by the next health refresh and cleared during module or watch face teardown.
+- Each refresh applies received data to module-owned source state. The update is subsequently rendered by each module independently.
+  - Repaints and unit changes preserve source state when no new data arrived.
+- Text-only modules such as date and time own a text layer and refresh text from time/date state plus the active palette.
+  - Time follows the watch’s system preference through `clock_is_24h_style()` on each time refresh.
+- Multi-modal modules such as battery, BPM, and steps read `Pebble` service state during refresh.
+  - Each module maps source state to text, progress, icon, and live colors.
+- QA-only one-shot health setters queue a single source-state override.
+  - One-shot updates receive priority over regular updates.
+  - One-shot availability is cleared as soon as value is displayed.
+  - One-shot information is overwritten during the next scheduled refresh.
+- Module state is _reset_ during module and watch face teardown.
 
-### Reference Example: Steps Module
+### Module <--> Runtime Boundary
 
-`steps.c` demonstrates text, bitmap icons, progress rendering, HealthService reads, a settings-driven goal, and a QA-only one-shot override.
+The runtime aggregates data from OS-service subscriptions, user preferences, and PKJS updates:
 
-**Steps creation flow**
+- Valid settings input and module-owned data are prepared for dispatch.
+- `watchface.c` dispatches targeted runtime data to affected modules without interpretation.
+- `watchface.c` informs all modules of lifecycle events.
 
-```text
-watchface_create()
-  -> steps_module_create(root, text substratum, icon substratum, progress frame, font)
-       -> require root, text, progress frame, and font
-       -> create required steps text layer
-       -> initialize goal, threshold, icon color cache, and one-shot state
-       -> if icon substratum exists
-            -> load RESOURCE_ID_WALK bitmap
-            -> create optional icon layer with steps_icon_update_proc
-            -> destroy bitmap if optional icon layer creation fails
-       -> if no icon frame was supplied
-            -> narrow progress frame to text width
-       -> create optional progress layer from the adjusted frame
-       -> return true once required text layer exists
-```
+Each module owns geometry, palette, state, and display logic:
 
-**Steps refresh flow**
-
-```text
-watchface_refresh(WATCHFACE_UPDATE_HEALTH, &data)
-  -> steps_module_refresh(active palette, settings.steps_goal)
-       -> store current steps goal
-       -> calculate approaching-goal threshold at 70 percent
-       -> update module palette from the active display palette
-       -> update_steps()
-            -> read today's HealthService step sum when available
-            -> if one-shot steps override is queued
-                 -> replace HealthService value for this refresh only
-                 -> clear queued one-shot value
-            -> apply_steps_value(steps, availability)
-                 -> store source state and availability
-                 -> calculate live steps color
-                 -> render text or unavailable token
-                 -> mark icon layer dirty
-                 -> mark progress layer dirty
-```
-
-**Steps render callbacks**
-
-```text
-steps_icon_update_proc()
-  -> recolor WALK bitmap when live steps color changes
-  -> draw bitmap
-  -> draw unavailable slash when steps are unavailable
-
-steps_progress_update_proc()
-  -> draw background-filled track with live outline
-  -> fill completed width from steps / goal
-  -> clear track to background when steps are unavailable
-```
-
-**Steps one-shot flow (via AppMessage)**
-
-```text
-pebble send-app-message ... 10021=<steps>
-  -> ataglance_comms_handler.c parses WATCHFACE_ONESHOT_MESSAGE_KEY_STEPS
-  -> watchface_runtime_boundary.c calls steps_module_oneshot_set_steps()
-  -> next steps_module_refresh()
-       -> consumes queued value
-       -> clears queued value
-       -> renders exactly one health refresh from the override
-```
-
-**Steps destroy flow**
-
-```text
-watchface_destroy()
-  -> steps_module_destroy()
-       -> destroy text layer
-       -> destroy WALK bitmap
-       -> destroy icon layer
-       -> destroy progress layer
-       -> clear text buffer, palette, colors, goal, and one-shot state
-```
-
-The steps module demonstrates the intended boundary:
-
-- The runtime boundary requests health refreshes; `watchface.c` dispatches them to the affected modules.
-- `settings.steps_goal` is passed as a narrow runtime input.
-- `steps.c` owns HealthService interpretation, threshold calculation, progress fill math, bitmap recoloring, unavailable rendering, and one-shot consumption.
-- `steps.c` receives its own geometry, palette, and steps goal.
-
-## Runtime resolution of palettes and icon colors
-
-- The selected display mode determines the palette.
-- A display-mode change resolves the new palette and refreshes all created strata.
-- Bitmap recoloring requires palettized PNG resources.
-
-## Capability Guards
-
-- Treat platform and runtime capabilities as conditional. Gate color, health, shape-specific layout, loaded resources, and phone-provided data through the Pebble SDK macros, manifest capabilities, or runtime validation before relying on them.
-- Prefer `PBL_COLOR`, `PBL_BW`, `PBL_HEALTH`, `PBL_RECT`, `PBL_ROUND`, and `PBL_API_EXISTS()`.
-- Do not assume that a supported target has every capability that a neighboring target has.
-
-## AppMessage Runtime Coverage
-
-`ataglance_comms_handler.c` uses the message parser to build `WatchfaceEventData`, then passes it to `watchface_apply_received_data()`. The runtime validates and applies the data before the communications handler saves changed settings or updates service cadence.
-
-### Inbound AppMessage coverage
-
-- **Control tuples**: `SYNC` triggers the startup reply. `PING` relies on transport acknowledgment and carries no runtime data.
-- **Settings tuples**: temperature unit, display mode, battery orientation, weather cadence, heart-rate cadence, and steps goal.
-- **Weather tuples**: temperature, weather condition, and `is_day`.
-- **Location tuple**: current-location text from PKJS; an empty value renders `---`.
-- **QA-only one-shot health tuples**: heart-rate and steps overrides.
-
-### AppMessage sends
-
-- PKJS announces readiness with `SYNC=1`; C replies with `SYNC=1` after watchface creation and AppMessage opening.
-- `index.js` owns one shared request queue for startup `SYNC`, settings delivery, climate/location refreshes, and cached replay.
-- Each queued operation calls `sendPayload` directly and waits for delivery success or exhausted retries. Retries remain in that operation.
-
-[SettingsandConfiguration](SettingsandConfiguration.md) owns Clay field mapping, explicit message-key IDs, retry limits, PKJS normalization, and persistence rules.
-
-### Climate-specific transport behavior
-
-- `weather_location.js` submits refreshes and cached replay to the shared request queue. A refresh includes the connectivity probe, acquisition, delivery, unavailable updates, and scheduling the next check. Cached replay checks and reads the cache when its queued function starts. This preserves refresh order through the phone-to-watch boundary.
-- [SettingsandConfiguration](SettingsandConfiguration.md#weather-scheduling-and-delivery) defines connectivity probes, changed-field payloads, acknowledged caches, invalidation, and request timeouts.
-- C accepts weather and location independently. `climate.c` owns both source states and their text layers. Empty or malformed location data renders `---`; a repaint without a location tuple preserves the buffer.
-- `TEMPERATURE` arrives in Celsius tenths and is rendered according to settings. `WEATHER_CONDITION` and `IS_DAY` select the condition glyph.
-- Weather tuple flow:
-  1. A received tuple triggers a climate refresh.
-  2. The runtime marks the climate update complete only when temperature, condition, and `is_day` all parse.
-  3. `climate.c` validates the parsed domain values.
-  4. Incomplete or invalid packets clear prior weather state and render the unavailable vocabulary.
-  5. A refresh without new weather data preserves the prior weather values.
-
-## Lifecycle Priorities
-
-1. Evaluate architecture changes using embedded platform affordances and limits.
-2. Build for security, usability, performance, code readability, and future maintenance.
-3. Validate before confirming feature completion.
-4. Use heap allocation only when required, pair allocations with cleanup, and clear released pointers.
-5. Do not leave stale pointers, partial layer ownership, unmatched resource lifetimes, buffer overflows, or hidden failure branches.
+- State is private unless shared via explicit APIs.
+- Module receives targeted data needed to appropriately inform the user.
+- Data informs visual indicators { color, progress fill, icon, '---' } to increase information perception.
+- Modules can reposition themselves based on user preference.
+- Modules must respond to watch face lifecycle events.
 
 ## Read Next
 

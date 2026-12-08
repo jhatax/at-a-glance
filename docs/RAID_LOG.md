@@ -1,83 +1,48 @@
 # RAID Log
 
-This document records the non-trivial engineering decisions, risks, assumptions, and issues that explain how _At A Glance_ reached its current architecture. It is the canonical decision record; source code and owning contract documents remain authoritative for current behavior.
+This log records the decisions, risks, assumptions, and issues that shaped _At A Glance_. Read the newest entries first, then follow their links to see what changed and why.
 
-## Adjacent
+## December 7, 2026
 
-- [RuntimeArchitecture](RuntimeArchitecture.md) owns current runtime boundaries and lifecycle behavior.
-- [DocumentationContracts](DocumentationContracts.md) owns documentation purpose and navigation rules.
+These decisions record the transition to PebbleKit plugins and the settings, validation, and tooling work that followed. The earlier entries retain the contracts in effect when they were written.
 
-## Read Next
-
-- [Contributing](Contributing.md) for applying these decisions during a change.
-- [Validation](Validation.md) for the evidence required to confirm a new direction.
-
-## Scope And Rules
-
-- Record only decisions, risks, assumptions, or issues with durable architectural, product, platform, or validation consequences.
-- Put every accepted direction in the summary table before adding detailed historical context.
-- Name the affected contract and evidence; never use the log as the sole behavior specification.
-- Keep active entries concrete: type, status, impact, owner, and next action must be clear.
-- Preserve historical entries verbatim. They are a time capsule and can describe superseded behavior.
-- Close or archive resolved risks and issues; do not turn the log into a general backlog.
-- Link to the canonical source document instead of duplicating detailed implementation guidance.
-
-## Accepted Decisions
-
-| Decision | Accepted direction | Canonical evidence |
+| Decision | Accepted direction | Evidence |
 | --- | --- | --- |
-| Required strata | Watchface creation requires date, time, battery, climate, and horizontal-rule strata; optional icons never gate required text. | [RuntimeArchitecture](RuntimeArchitecture.md) |
-| Embedded allocation | Procedural polygon point storage uses bounded local arrays instead of heap-allocated coordinate buffers. | [Contributing](Contributing.md) |
-| Runtime boundaries | `ataglance.c` adapts transport; the runtime boundary interprets facts; modules own source state and layers. | [RuntimeArchitecture](RuntimeArchitecture.md) |
-| Prepared surface | `watchface` owns `WatchfaceSurface`; modules receive only narrow prepared inputs. | [WatchfaceImplementationFlow](WatchfaceImplementationFlow.md) |
-| Platform geometry | Reuse the architect/stylist architecture while giving each target intentional geometry instead of uniformly scaling another device class. | [UserInterface](UserInterface.md) |
-| Lifecycle failure | Keep the established Pebble lifecycle behavior unless fresh evidence reveals a crash, leak, or teardown defect. | [RuntimeArchitecture](RuntimeArchitecture.md) |
-| Display default | Light mode is the product and Clay default. | [SettingsandConfiguration](SettingsandConfiguration.md) |
-| Health configuration | Clay filters controls, PKJS omits unsupported health settings, and C guards health paths. | [SettingsandConfiguration](SettingsandConfiguration.md) |
-| Text geometry | Field widths and heights follow role, font, and target geometry; there is no uniform-width invariant. | [UserInterface](UserInterface.md) |
-| Shared bolt | Charging and thunderstorm may reuse a low-level bolt primitive without sharing product semantics. | [VisualVocabulary](VisualVocabulary.md) |
-| Glyph validation | Validate non-trivial glyph work with representative emulators and visual evidence before production use. | [Contributing](Contributing.md) |
-| Tiny snowflakes | Reduce topology in mini frames instead of forcing large-frame detail. | [UserInterface](UserInterface.md) |
-| Palette reference | The consolidated UI palette table follows active module palette code. | [UserInterface](UserInterface.md) |
-| Weather scheduling | PKJS restores its saved Clay interval and schedules after completion; C owns bounded startup synchronization. | [SettingsandConfiguration](SettingsandConfiguration.md) |
-| Climate/location delivery | Serialize acquisition, changed-data sends, unavailable sends, and cached replay; advance result caches after acknowledgment. | [SettingsandConfiguration](SettingsandConfiguration.md) |
-| Platform time format | Read the system 12/24-hour preference on every time refresh; keep it outside persisted watchface settings. | [SettingsandConfiguration](SettingsandConfiguration.md) |
-| Connectivity and data availability | Probe before acquisition. Failed probes preserve displayed data; failed acquisition clears weather and location together. | [SettingsandConfiguration](SettingsandConfiguration.md#weather-scheduling-and-delivery) |
-| Startup recovery | End startup synchronization after bounded retries; the user resynchronizes through the phone app. | [SettingsandConfiguration](SettingsandConfiguration.md#startup-synchronization), [Communications handler](../src/c/ataglance_comms_handler.c) |
-| Temperature transport | Request Celsius, send integer Celsius-tenths, and retain conversion and formatting in C. | [SettingsandConfiguration](SettingsandConfiguration.md), [RuntimeArchitecture](RuntimeArchitecture.md#climate-specific-transport-behavior) |
-| Message IDs | Assign explicit numeric IDs in the manifest and preserve existing assignments when changing keys. | [SettingsandConfiguration](SettingsandConfiguration.md#appmessage-and-message-key-contract) |
-| Settings migration | A new format uses a new storage key. During load, write the converted format before deleting readable legacy storage. | [SettingsandConfiguration](SettingsandConfiguration.md#persistence), [Settings loader](../src/modules/settings.c), [Settings tests](../tests/native/suites/settings.c) |
-| PKJS build compatibility | Use explicit null checks and Promise chains without adding transpilation machinery. | [PKJS entry point](../src/pkjs/index.js), [Refresh controller](../src/pkjs/weather_location.js), [Build script](../wscript) |
-| Native C scope | Compile production C against narrow dependency replacements; keep test branches out of production and visual signoff with the operator. | [Native C tests](../tests/native/README.md#execution-and-ownership) |
-| Native case isolation | Build once per configuration and run each case in a fresh process; continue after failures and reject stale binaries after failed builds. | [Native C tests](../tests/native/README.md#flat-run-list) |
-| Native test matrices | Use the representative commit matrix for routine gates and the full matrix for platform, health, persistence, geometry, mock, or runner changes. | [Native C tests](../tests/native/README.md#run-tests) |
-| Dependency integrity | Keep vendored Clar identical to a pinned upstream revision; keep integration code outside it and protect vendor files from formatters. | [Clar provenance](../tests/native/vendor/clar/UPSTREAM.md) |
-| Geometry validation | Check production calculations against containment rules and geometric relationships; keep frame intersections distinct from rendered clipping. | [Native geometry checks](../tests/native/README.md#inspect-calculated-geometry) |
-| Weather/location absence | Failed retrieval clears both fields through one unavailable payload; there is no fixed-location fallback. | [RuntimeArchitecture](RuntimeArchitecture.md) |
-| Location presentation | Production PKJS limits locations to 15 characters and renders them uppercase; direct AppMessage and QA inputs may retain case. | [UserInterface](UserInterface.md) |
-| Battery presentation | Battery state is rendered as a track rather than percentage text. | [UserInterface](UserInterface.md) |
-| Build access | Direct `pebble build` remains a first-class operator flow; the harness is optional automation. | [BuildandInstall](BuildandInstall.md) |
-| QA evidence | `report.json` is canonical; rendered Markdown is derived, and operator visual signoff remains human-owned. | [QAHarnessImplementationFlow](../qa/docs/QAHarnessImplementationFlow.md) |
-| Release hygiene | Forced debug defines and incidental screenshots stay out of normal release commits. | [Contributing](Contributing.md) |
-| Prototype shortcuts | Replace prototype shortcuts before release when they bypass established ownership. | [Contributing](Contributing.md) |
-| Horizontal-rule ownership | `watchface` owns the horizontal rule as a dedicated layer with explicit lifecycle and targeted refresh. | [WatchfaceImplementationFlow](WatchfaceImplementationFlow.md) |
-| Frugal settings persistence | Write on validated field changes; loading a legacy format also writes its replacement under the new key. | [SettingsandConfiguration](SettingsandConfiguration.md) |
-| Settings validation | Sanitize on initial load; reject invalid live updates and retain the current valid value. | [SettingsandConfiguration](SettingsandConfiguration.md#runtime-mutation) |
-| Orientation refresh | Orientation changes target battery, Bluetooth-icon layout, and horizontal rule; connection handling remains separate. | [RuntimeArchitecture](RuntimeArchitecture.md) |
-| Dirty versus refresh | `layer_mark_dirty()` schedules a layer redraw; application refresh masks separately control state reads, frame application, visibility, and alerts. | [RuntimeArchitecture](RuntimeArchitecture.md) |
-| Battery-orientation state | Settings own the preference, prepared strata carry orientation, and the battery module retains its drawing state. | [WatchfaceImplementationFlow](WatchfaceImplementationFlow.md) |
-| Vertical battery geometry | Rectangular targets use nested rectangles; round targets use nested chords. Both occupy 72 percent and drain downward. | [UserInterface](UserInterface.md) |
-| Battery-orientation setting | Clay key `10013` selects horizontal or vertical battery presentation. | [SettingsandConfiguration](SettingsandConfiguration.md) |
-| Charging indication | The procedural bolt is the required charging indicator; color remains supporting information. | [UserInterface](UserInterface.md) |
-| Editor include policy | `Completion.HeaderInsertion: Never` leaves include changes under developer control. | [`.clangd`](../.clangd) |
+| Minimum step goal | Extend [Health capability filtering](#health-capability-filtering) with a minimum of one step. Clay documents the range for custom goals, PKJS clamps to that range, and C accepts goals in that range. | `a8305f0`, `f65e238`, `9594c57`, [Settings header](../src/modules/settings.h), [PKJS settings](../src/pkjs/index.js), [Clay configuration](../src/pkjs/config.json) |
+| Plugin and climate validation | Extend [native execution and ownership](#native-execution-and-ownership) to check temperature text at the renderer boundary. Exercise plugin weather and preference data through production PKJS callbacks and check outgoing AppMessages. Keep real-device delivery and visual checks with the operator. | `29d61b3`, `61d3b98`, [JS tests](../tests/js/README.md), [Native climate test](../tests/native/suites/climate.c), [Validation](Validation.md) |
+| Ordered plugin delivery | Extend [weather response ordering](#polling-era-weather-response-ordering) to plugin callbacks. Build and check updates when their turn starts in the shared queue. Retries reuse the request's payload, and each request finishes on acknowledgment or exhausted retries. Track acknowledged climate, location, and unit independently. An acknowledged Fahrenheit fallback carries forward until a companion preference changes it. Exhausted retries leave a later identical update eligible to send. | `9b6fd6d`, `0a9ebc3`, [PKJS entry point](../src/pkjs/index.js), [JS weather tests](../tests/js/weather_location.test.js) |
+| Plugin-era AppMessage IDs | Revise the assignments from [stable message IDs](#stable-message-ids) for this change. Remove weather and heart-rate cadence keys and use the manifest's revised explicit assignments. The QA resolver follows those assignments. Battery orientation moves from `10013` to `10011`. | `3081c0f`, `1155b42`, [Manifest](../package.json), [QA resolver](../tools/harness_py/qaplanresolver.py) |
+| Location text updates | Extend [uppercase production location names](#uppercase-production-location-names). Trim and uppercase supplied text before comparing it with the last acknowledged location. Missing text preserves the label. An explicit empty string clears it. Climate and location can update independently. The watch bounds the received text. | `9b6fd6d`, [PKJS entry point](../src/pkjs/index.js), [JS weather tests](../tests/js/weather_location.test.js) |
+| Pebble-owned weather and health cadence | Supersede the scheduling and availability rules in [phone-owned acquisition](#phone-owned-acquisition). After the watch answers `SYNC`, PKJS subscribes to Pebble's default weather source and temperature-unit preference. Pebble owns weather refresh and heart-rate sampling cadence. App polling, connectivity probes, cached replay, and the combined weather/location clear retire with the old acquisition path. The [Health capability boundary](#health-capability-filtering) still applies to step goals. | `3544a23`, `2dbd175`, `8ddc635`, [PKJS entry point](../src/pkjs/index.js), [Clay configuration](../src/pkjs/config.json) |
+| Settings key 4 and recovery | Extend [persisted format and key migration](#persisted-format-and-key-migration) and [frugal persistence](#persist-pebble-settings-frugally). Migrate keys `2` and `3` to key `4`, which stores display mode, battery orientation, and the step goal on Health builds. A fresh install uses defaults without writing them. A read failure on a correctly sized current record preserves it. A wrong-sized current record is rebuilt with defaults. A positive short write discards the partial current record. Zero or negative write results leave the key alone. | `ee0deb9`, [Settings loader](../src/modules/settings.c), [Native settings tests](../tests/native/suites/settings.c) |
+| Temperature precision with plugins | Revise the Celsius-only input in the earlier temperature transport decision. Accept Celsius or Fahrenheit plugin readings and send integer Celsius tenths. C still owns conversion to the display unit and rounds to the nearest whole degree for display. | `3544a23`, [PKJS conversion](../src/pkjs/index.js), [Climate formatter](../src/modules/climate.c), [Native climate test](../tests/native/suites/climate.c) |
+| QA build compiler | Extend the earlier Build access decision for the harness. `PebbleAdapter` puts the active SDK's compiler directory first on `PATH` for both Waf calls. Scope the change to those calls. | `9f15c4b`, [Build and install](BuildandInstall.md), [Pebble adapter](../tools/harness_py/pebbleadapter.py) |
 
-## Current Weather Response Ordering
+## Open Risks
+
+### Plugin weather-condition coverage
+
+Type: Risk Status: Open
+
+Owner: PKJS weather integration.
+
+**December 7, 2026 update.** The [plugin source is now in use](#december-7-2026). The risk remains open. The current [condition map](../src/pkjs/index.js) has no thunderstorm mapping. Confirm which condition values Pebble supplies and what glyph coverage can be retained.
+
+**Earlier review.** The November 23 plugin review identified missing standard mappings for weather distinctions used by the watchface, including thunderstorms. Adopting that vocabulary could remove condition detail from existing glyphs. This risk concerns the [representative WMO branch coverage](#representative-weather-qa-coverage) and [shared bolt primitive](#shared-bolt-primitive): a new source must retain the condition distinctions that drive those glyphs.
+
+Next action: verify the current plugin contract and resolve condition mappings before adopting it as the weather source. Preserve Celsius-tenths transport and C rendering. Scheduling changes do not establish that plugin integration is complete.
+
+## November 28, 2026
+
+### Polling-Era Weather Response Ordering
+
+This entry describes the polling-era queue preserved in the November 28 release. The [December 7 plugin decisions](#december-7-2026) superseded acquisition and replay and carried forward ordered delivery and acknowledgment-based state. The original entry follows.
 
 The [historical out-of-order response entry](#weather-responses-can-arrive-out-of-order) records a superseded implementation. The current Promise chain replaces request-ID filtering, and the accepted weather/location absence decision replaces the fixed OAK fallback with an unavailable payload for both fields.
 
 Current PKJS serializes acquisition, changed-data delivery, unavailable delivery, and cached replay in one Promise chain. Each queued operation waits for prior sends to succeed or exhaust retries. This preserves refresh order and prevents an older unavailable update from clearing newer weather and location data. [SettingsandConfiguration](SettingsandConfiguration.md#weather-scheduling-and-delivery) owns the current contract.
 
-## Recent Decision Context
+## November 25, 2026
 
 This update reconciles commits after `5154e5c` on November 11, 2026, through `7adb509` on November 25, 2026, with the decisions settled in the November 25 review.
 
@@ -121,7 +86,7 @@ The loader writes the replacement immediately during migration and deletes the r
 
 Type: Decision Status: Accepted
 
-Promise chains support the [response-ordering contract](#current-weather-response-ordering) within the current build. Explicit null checks and Promise chains remain the accepted forms in place of optional chaining and `async`/`await`; adding transpilation machinery requires a separate decision. This compatibility decision applies to the current toolchain. Reconsidering syntax support requires fresh toolchain evidence.
+Promise chains support the [response-ordering contract](#polling-era-weather-response-ordering) within the current build. Explicit null checks and Promise chains remain the accepted forms in place of optional chaining and `async`/`await`; adding transpilation machinery requires a separate decision. This compatibility decision applies to the current toolchain. Reconsidering syntax support requires fresh toolchain evidence.
 
 ### Native execution and ownership
 
@@ -143,7 +108,7 @@ Native tests execute production calculations and collect all boundary violations
 
 Native checks cover behavior and calculated geometry. They do not establish complete SDK ABI compatibility or rendered correctness. The target build and operator visual review retain those responsibilities. [Native C tests](../tests/native/README.md#inspect-calculated-geometry) records the checks and their limits.
 
-## Settled Issues Since November 11, 2026
+### Settled Issues Since November 11, 2026
 
 Status: Closed. The commits and regression coverage below record each resolution.
 
@@ -151,25 +116,68 @@ Status: Closed. The commits and regression coverage below record each resolution
 | --- | --- | --- |
 | Removing `TIME_FORMAT` shifted persisted fields. | Read the old layout explicitly, copy retained fields, and write the new shape to key `3`. | `4dd4253`; [settings migration tests](../tests/native/suites/settings.c) |
 | Migration failures could erase preferences or persist defaults. | Preserve readable key `2` until key `3` is saved successfully. Discard unreadable legacy records without persisting defaults. | `4dd4253`; [legacy read and migration write failure tests](../tests/native/suites/settings.c) |
-| Cached replay could overwrite newer weather and suppress correction. | Queue replay itself and read the cache when that operation executes. | `4dd4253`; [refresh controller](../src/pkjs/weather_location.js) |
+| Cached replay could overwrite newer weather and suppress correction. | Queue replay itself and read the cache when that operation executes. | `4dd4253`; [refresh controller](https://github.com/jhatax/at-a-glance/blob/c6819c518c7bbaacb0854202b7ddfc96eba3b208/src/pkjs/weather_location.js) |
 | Incomplete Promise settlement could release or stall the refresh chain. | Return delivery promises for changed data, unavailable data, and cached replay. Settle sends on success or exhausted retries before continuing. | `6b673f0`, `4dd4253`; [delivery regression tests](../tests/js/weather_location.test.js) |
 | Native assertion failures or crashes could prevent later cases from running. | Use Clar cleanup for assertion failures and fresh processes for crash isolation; preserve diagnostics and continue the run. | `7adb509`; [runner regression checks](../tests/native/verify_runner.py) |
 
-## Open Risks
+## Earlier Decision Index
 
-### Plugin weather-condition coverage
+Use this index to find earlier decisions by topic. The [December 7 decisions](#december-7-2026) identify the directions they extend or supersede.
 
-Type: Risk Status: Open
-
-Owner: PKJS weather integration.
-
-The November 23 plugin review identified missing standard mappings for weather distinctions used by the watchface, including thunderstorms. Adopting that vocabulary could remove condition detail from existing glyphs. This risk concerns the [representative WMO branch coverage](#representative-weather-qa-coverage) and [shared bolt primitive](#shared-bolt-primitive): a new source must retain the condition distinctions that drive those glyphs.
-
-Next action: verify the current plugin contract and resolve condition mappings before adopting it as the weather source. Preserve Celsius-tenths transport and C rendering. Scheduling changes do not establish that plugin integration is complete.
+| Decision | Accepted direction | Canonical evidence |
+| --- | --- | --- |
+| Required strata | Watchface creation requires date, time, battery, climate, and horizontal-rule strata; optional icons never gate required text. | [RuntimeArchitecture](RuntimeArchitecture.md) |
+| Embedded allocation | Procedural polygon point storage uses bounded local arrays instead of heap-allocated coordinate buffers. | [Contributing](Contributing.md) |
+| Runtime boundaries | `ataglance.c` adapts transport; the runtime boundary interprets facts; modules own source state and layers. | [RuntimeArchitecture](RuntimeArchitecture.md) |
+| Prepared surface | `watchface` owns `WatchfaceSurface`; modules receive only narrow prepared inputs. | [WatchfaceImplementationFlow](WatchfaceImplementationFlow.md) |
+| Platform geometry | Reuse the architect/stylist architecture while giving each target intentional geometry instead of uniformly scaling another device class. | [UserInterface](UserInterface.md) |
+| Lifecycle failure | Keep the established Pebble lifecycle behavior unless fresh evidence reveals a crash, leak, or teardown defect. | [RuntimeArchitecture](RuntimeArchitecture.md) |
+| Display default | Light mode is the product and Clay default. | [SettingsandConfiguration](SettingsandConfiguration.md) |
+| Startup temperature unit | Keep `TEMP_UNIT_DEFAULT` at `TEMP_UNIT_F` (`0`) so zero-initialized settings start in Fahrenheit. Apply the Pebble companion’s explicit temperature preference when it arrives. Revisit the default in a separate behavior and documentation change. | [Settings header](../src/modules/settings.h), [PKJS entry point](../src/pkjs/index.js) |
+| Health configuration | Clay filters controls, PKJS omits unsupported health settings, and C guards health paths. | [SettingsandConfiguration](SettingsandConfiguration.md) |
+| Text geometry | Field widths and heights follow role, font, and target geometry; there is no uniform-width invariant. | [UserInterface](UserInterface.md) |
+| Shared bolt | Charging and thunderstorm may reuse a low-level bolt primitive without sharing product semantics. | [VisualVocabulary](VisualVocabulary.md) |
+| Glyph validation | Validate non-trivial glyph work with representative emulators and visual evidence before production use. | [Contributing](Contributing.md) |
+| Tiny snowflakes | Reduce topology in mini frames instead of forcing large-frame detail. | [UserInterface](UserInterface.md) |
+| Palette reference | The consolidated UI palette table follows active module palette code. | [UserInterface](UserInterface.md) |
+| Weather scheduling | PKJS restores its saved Clay interval and schedules after completion; C owns bounded startup synchronization. | [SettingsandConfiguration](SettingsandConfiguration.md) |
+| Climate/location delivery | Serialize acquisition, changed-data sends, unavailable sends, and cached replay; advance result caches after acknowledgment. | [SettingsandConfiguration](SettingsandConfiguration.md) |
+| Platform time format | Read the system 12/24-hour preference on every time refresh; keep it outside persisted watchface settings. | [SettingsandConfiguration](SettingsandConfiguration.md) |
+| Connectivity and data availability | Probe before acquisition. Failed probes preserve displayed data; failed acquisition clears weather and location together. | [SettingsandConfiguration](SettingsandConfiguration.md#weather-scheduling-and-delivery) |
+| Startup recovery | End startup synchronization after bounded retries; the user resynchronizes through the phone app. | [SettingsandConfiguration](SettingsandConfiguration.md#startup-synchronization), [Communications handler](../src/c/ataglance_comms_handler.c) |
+| Temperature transport | Request Celsius, send integer Celsius-tenths, and retain conversion and formatting in C. | [SettingsandConfiguration](SettingsandConfiguration.md), [RuntimeArchitecture](RuntimeArchitecture.md#climate-specific-transport-behavior) |
+| Climate completeness in PKJS | Extend the [C climate completeness decision](#runtime-review-findings-resolved) to the sender. Send temperature, condition, and day/night together only when all three are valid. A location-only packet leaves the watch's existing climate reading in place. | [PKJS entry point](../src/pkjs/index.js), [C runtime boundary](../src/modules/watchface_runtime_boundary.c) |
+| Message IDs | Assign explicit numeric IDs in the manifest and preserve existing assignments when changing keys. | [SettingsandConfiguration](SettingsandConfiguration.md#appmessage-and-message-key-contract) |
+| Settings migration | A new format uses a new storage key. During load, write the converted format before deleting readable legacy storage. | [SettingsandConfiguration](SettingsandConfiguration.md#persistence), [Settings loader](../src/modules/settings.c), [Settings tests](../tests/native/suites/settings.c) |
+| PKJS build compatibility | Use explicit null checks and Promise chains without adding transpilation machinery. | [PKJS entry point](../src/pkjs/index.js), [Refresh controller](https://github.com/jhatax/at-a-glance/blob/c6819c518c7bbaacb0854202b7ddfc96eba3b208/src/pkjs/weather_location.js), [Build script](../wscript) |
+| Native C scope | Compile production C against narrow dependency replacements; keep test branches out of production and visual signoff with the operator. | [Native C tests](../tests/native/README.md#execution-and-ownership) |
+| Native case isolation | Build once per configuration and run each case in a fresh process; continue after failures and reject stale binaries after failed builds. | [Native C tests](../tests/native/README.md#flat-run-list) |
+| Native test matrices | Use the representative commit matrix for routine gates and the full matrix for platform, health, persistence, geometry, mock, or runner changes. | [Native C tests](../tests/native/README.md#run-tests) |
+| Dependency integrity | Keep vendored Clar identical to a pinned upstream revision; keep integration code outside it and protect vendor files from formatters. | [Clar provenance](../tests/native/vendor/clar/UPSTREAM.md) |
+| Geometry validation | Check production calculations against containment rules and geometric relationships; keep frame intersections distinct from rendered clipping. | [Native geometry checks](../tests/native/README.md#inspect-calculated-geometry) |
+| Weather/location absence | Failed retrieval clears both fields through one unavailable payload; there is no fixed-location fallback. | [RuntimeArchitecture](RuntimeArchitecture.md) |
+| Location presentation | Production PKJS limits locations to 15 characters and renders them uppercase; direct AppMessage and QA inputs may retain case. | [UserInterface](UserInterface.md) |
+| Battery presentation | Battery state is rendered as a track rather than percentage text. | [UserInterface](UserInterface.md) |
+| Build access | Direct `pebble build` remains a first-class operator flow; the harness is optional automation. | [BuildandInstall](BuildandInstall.md) |
+| QA evidence | `report.json` is canonical; rendered Markdown is derived, and operator visual signoff remains human-owned. | [QAHarnessImplementationFlow](../qa/docs/QAHarnessImplementationFlow.md) |
+| Release hygiene | Forced debug defines and incidental screenshots stay out of normal release commits. | [Contributing](Contributing.md) |
+| Prototype shortcuts | Replace prototype shortcuts before release when they bypass established ownership. | [Contributing](Contributing.md) |
+| Horizontal-rule ownership | `watchface` owns the horizontal rule as a dedicated layer with explicit lifecycle and targeted refresh. | [WatchfaceImplementationFlow](WatchfaceImplementationFlow.md) |
+| Frugal settings persistence | Write on validated field changes; loading a legacy format also writes its replacement under the new key. | [SettingsandConfiguration](SettingsandConfiguration.md) |
+| Display precision and best-effort persistence | Apply validated settings to the watchface immediately. Attempt to save persisted changes afterward and keep the live settings if the save fails. When migrating from a legacy key, delete legacy keys only after the replacement saves successfully. | [Live settings handler](../src/c/ataglance_comms_handler.c), [Settings loader](../src/modules/settings.c) |
+| Temperature unit persistence | Keep `TEMP_UNIT` in runtime memory. A companion preference change refreshes the climate display. A change or correction to this field alone never triggers a flash write. | [Settings loader](../src/modules/settings.c), [Runtime boundary](../src/modules/watchface_runtime_boundary.c) |
+| Settings validation | Sanitize on initial load; reject invalid live updates and retain the current valid value. | [SettingsandConfiguration](SettingsandConfiguration.md#runtime-mutation) |
+| Orientation refresh | Orientation changes target battery, Bluetooth-icon layout, and horizontal rule; connection handling remains separate. | [RuntimeArchitecture](RuntimeArchitecture.md) |
+| Dirty versus refresh | `layer_mark_dirty()` schedules a layer redraw; application refresh masks separately control state reads, frame application, visibility, and alerts. | [RuntimeArchitecture](RuntimeArchitecture.md) |
+| Battery-orientation state | Settings own the preference, prepared strata carry orientation, and the battery module retains its drawing state. | [WatchfaceImplementationFlow](WatchfaceImplementationFlow.md) |
+| Vertical battery geometry | Rectangular targets use nested rectangles; round targets use nested chords. Both occupy 72 percent and drain downward. | [UserInterface](UserInterface.md) |
+| Battery-orientation setting | Clay key `10013` selects horizontal or vertical battery presentation. | [SettingsandConfiguration](SettingsandConfiguration.md) |
+| Charging indication | The procedural bolt is the required charging indicator; color remains supporting information. | [UserInterface](UserInterface.md) |
+| Editor include policy | `Completion.HeaderInsertion: Never` leaves include changes under developer control. | [`.clangd`](../.clangd) |
 
 ## Historical Log
 
-The entries below preserve earlier decisions and their original context. The accepted-decision summary above routes current behavior to its canonical documents.
+These entries preserve decisions and issues from earlier reviews in their original context.
 
 RAID means:
 
@@ -178,9 +186,9 @@ RAID means:
 - Issue: an active problem already affecting the work.
 - Decision: an accepted direction or tradeoff.
 
-## Active Entries
+### Earlier Issue and Risk Reviews
 
-### Create failure paths may retain stale module state
+#### Create failure paths may retain stale module state
 
 Type: Issue Status: Closed
 
@@ -188,7 +196,7 @@ Module create paths now gate success on required layers/resources before retaini
 
 Decision: required text/control resources determine module success; optional icon resources may fail without failing the module when the text-bearing stratum remains usable.
 
-### Renderer allocation strategy in draw path
+#### Renderer allocation strategy in draw path
 
 Type: Issue Status: Closed
 
@@ -196,7 +204,7 @@ The shared filled-polygon renderer now uses a bounded local `GPoint` array after
 
 Decision: accept the small bounded stack reservation because Pebble heap fragmentation is a larger draw-path risk than an explicit eight-point array.
 
-### Outside-in helper hardening findings
+#### Outside-in helper hardening findings
 
 Type: Issue Status: Closed
 
@@ -207,7 +215,7 @@ The outside-in source review produced two accepted helper-level fixes:
 
 Decision: keep these as narrow helper hardening fixes. Do not move bitmap recolor policy into callers unless a future non-palettized resource requires a different rendering strategy.
 
-### Weather responses can arrive out of order
+#### Weather responses can arrive out of order
 
 Type: Risk Status: Closed
 
@@ -215,7 +223,7 @@ PebbleKit JS starts weather fetches on ready and on an interval. Request ids pre
 
 Decision: code-path robustness is the test for this issue. OAK remains the fixed documented weather fallback. `watchface.h` owns the C-side weather sentinel values as part of the AppMessage/runtime ingress contract, and PebbleKit JS mirrors those values manually for unavailable-weather packets.
 
-### Round visual validation is not final
+#### Round visual validation is not final
 
 Type: Risk Status: Closed
 
@@ -223,7 +231,7 @@ Round targets are present in `package.json`, and the screenshot-led visual pass 
 
 Decision: no active round visual validation blocker remains for this milestone.
 
-### Header cleanup is deferred
+#### Header cleanup is deferred
 
 Type: Issue Status: Closed
 
@@ -242,7 +250,7 @@ Audit result:
 
 Decision: the header cleanup finding is closed. Remaining header/API work should be opened as a new, specific finding if future audits identify a fresh boundary leak.
 
-### Runtime helper boundaries need audit
+#### Runtime helper boundaries need audit
 
 Type: Issue Status: Closed
 
@@ -301,7 +309,7 @@ Implementation note: date, time, battery, climate, BPM, and steps now receive na
 
 Next action: audit font/style helper ownership.
 
-### Weather glyph visual defects need a focused pass
+#### Weather glyph visual defects need a focused pass
 
 Type: Issue Status: Closed
 
@@ -346,7 +354,7 @@ Completed code slices:
 
 Decision: weather glyph work is complete for the current milestone. Future weather glyph changes should reopen a specific product/visual finding with fresh harness or device evidence.
 
-### Documentation source-of-truth drift
+#### Documentation source-of-truth drift
 
 Type: Issue Status: Closed
 
@@ -354,7 +362,7 @@ The main live documentation set has been reconciled to the current runtime, layo
 
 Decision: treat `archive/`, older review ledgers, and planning notes as historical context only. They do not reopen closed work unless a fresh source audit proves the code still has the issue.
 
-### Background stratum cleanup
+#### Background stratum cleanup
 
 Type: Issue Status: Closed
 
@@ -362,7 +370,7 @@ The stale background stratum was removed after the background layer went away. T
 
 Decision: background color remains window/style state unless a real background module is restored.
 
-### Runtime update mask cleanup
+#### Runtime update mask cleanup
 
 Type: Issue Status: Closed
 
@@ -370,7 +378,7 @@ The unused private `WatchfaceRuntimeUpdateMask` was removed from `watchface_runt
 
 Decision: `ataglance.c` does not receive a runtime-update result. It parses transport data, calls the watchface runtime boundary, then observes pre/post settings only for persistence and HR sample-period application.
 
-### Battery rule vocabulary cleanup
+#### Battery rule vocabulary cleanup
 
 Type: Issue Status: Closed
 
@@ -378,7 +386,7 @@ Battery internals now use `track` vocabulary for the horizontal battery track in
 
 Decision: this was naming cleanup only; behavior and drawing policy did not change.
 
-### Layout architect comment cleanup
+#### Layout architect comment cleanup
 
 Type: Issue Status: Closed
 
@@ -386,7 +394,7 @@ Stale commented-out calculations were removed from `layout_architect.c`, local i
 
 Decision: keep layout comments focused on current geometry contracts rather than preserving old calculation experiments inline.
 
-### Runtime review findings resolved
+#### Runtime review findings resolved
 
 Type: Issue Status: Closed
 
@@ -404,164 +412,184 @@ The current runtime-boundary review found and resolved several defects before co
 
 Decision: runtime supplies atomic update packets and transport completeness; feature modules own domain validity, source-state fallback, and render-specific legibility choices.
 
-### Final review decisions migrated
+#### Final review decisions migrated
 
 These decisions were previously recorded in `FINAL_REVIEW_LEDGER.md`; this RAID log is now their decision record.
 
-#### Pebble lifecycle failure handling
+##### Pebble lifecycle failure handling
 
 Type: Decision Status: Accepted
 
 Keep the existing Pebble lifecycle flow when watchface creation fails. Refresh guards and teardown behavior are sufficient unless a concrete crash, leak, or teardown defect is found.
 
-#### Display mode defaults
+##### Display mode defaults
 
 Type: Decision Status: Accepted
 
 Light mode is the product and Clay default, matching `DISPLAY_MODE_DEFAULT` in the live C settings contract.
 
-#### Health settings on non-health targets
+##### Health settings on non-health targets
 
 Type: Decision Status: Accepted
 
 Keep the health setting visible across the shared configuration surface, with the configuration text making clear that it applies only to health-capable Pebble models. C health paths remain feature-guarded.
 
-#### Per-field text geometry
+##### Per-field text geometry
 
 Type: Decision Status: Accepted
 
 Text widths and heights are per-field layout decisions. Do not force a uniform width invariant across climate, steps, BPM, or compact/full strata.
 
-#### Shared bolt primitive
+##### Shared bolt primitive
 
 Type: Decision Status: Accepted
 
 The battery charging and thunderstorm bolt may share a low-level glyph primitive. Keep product-specific semantics out of that renderer so reuse does not become a coupled product-level component.
 
-#### Release build hygiene
+##### Release build hygiene
 
 Type: Decision Status: Accepted
 
 Keep forced debug build defines out of normal release commits, and keep screenshots or scratch artifacts out of source commits unless explicitly chosen as documentation or release assets.
 
-#### Representative weather QA coverage
+##### Representative weather QA coverage
 
 Type: Decision Status: Accepted
 
 Every emulator weather plan covers the fourteen real WMO codes that enter distinct current mapping branches: `0`, `2`, `3`, `45`, `51`, `56`, `61`, `65`, `66`, `71`, `80`, `82`, `85`, and `95`. This is representative branch coverage, not an exhaustive 0–99 sweep.
 
-#### Adaptive tiny-snowflake topology
+##### Adaptive tiny-snowflake topology
 
 Type: Decision Status: Accepted
 
 `draw_weather_snowflake()` reduces topology when the active frame is too small for full detail; larger frames retain the full procedural geometry. Do not force the large-frame chevrons into mini frames.
 
-#### Palette documentation follows live source
+##### Palette documentation follows live source
 
 Type: Decision Status: Accepted
 
 The consolidated palette table in `docs/UserInterface.md` follows the active module palettes in `layout_stylist.c`, `battery.c`, `steps.c`, `bpm.c`, and `climate.c`. Update the table from those sources when palette decisions change.
 
-## Accepted Decisions
+### Earlier Accepted Decisions
 
-### Reuse architecture, not geometry
+#### Reuse architecture, not geometry
 
 Type: Decision Status: Accepted
 
 The code should reuse the architect/stylist/surface architecture across platforms. It should not assume that product geometry, icon dimensions, text dimensions, or spacing can be reused by scaling from another device class.
 
-### One prepared surface contract
+#### One prepared surface contract
 
 Type: Decision Status: Accepted
 
 `watchface` owns `WatchfaceSurface` storage. The architect prepares that surface from scratch and stores final geometry plus compact/full state. `watchface.c` passes only the narrow substrata, frames, fonts, palette, and runtime scalar values each feature module needs. Feature modules must not retain `WatchfaceSurface*`; Pebble update procs may retain only minimal callback context such as the active palette pointer and copied frame values.
 
-### Shared visual DNA across display families
+#### Shared visual DNA across display families
 
 Type: Decision Status: Accepted
 
 Rectangular and round targets should feel like the same product: top steps context, dominant centered time, centered battery track, weather/date context, and bottom heart-rate context. Geometry can differ by shape.
 
-### Glyph lab is the validation gate for glyph work
+#### Glyph lab is the validation gate for glyph work
 
 Type: Decision Status: Accepted
 
 Validate non-trivial glyph changes in `tools/glyph-lab` before porting them into the main watchface tree.
 
-### Battery text drops the percent sign
+#### Battery text drops the percent sign
 
 Type: Decision Status: Accepted
 
 Battery text no longer shows `%` where battery text is used. The current primary layout uses a battery track instead of battery text.
 
-### Keep the ataglance/watchface boundary narrow
+#### Keep the ataglance/watchface boundary narrow
 
 Type: Decision Status: Accepted
 
 `ataglance.c` parses AppMessage transport tuples and converts them to typed runtime facts before calling narrow watchface setters. `watchface` should not parse raw dictionaries or take a shared runtime-update package unless message volume or atomic multi-field coherence makes the current setter path meaningfully worse.
 
-### Uppercase production location names
+#### Uppercase production location names
 
 Type: Decision Status: Accepted
 
 PKJS limits production location names to 15 characters, then normalizes them to uppercase before sending them to the watch. Uppercase is the intended product presentation because it is more legible in the 14-point and 16-point location fonts. Keep the expanded lowercase and Latin-1 font glyph coverage: direct AppMessage and QA inputs may use their original case, and the production presentation policy must not constrain that validation surface merely to save approximately 1 KB of font resources.
 
-### Replace prototype shortcuts before final code
+#### Replace prototype shortcuts before final code
 
 Type: Decision Status: Accepted
 
 A shortcut may prove a concept. Before release, replace any shortcut that bypasses an established ownership boundary with the smallest complete design. The battery-orientation work exposed two shortcuts: removing change-only persistence before reviewing its settled rationale, and drawing the horizontal rule through the root layer instead of giving it a dedicated layer.
 
-### The horizontal rule owns a dedicated layer
+#### The horizontal rule owns a dedicated layer
 
 Type: Decision Status: Accepted
 
 `watchface.c` owns the horizontal rule as a dedicated Pebble layer with a prepared frame, local-coordinate update proc, visibility, create/destroy lifecycle, and targeted update bit. Root-layer drawing would obscure that ownership and couple the rule to root repaint behavior.
 
-### Persist Pebble settings frugally
+#### Persist Pebble settings frugally
 
 Type: Decision Status: Accepted
 
 Write the persisted settings struct only when a validated persisted field changes. This policy limits writes to Pebble's flash-backed storage. Preserve the pre/post settings comparison during refactors, append new persisted fields to the struct, and document them at the persistence boundary.
 
-### Orientation relayout selects three narrow visual updates
+#### Orientation relayout selects three narrow visual updates
 
 Type: Decision Status: Accepted
 
 An accepted battery-orientation change recalculates geometry once, then targets battery layout, Bluetooth layout, and the horizontal rule. The Bluetooth layout update reframes and redraws the icon. Connection-state reads and disconnect vibration remain in the connection-event path. Display-mode repaint also leaves connection behavior unchanged.
 
-### Pebble rendering and application refresh are separate contracts
+#### Pebble rendering and application refresh are separate contracts
 
 Type: Decision Status: Accepted
 
 `layer_mark_dirty()` schedules Pebble rendering and may cause the window hierarchy to redraw. Application refresh masks independently control service reads, source-state mutation, frame application, visibility changes, and alerts. Application code requests required refresh operations.
 
-### Battery orientation has one source and explicit derived state
+#### Battery orientation has one source and explicit derived state
 
 Type: Decision Status: Accepted
 
 `WatchfaceSettings.battery_orientation` owns the persisted preference. The layout architect receives orientation as an explicit input. `LayoutBatteryStratum` and `WatchfaceBatteryStratum` carry the calculated orientation, and the battery module copies `battery->is_vertical` directly into callback-visible state. Existing layout and module-refresh boundaries carry orientation directly.
 
-### Vertical battery geometry follows the display shape
+#### Vertical battery geometry follows the display shape
 
 Type: Decision Status: Accepted
 
 The vertical battery occupies 72 percent of the available extent and drains downward. Rectangular targets draw a fill rectangle inside a track rectangle. Round targets draw a fill chord inside a concentric track chord. A symmetric `grect_inset()` derives the inner radial frame. Both shapes preserve equivalent behavior through shape-specific geometry.
 
-### Battery orientation default follows device geometry
+#### Battery orientation default follows device geometry
 
 Type: Decision Status: Accepted
 
 Clay message key `10013` selects horizontal or vertical battery presentation. The key remains appended to the manifest-backed message-key list. Setting changes stay reconciled across Clay, generated keys, AppMessage sizing and parsing, settings, runtime dispatch, documentation, and QA commands.
 
-### The charging bolt is required
+#### The charging bolt is required
 
 Type: Decision Status: Accepted
 
 The bolt is the explicit charging indicator; color remains supporting information. Procedural drawing removes the former bitmap allocation risk. Battery-module creation requires the bolt layer and uses the established teardown path after partial creation.
 
-### Developers own include decisions
+#### Developers own include decisions
 
 Type: Decision Status: Accepted
 
 `Completion.HeaderInsertion: Never` disables automatic header insertion. Header additions and removals remain deliberate source changes reviewed against direct module dependencies. Developers retain ownership of include changes.
+
+## Scope And Rules
+
+- Record only decisions, risks, assumptions, or issues with durable architectural, product, platform, or validation consequences.
+- Record decisions under their date, with the newest dates first. Link to the earlier decision when a change extends or supersedes it.
+- Name the affected contract and evidence; never use the log as the sole behavior specification.
+- Keep active entries concrete: type, status, impact, owner, and next action must be clear.
+- Preserve historical entries verbatim. They are a time capsule and can describe superseded behavior.
+- Close or archive resolved risks and issues; do not turn the log into a general backlog.
+- Link to the canonical source document instead of duplicating detailed implementation guidance.
+
+## Adjacent
+
+- [RuntimeArchitecture](RuntimeArchitecture.md) owns current runtime boundaries and lifecycle behavior.
+- [DocumentationContracts](DocumentationContracts.md) owns documentation purpose and navigation rules.
+
+## Read Next
+
+- [Contributing](Contributing.md) for applying these decisions during a change.
+- [Validation](Validation.md) for the evidence required to confirm a new direction.

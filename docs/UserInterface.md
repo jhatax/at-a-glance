@@ -22,9 +22,15 @@ Checked-in screenshots are under `docs/assets/screenshots/`. The tables below de
 
 ### Settings
 
-The captured Clay page shows the settings interface. [SettingsandConfiguration](SettingsandConfiguration.md) owns defaults, valid ranges, message keys, normalization, and persistence.
+Displayed below is the Settings page for an Emery device.
 
 <img src="assets/screenshots/at-a-glance-settings.png" alt="At A Glance settings page" width="320"/>
+
+- Choose from four color themes.
+- The battery bar creeps either lower or to the left as you use your watch.
+- Select a preset or enter your preferred daily steps goal. The watch face displays your progress towards the goal visually.
+
+Read [SettingsandConfiguration](SettingsandConfiguration.md) for more information on managing settings.
 
 ## Current Visual Stack
 
@@ -49,7 +55,7 @@ The `layout_stylist` selects fonts by display class (compact or full) and font r
 
 - Sizes: Font sizes are customized for compact and full displays.
 - Custom fonts: **Cabin** for time and full-display location text; **Oswald** for date, metrics, and compact-display location text.
-- Location text: PKJS limits production location names to 15 characters and normalizes them to uppercase; uppercase text is more legible at selected location-font sizes.
+- Location text: PKJS trims location text and converts it to uppercase. The watch stores received text in a bounded buffer.
 - Location fonts: Retain lowercase and Latin-1 glyphs so direct AppMessage and QA inputs render without a separate font restriction.
 
 | Role | Compact system font | Compact custom font | Full system font | Full custom font |

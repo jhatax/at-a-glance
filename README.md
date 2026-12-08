@@ -4,10 +4,6 @@ This is a Pebble watch face inspired by cockpit instrumentation. It displays inf
 
 The goal is a display that feels _precise, neutral, obvious, and available at a glance_.
 
-## Adjacent
-
-- [UserInterface](docs/UserInterface.md) for the current visual realization.
-
 ## Screenshots
 
 |  |  |  |
@@ -29,30 +25,27 @@ cd at-a-glance
 ## Features
 
 - Dominant time in 12H/24H format
-- Weather condition and temperature from Open-Meteo
-- Current location from OpenStreetMap reverse geocoding
+- Themes for monochrome and color devices
+- Weather, temperature, and location from Pebble’s weather source
 - Date shown beside weather and temperature
-- Battery status track with plugged-in bolt
-- Steps, progress, and configurable daily goal (if Pebble Health is available)
-- Heart rate (if Pebble Health is available)
-- Display modes for monochrome and color devices
-- Settings page on the connected phone
+- Battery progress bar with plugged-in bolt
+- Bluetooth discconnection status with a haptic nudge
+- When Pebble Health is enabled and available:
+  - Steps, progress, and configurable daily goal
+  - Heart rate
+- Settings page on the connected phone's `Pebble` app
 
 ## Personalization Options
 
-- Time format: follows the watch’s system 24-hour or 12-hour preference
-- Temperature unit: Fahrenheit or Celsius
-- Weather updates: 15, 30, 45, or 60 minutes
-- Display mode: platform-appropriate light, dark, and color palettes
-- Battery orientation: centered horizontal or right-margin vertical; horizontal by default on rectangular displays and vertical on round displays
-- Heart rate sampling: 10, 15, 30, 60, or 120 minutes
-- Steps goal: presets from `4,000` to `20,000`, with custom override support from `4,000` to `32,000`
+To configure the watch face, open `Settings` for `At A Glance` from the Pebble mobile app. The watch saves display mode and battery orientation. Health-capable watches also save the step goal.
 
-Configuration is powered by Rebble Clay and opens from the Pebble mobile app. Clay saves preferences on the phone, and the watch persists its runtime settings. Weather and location require phone location access and an internet connection.
+Pebble platform settings are honored when displaying information for consistency and precision. Additionally, `weather and location` use the Pebble companion’s Plugins API and any preferences changes are relayed to the watch face.
+
+<img src="docs/assets/screenshots/at-a-glance-settings.png" alt="At A Glance settings page" width="320"/>
 
 ## Supported Platforms
 
-The manifest targets `aplite`, `basalt`, `chalk`, `diorite`, `emery`, `flint`, and `gabbro`. Health features depend on platform support.
+All Pebble devices supported. Health features depend on Pebble platform support.
 
 ## Build
 
@@ -61,12 +54,14 @@ Prerequisites:
 - [Pebble SDK](https://developer.repebble.com/sdk/)
 - Node.js for PebbleKit JS dependencies
 
-Build the PBW:
+Once `Node.js` and the `Pebble SDK` are installed, run these commands from the repository root:
 
 ```sh
-npm install
+npm ci
 pebble build
 ```
+
+The build creates `build/at-a-glance.pbw`, which you can install on a watch or emulator. If you're here to make changes, follow the [developer setup](docs/BuildandInstall.md#developer-setup) for Python tooling, VS Code, and Git hooks.
 
 ## Install
 
@@ -102,7 +97,7 @@ pebble emu-app-config
 
 ## Read Next
 
-- [BuildandInstall](docs/BuildandInstall.md) for build, install, and editor-tooling details.
+- [Build and Install](docs/BuildandInstall.md) for developer setup, installation, and publishing.
 - [Contributing](docs/Contributing.md) for the contributor workflow.
 
 The repository includes `qa/` for the harness, `qa/plans/` for named plans, and `qa/qa-runs/` for local validation evidence.
