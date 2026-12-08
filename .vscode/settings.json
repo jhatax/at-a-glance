@@ -15,6 +15,7 @@
   "editor.mouseWheelZoom": false,
   "clangd.enableCodeCompletion": true,
   "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
+  "yapf.path": ["${workspaceFolder}/.venv/bin/yang"],
   "[python]": {
     "editor.defaultFormatter": "eeyore.yapf",
     "editor.formatOnSave": true
@@ -44,7 +45,7 @@
   "python.testing.unittestEnabled": true,
   "python.testing.pytestEnabled": false,
   "python.testing.cwd": "${workspaceFolder}",
-  "python.testing.unittestArgs": ["-v", "-s", "tools/harness_py/unittests", "-p", "test*.py"],
+  "python.testing.unittestArgs": ["-v", "-s", "tools/harness_py/unittests", "-p", "test_*.py"],
   "python.testing.autoTestDiscoverOnSaveEnabled": true,
   "shellformat.useEditorConfig": true,
   "editor.defaultFoldingRangeProvider": null,
@@ -63,10 +64,9 @@
   "notebook.formatOnSave.enabled": true,
   "clangd.path": "/usr/bin/clangd",
   "clangd.onConfigChanged": "restart",
-  "yapf.importStrategy": "useBundled",
-  "ruff.importStrategy": "useBundled",
   "ruff.lineLength": 100,
   "[jsonc]": {
     "editor.defaultFormatter": "esbenp.prettier-vscode"
-  }
+  },
+  "prettier.configPath": ".prettierrc"
 }
