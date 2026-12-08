@@ -27,7 +27,7 @@ fi
 
 if (( ${#py_files} )); then
   # Explicitly bind your .style.yapf file to guarantee the new layout applies
-  yapf --style=.style.yapf -i "${py_files[@]}" 2>/dev/null && git add "${py_files[@]}"
+  uv run --locked yang --style=.style.yapf -i "${py_files[@]}" 2>/dev/null && git add "${py_files[@]}"
 fi
 
 if (( ${#c_files} )); then

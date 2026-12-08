@@ -10,4 +10,4 @@ npm run test:native -- --matrix commit
 npm run test:js
 
 echo "Building the watchface before push."
-./aag-build-qa.sh --build
+./aag-build-qa.sh --bc
