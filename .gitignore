@@ -16,7 +16,6 @@ qa/plans/archive/**
 build/
 node_modules/
 compile-commands.json
-uv.lock
 qa/harness-unit-tests/__init__.py
 qa/qa-runs/README.md
 qa/comparisons/
