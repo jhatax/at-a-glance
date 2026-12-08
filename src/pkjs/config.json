@@ -5,13 +5,13 @@
     "items": [
       {
         "type": "text",
-        "defaultValue": "DISPLAY & TIME MODES"
+        "defaultValue": "Themes and Layout"
       },
       {
         "type": "select",
         "capabilities": ["BW"],
         "messageKey": "DISPLAY_MODE",
-        "label": "Select a display mode",
+        "label": "Select a display theme",
         "defaultValue": "0",
         "options": [
           { "value": "0", "label": "Black on White" },
@@ -22,7 +22,7 @@
         "type": "select",
         "messageKey": "DISPLAY_MODE",
         "capabilities": ["COLOR"],
-        "label": "Select a display mode",
+        "label": "Select a display theme",
         "defaultValue": "0",
         "options": [
           { "value": "0", "label": "Black on White" },
@@ -34,23 +34,23 @@
       {
         "type": "select",
         "messageKey": "BATTERY_ORIENTATION",
-        "label": "Battery orientation:",
+        "label": "Place the Battery Bar",
         "capabilities": ["ROUND"],
         "defaultValue": "1",
         "options": [
-          { "value": "0", "label": "Central bar" },
-          { "value": "1", "label": "Right Margin" }
+          { "value": "0", "label": "Down the Middle" },
+          { "value": "1", "label": "Along the Right Margin" }
         ]
       },
       {
         "type": "select",
         "messageKey": "BATTERY_ORIENTATION",
-        "label": "Battery orientation:",
+        "label": "Place the Battery Bar",
         "capabilities": ["RECT"],
         "defaultValue": "0",
         "options": [
-          { "value": "0", "label": "Central bar" },
-          { "value": "1", "label": "Right Margin" }
+          { "value": "0", "label": "Down the Middle" },
+          { "value": "1", "label": "Along the Right Margin" }
         ]
       }
     ]
@@ -62,12 +62,12 @@
     "items": [
       {
         "type": "text",
-        "defaultValue": "HEALTH"
+        "defaultValue": "Health"
       },
       {
         "type": "select",
         "messageKey": "STEPS_GOAL_PRESET",
-        "label": "Steps Goal",
+        "label": "Select a Daily Steps Goal",
         "defaultValue": "10000",
         "options": [
           {
@@ -103,7 +103,7 @@
       {
         "type": "input",
         "messageKey": "STEPS_GOAL_CUSTOM",
-        "label": "Custom Steps Goal",
+        "label": "Enter a Daily Steps Goal",
         "defaultValue": "",
         "description": "Enter a value between 1 and 32,000 to override the preset goal.",
         "attributes": {
