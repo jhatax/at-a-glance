@@ -23,6 +23,7 @@ list_qa_plans() {
 
 list_qa_runs() {
   printf "Listing at most 10 of the most recent QA runs in %s\n" "$QARUNS_DIR"
+  printf "|       Date       |          Run-ID          | Path ----> \n"
 
   local run
   typeset -r -a runs=("${QARUNS_DIR}"/*(/omN[1,10]))
@@ -33,7 +34,7 @@ list_qa_runs() {
     printf "Execute: <repo-root>/aag-build-qa.sh --qaplan <plan>\n"
   else
     for run in "${runs[@]}"; do
-      printf "%s  %s\n" "$(mtime_fmt "$run")" "$run"
+      printf "%s %s -- %s\n" "$(mtime_fmt "$run")" "$run:t" "$run"
     done
   fi
 }
