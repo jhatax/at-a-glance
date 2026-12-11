@@ -42,16 +42,122 @@ test('repeated SYNC replies keep one subscription for each source', async () => 
   await harness.sync();
 
   assert.equal(harness.subscriptions.length, 2);
+  assert.equal(harness.timers.size, 0);
 });
 
-test('SYNC still works on a phone without the Plugins API', async () => {
-  const harness = createHarness({ pluginsAvailable: false });
+test('a phone without the Plugins API polls after SYNC and again after 30 minutes', async () => {
+  const requests = [];
+  let geolocationOptions;
+  let weather = { temperature_2m: 20.5, weather_code: 2, is_day: 1 };
+  let lookupAvailable = true;
+  let city = ' Portland ';
+  let latitude = 45;
+  const interval = 30 * 60 * 1000;
+  const harness = createHarness({
+    pluginsAvailable: false,
+    navigator: {
+      geolocation: {
+        getCurrentPosition(success, _failure, options) {
+          requests.push('geolocation');
+          geolocationOptions = structuredClone(options);
+          success({ coords: { latitude, longitude: -120 } });
+        },
+      },
+    },
+    XMLHttpRequest: class {
+      open(method, url) {
+        assert.equal(method, 'GET');
+        this.host = new URL(url).hostname;
+        requests.push(this.host);
+      }
+      setRequestHeader() {}
+      send() {
+        const isWeather = this.host === 'api.open-meteo.com';
+        this.status = isWeather || lookupAvailable ? 200 : 503;
+        this.responseText = JSON.stringify(
+          isWeather ? { current: weather } : { address: { city } }
+        );
+        this.onload();
+      }
+    },
+  });
   harness.emit('ready');
   await settlePromises();
+  assert.deepEqual(requests, []);
+  assert.deepEqual(harness.messages, [{ SYNC: 1 }]);
+
+  harness.emit('appmessage', { payload: { SYNC: 1 } });
   await harness.sync();
 
-  assert.deepEqual(harness.messages, [{ SYNC: 1 }]);
+  assert.deepEqual(geolocationOptions, {
+    timeout: 15000,
+    maximumAge: 600000,
+    enableHighAccuracy: false,
+  });
+  assert.deepEqual(harness.messages, [
+    { SYNC: 1 },
+    { PING: 1 },
+    { TEMPERATURE: 205, WEATHER_CONDITION: 2, IS_DAY: 1 },
+    { MAYBE_CURRENT_LOCATION: 'PORTLAND' },
+  ]);
+  assert.deepEqual(requests, ['geolocation', 'api.open-meteo.com', 'nominatim.openstreetmap.org']);
   assert.equal(harness.subscriptions.length, 0);
+  assert.deepEqual(
+    [...harness.timers.values()].map(({ delay }) => delay),
+    [interval]
+  );
+
+  weather = { temperature_2m: 17, weather_code: 3, is_day: 0 };
+  latitude = 46;
+  lookupAvailable = false;
+  await harness.fireTimer(interval);
+
+  assert.deepEqual(harness.messages.slice(4), [
+    { PING: 1 },
+    { TEMPERATURE: 170, WEATHER_CONDITION: 3, IS_DAY: 0 },
+    { MAYBE_CURRENT_LOCATION: '' },
+  ]);
+  assert.deepEqual(
+    [...harness.timers.values()].map(({ delay }) => delay),
+    [interval]
+  );
+
+  weather = { temperature_2m: 18, is_day: 1 };
+  lookupAvailable = true;
+  city = ' Salem ';
+  await harness.fireTimer(interval);
+
+  assert.deepEqual(harness.messages.slice(7), [
+    { PING: 1 },
+    { TEMPERATURE: 0, WEATHER_CONDITION: -1, IS_DAY: 0 },
+    { MAYBE_CURRENT_LOCATION: 'SALEM' },
+  ]);
+
+  weather = { temperature_2m: 18, weather_code: 3, is_day: 1 };
+  latitude = 44;
+  city = undefined;
+  await harness.fireTimer(interval);
+
+  assert.deepEqual(harness.messages.slice(10), [
+    { PING: 1 },
+    { TEMPERATURE: 180, WEATHER_CONDITION: 3, IS_DAY: 1 },
+    { MAYBE_CURRENT_LOCATION: '' },
+  ]);
+});
+
+test('plugin source errors leave both subscriptions active without starting polling', async () => {
+  const harness = createHarness();
+  await harness.sync();
+  for (const code of ['PLUGIN_UNAVAILABLE', 'PERMISSION_DENIED', 'TIMEOUT']) {
+    for (const subscription of harness.subscriptions) {
+      subscription.onError({ code });
+    }
+  }
+  await harness.sync();
+
+  assert.equal(harness.subscriptions.length, 2);
+  assert.deepEqual(harness.messages, []);
+  assert.equal(harness.timers.size, 0);
 });
 
 test('opening configuration passes the Clay URL to Pebble', () => {
@@ -62,6 +168,123 @@ test('opening configuration passes the Clay URL to Pebble', () => {
 
   assert.deepEqual(harness.openedUrls, [configurationUrl]);
 });
+
+function buildThemeControls(configuration, displayCapability) {
+  const { config, customFn, meta } = configuration;
+  const events = new Map();
+  const controls = new Map();
+  customFn.call({
+    config,
+    meta,
+    EVENTS: { BEFORE_BUILD: 'beforeBuild', AFTER_BUILD: 'afterBuild' },
+    on(event, handler) {
+      events.set(event, handler);
+    },
+    getItemByMessageKey(key) {
+      return controls.get(key);
+    },
+  });
+  events.get('beforeBuild')?.();
+
+  const themeItems = config
+    .flatMap(({ items }) => items || [])
+    .filter((item) => item.messageKey === 'THEME' || item.group === 'followPebble');
+  for (const item of themeItems) {
+    if (item.capabilities && !item.capabilities.includes(displayCapability)) continue;
+    assert.equal(controls.has(item.messageKey), false, 'Duplicate Clay item ' + item.messageKey);
+    controls.set(item.messageKey, {
+      value: item.defaultValue,
+      visible: true,
+      get() {
+        return this.value;
+      },
+      on(event, handler) {
+        assert.equal(event, 'change');
+        this.change = handler;
+      },
+      show() {
+        this.visible = true;
+      },
+      hide() {
+        this.visible = false;
+      },
+    });
+  }
+  events.get('afterBuild')?.();
+  return controls;
+}
+
+for (const [label, messageKeyOverrides] of [
+  [
+    'missing theme keys',
+    { THEME_SCHEDULE: undefined, LIGHT_THEME: undefined, DARK_THEME: undefined },
+  ],
+  ['an incomplete set of theme keys', { DARK_THEME: undefined }],
+]) {
+  test('Clay keeps the fixed-theme picker with ' + label, () => {
+    const watchInfo = { platform: 'emery', firmware: { major: 4, minor: 45 } };
+    const harness = createHarness({ watchInfo, messageKeyOverrides });
+    harness.emit('showConfiguration');
+
+    const [configuration] = harness.configurations;
+    assert.equal(configuration.meta.userData.followPebbleAvailable, false);
+    const controls = buildThemeControls(configuration, 'COLOR');
+    assert.deepEqual([...controls.keys()], ['THEME']);
+    assert.equal(controls.get('THEME').visible, true);
+  });
+}
+
+for (const [platform, displayCapability, minor] of [
+  ['aplite', 'BW', 4],
+  ['basalt', 'COLOR', 4],
+  ['chalk', 'COLOR', 4],
+  ['diorite', 'BW', 4],
+  ['emery', 'COLOR', 44],
+  ['flint', 'BW', 45],
+  ['gabbro', 'COLOR', 45],
+]) {
+  test('Clay switches theme controls on ' + platform, () => {
+    const harness = createHarness({ watchInfo: { platform, firmware: { major: 4, minor } } });
+    harness.emit('showConfiguration');
+
+    const [configuration] = harness.configurations;
+    assert.equal(configuration.meta.userData.followPebbleAvailable, true);
+    const controls = buildThemeControls(configuration, displayCapability);
+    const visible = () => [...controls].filter(([, item]) => item.visible).map(([key]) => key);
+    const pickers = displayCapability === 'COLOR' ? ['LIGHT_THEME', 'DARK_THEME'] : [];
+    const schedule = controls.get('THEME_SCHEDULE');
+    assert.deepEqual([...controls.keys()], ['THEME_SCHEDULE', ...pickers, 'THEME']);
+    assert.deepEqual(visible(), ['THEME_SCHEDULE', 'THEME']);
+
+    schedule.value = true;
+    schedule.change();
+    assert.deepEqual(visible(), ['THEME_SCHEDULE', ...pickers]);
+
+    schedule.value = false;
+    schedule.change();
+    assert.deepEqual(visible(), ['THEME_SCHEDULE', 'THEME']);
+  });
+}
+
+for (const platform of ['aplite', 'diorite', 'flint']) {
+  test('Clay saves the theme schedule without light and dark pickers on ' + platform, async () => {
+    const harness = createHarness({ watchInfo: { platform, firmware: { major: 4, minor: 4 } } });
+    const { THEME, STEPS_GOAL } = harness.messageKeys;
+    const healthSettings = platform === 'aplite' ? {} : { [STEPS_GOAL]: 10000 };
+
+    for (const enabled of [true, false]) {
+      harness.emit('webviewclosed', {
+        response: JSON.stringify({ THEME_SCHEDULE: enabled, THEME: '2' }),
+      });
+      await settlePromises();
+    }
+
+    assert.deepEqual(harness.messages, [
+      { [THEME]: 5, ...healthSettings },
+      { [THEME]: '2', ...healthSettings },
+    ]);
+  });
+}
 
 for (const [label, preset, custom, expected] of [
   ['preset', '8000', '', 8000],
@@ -74,48 +297,48 @@ for (const [label, preset, custom, expected] of [
 ]) {
   test('saving health settings sends one step goal for ' + label, async () => {
     const harness = createHarness({ watchInfo: { platform: 'emery', firmware: { major: 4 } } });
-    const { DISPLAY_MODE, STEPS_GOAL } = harness.messageKeys;
+    const { THEME, STEPS_GOAL } = harness.messageKeys;
 
     harness.emit('webviewclosed', {
       response: JSON.stringify({
-        DISPLAY_MODE: 1,
+        THEME: 1,
         STEPS_GOAL_PRESET: preset,
         STEPS_GOAL_CUSTOM: custom,
       }),
     });
     await settlePromises();
 
-    assert.deepEqual(harness.messages, [{ [DISPLAY_MODE]: 1, [STEPS_GOAL]: expected }]);
+    assert.deepEqual(harness.messages, [{ [THEME]: 1, [STEPS_GOAL]: expected }]);
   });
 }
 
 test('saving settings omits the step goal on a watch without Health', async () => {
   const harness = createHarness({ watchInfo: { platform: 'aplite', firmware: { major: 4 } } });
-  const { DISPLAY_MODE } = harness.messageKeys;
+  const { THEME } = harness.messageKeys;
 
   harness.emit('webviewclosed', {
     response: JSON.stringify({
-      DISPLAY_MODE: 1,
+      THEME: 1,
       STEPS_GOAL_PRESET: '8000',
       STEPS_GOAL_CUSTOM: '12000',
     }),
   });
   await settlePromises();
 
-  assert.deepEqual(harness.messages, [{ [DISPLAY_MODE]: 1 }]);
+  assert.deepEqual(harness.messages, [{ [THEME]: 1 }]);
 });
 
 test('settings saves remain ordered while an earlier save retries', async () => {
   const harness = createHarness({ autoAcknowledge: false });
   await harness.sync();
-  const displayModeKey = harness.messageKeys.DISPLAY_MODE;
+  const displayModeKey = harness.messageKeys.THEME;
 
-  harness.emit('webviewclosed', { response: JSON.stringify({ DISPLAY_MODE: 1 }) });
+  harness.emit('webviewclosed', { response: JSON.stringify({ THEME: 1 }) });
   await settlePromises();
   const firstPayload = harness.pendingSends[0].payload;
   await harness.settleMessage(false);
 
-  harness.emit('webviewclosed', { response: JSON.stringify({ DISPLAY_MODE: 2 }) });
+  harness.emit('webviewclosed', { response: JSON.stringify({ THEME: 2 }) });
   await settlePromises();
   assert.deepEqual(harness.messages, [{ [displayModeKey]: 1 }]);
   assert.equal(harness.pendingSends.length, 0);
@@ -138,9 +361,9 @@ test('settings saves remain ordered while an earlier save retries', async () => 
 
 test('exhausting the SYNC send retries lets the next queued message proceed', async () => {
   const harness = createHarness({ autoAcknowledge: false });
-  const displayModeKey = harness.messageKeys.DISPLAY_MODE;
+  const displayModeKey = harness.messageKeys.THEME;
   harness.emit('ready');
-  harness.emit('webviewclosed', { response: JSON.stringify({ DISPLAY_MODE: 1 }) });
+  harness.emit('webviewclosed', { response: JSON.stringify({ THEME: 1 }) });
   await settlePromises();
   const syncPayload = harness.pendingSends[0].payload;
 

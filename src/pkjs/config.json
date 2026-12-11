@@ -8,27 +8,59 @@
         "defaultValue": "Themes and Layout"
       },
       {
+        "type": "toggle",
+        "group": "followPebble",
+        "messageKey": "THEME_SCHEDULE",
+        "label": "Sunrise / Sunset",
+        "description": "Switch to Light at Sunrise, Dark at Sunset",
+        "defaultValue": false
+      },
+      {
         "type": "select",
-        "capabilities": ["BW"],
-        "messageKey": "DISPLAY_MODE",
-        "label": "Select a display theme",
-        "defaultValue": "0",
+        "group": "followPebble",
+        "capabilities": ["COLOR"],
+        "messageKey": "LIGHT_THEME",
+        "label": "Light theme",
+        "defaultValue": 1,
         "options": [
-          { "value": "0", "label": "Black on White" },
-          { "value": "1", "label": "White on Black" }
+          { "value": 1, "label": "Black on White" },
+          { "value": 2, "label": "Clear as Celeste" }
         ]
       },
       {
         "type": "select",
-        "messageKey": "DISPLAY_MODE",
+        "group": "followPebble",
+        "capabilities": ["COLOR"],
+        "messageKey": "DARK_THEME",
+        "label": "Dark theme",
+        "defaultValue": 4,
+        "options": [
+          { "value": 4, "label": "White on Black" },
+          { "value": 8, "label": "Night in Oxford" }
+        ]
+      },
+      {
+        "type": "select",
+        "capabilities": ["BW"],
+        "messageKey": "THEME",
+        "label": "Select a display theme",
+        "defaultValue": 1,
+        "options": [
+          { "value": 1, "label": "Light: Black on White" },
+          { "value": 4, "label": "Dark: White on Black" }
+        ]
+      },
+      {
+        "type": "select",
+        "messageKey": "THEME",
         "capabilities": ["COLOR"],
         "label": "Select a display theme",
-        "defaultValue": "0",
+        "defaultValue": 1,
         "options": [
-          { "value": "0", "label": "Black on White" },
-          { "value": "1", "label": "White on Black" },
-          { "value": "2", "label": "Clear as Celeste" },
-          { "value": "3", "label": "Night in Oxford" }
+          { "value": 1, "label": "Light: Black on White" },
+          { "value": 2, "label": "Light: Clear as Celeste" },
+          { "value": 4, "label": "Dark: White on Black" },
+          { "value": 8, "label": "Dark: Night in Oxford" }
         ]
       },
       {
@@ -36,10 +68,10 @@
         "messageKey": "BATTERY_ORIENTATION",
         "label": "Place the Battery Bar",
         "capabilities": ["ROUND"],
-        "defaultValue": "1",
+        "defaultValue": 1,
         "options": [
-          { "value": "0", "label": "Down the Middle" },
-          { "value": "1", "label": "Along the Right Margin" }
+          { "value": 0, "label": "Down the Middle" },
+          { "value": 1, "label": "Along the Right Margin" }
         ]
       },
       {
@@ -47,10 +79,10 @@
         "messageKey": "BATTERY_ORIENTATION",
         "label": "Place the Battery Bar",
         "capabilities": ["RECT"],
-        "defaultValue": "0",
+        "defaultValue": 0,
         "options": [
-          { "value": "0", "label": "Down the Middle" },
-          { "value": "1", "label": "Along the Right Margin" }
+          { "value": 0, "label": "Down the Middle" },
+          { "value": 1, "label": "Along the Right Margin" }
         ]
       }
     ]
@@ -68,34 +100,34 @@
         "type": "select",
         "messageKey": "STEPS_GOAL_PRESET",
         "label": "Select a Daily Steps Goal",
-        "defaultValue": "10000",
+        "defaultValue": 10000,
         "options": [
           {
-            "value": "4000",
+            "value": 4000,
             "label": "4,000"
           },
           {
-            "value": "6000",
+            "value": 6000,
             "label": "6,000"
           },
           {
-            "value": "8000",
+            "value": 8000,
             "label": "8,000"
           },
           {
-            "value": "10000",
+            "value": 10000,
             "label": "10,000"
           },
           {
-            "value": "12000",
+            "value": 12000,
             "label": "12,000"
           },
           {
-            "value": "15000",
+            "value": 15000,
             "label": "15,000"
           },
           {
-            "value": "20000",
+            "value": 20000,
             "label": "20,000"
           }
         ]

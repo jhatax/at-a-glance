@@ -5,7 +5,9 @@ const { createContext, runInContext } = require('node:vm');
 
 const filename = join(__dirname, '../../src/pkjs/index.js');
 const source = readFileSync(filename, 'utf8');
-const messageKeys = require('../../package.json').pebble.messageKeys;
+const pollingFilename = join(__dirname, '../../src/pkjs/weather_location.js');
+const pollingSource = readFileSync(pollingFilename, 'utf8');
+const manifestMessageKeys = require('../../package.json').pebble.messageKeys;
 const config = require('../../src/pkjs/config.json');
 
 function settlePromises() {
@@ -18,14 +20,19 @@ function createHarness({
   now = 0,
   watchInfo,
   configurationUrl,
+  messageKeyOverrides,
+  navigator,
+  XMLHttpRequest,
 } = {}) {
   const listeners = new Map();
   const subscriptions = [];
   const messages = [];
   const openedUrls = [];
+  const configurations = [];
   const pendingSends = [];
   const timers = new Map();
   let nextTimerId = 1;
+  const messageKeys = { ...manifestMessageKeys, ...messageKeyOverrides };
 
   const Pebble = {
     addEventListener(name, handler) {
@@ -58,13 +65,26 @@ function createHarness({
 
   const context = createContext({
     Pebble,
+    navigator,
+    XMLHttpRequest,
     Date: { now: () => now },
     console: { log() {} },
     require(name) {
       switch (name) {
         case '@rebble/clay':
           return class Clay {
+            constructor(form, customFn) {
+              this.config = form;
+              this.customFn = customFn;
+              this.meta = { userData: {} };
+            }
+
             generateUrl() {
+              configurations.push({
+                config: structuredClone(this.config),
+                customFn: this.customFn,
+                meta: structuredClone(this.meta),
+              });
               return configurationUrl;
             }
 
@@ -81,6 +101,15 @@ function createHarness({
           return messageKeys;
         case './config.json':
           return config;
+        case './clay-themes':
+          return require('../../src/pkjs/clay-themes.js');
+        case './weather_location': {
+          const module = { exports: {} };
+          runInContext('(function (module) {\n' + pollingSource + '\n})', context, {
+            filename: pollingFilename,
+          })(module);
+          return module.exports;
+        }
         default:
           assert.fail('Unexpected dependency: ' + name);
       }
@@ -130,6 +159,7 @@ function createHarness({
     subscriptions,
     messages,
     openedUrls,
+    configurations,
     pendingSends,
     settleMessage,
     fireTimer,

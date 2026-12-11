@@ -2,6 +2,9 @@
 var Clay = require('@rebble/clay');
 var clayConfig = require('./config.json');
 var messageKeys = require('message_keys');
+var createRefreshController = require('./weather_location').createRefreshController;
+var areEqualObjects = require('./weather_location').areEqualObjects;
+const watch = typeof Pebble.getActiveWatchInfo === 'function' ? Pebble.getActiveWatchInfo() : null;
 
 const STEPS_GOAL_MIN = 1;
 const STEPS_GOAL_DEFAULT = 10000;
@@ -11,7 +14,10 @@ const STEPS_GOAL_MAX = 32000;
 const APP_MESSAGE_RETRY_DELAY_MS = 1 * 1000;
 const APP_MESSAGE_MAX_ATTEMPTS = 4;
 
-var clay = new Clay(clayConfig, null, { autoHandleEvents: false });
+// THEME constants, kept in sync with layout_style.h
+const THEME_MIXED_BW_WB = 5;
+
+var clay = new Clay(clayConfig, configureClayThemes, { autoHandleEvents: false });
 
 class MessageQueue {
   constructor() {
@@ -27,6 +33,7 @@ class MessageQueue {
 }
 
 var requestQ = new MessageQueue();
+var startUpdateLoop = null;
 
 function sendPayload(message) {
   if (!message || !message.payload) {
@@ -51,8 +58,6 @@ function sendPayload(message) {
 }
 
 function supportsHealth() {
-  var watch = Pebble.getActiveWatchInfo ? Pebble.getActiveWatchInfo() : null;
-
   if (!watch || !watch.firmware) {
     return false;
   }
@@ -78,8 +83,8 @@ function clampStepsGoal(goal) {
 function calculateStepsGoal(settings) {
   var goal = STEPS_GOAL_DEFAULT;
   if (settings) {
-    var presetGoal = parseInt(settings[messageKeys.STEPS_GOAL_PRESET], 10);
-    var customGoal = parseInt(settings[messageKeys.STEPS_GOAL_CUSTOM], 10);
+    var presetGoal = parseInt(settings[messageKeys.STEPS_GOAL_PRESET]);
+    var customGoal = parseInt(settings[messageKeys.STEPS_GOAL_CUSTOM]);
 
     if (!isNaN(customGoal)) {
       goal = clampStepsGoal(customGoal);
@@ -91,12 +96,27 @@ function calculateStepsGoal(settings) {
   return goal;
 }
 
-Pebble.addEventListener('showConfiguration', () => Pebble.openURL(clay.generateUrl()));
+Pebble.addEventListener('showConfiguration', () => {
+  clay.meta.activeWatchInfo =
+    watch && watch.firmware ? watch : { platform: 'aplite', firmware: { major: 0, minor: 0 } };
+  // The watch must be able to save and apply these settings before Clay offers them.
+  clay.meta.userData.followPebbleAvailable =
+    watch &&
+    ['THEME_SCHEDULE', 'LIGHT_THEME', 'DARK_THEME'].every((key) =>
+      Number.isInteger(messageKeys[key])
+    );
+  Pebble.openURL(clay.generateUrl());
+});
 
 Pebble.addEventListener('appmessage', (env) => {
   if (env && env.payload && env.payload.SYNC === 1) {
-    subscribeToTemperatureUnit();
-    subscribeToWeatherLocation();
+    if (typeof Pebble.subscribeToSource === 'function') {
+      subscribeToTemperatureUnit();
+      subscribeToWeatherLocation();
+    } else {
+      if (!startUpdateLoop) startUpdateLoop = createRefreshController(requestQ, sendPayload);
+      if (typeof startUpdateLoop === 'function') startUpdateLoop();
+    }
   }
 });
 
@@ -119,6 +139,22 @@ Pebble.addEventListener('webviewclosed', (env) => {
   // Always delete these keys
   delete dict[messageKeys.STEPS_GOAL_PRESET];
   delete dict[messageKeys.STEPS_GOAL_CUSTOM];
+
+  if (dict[messageKeys.THEME_SCHEDULE]) {
+    if (dict[messageKeys.DARK_THEME] && dict[messageKeys.LIGHT_THEME]) {
+      let dt = Number.parseInt(dict[messageKeys.DARK_THEME]);
+      let lt = Number.parseInt(dict[messageKeys.LIGHT_THEME]);
+      if (!isNaN(dt) & !isNaN(lt)) dict[messageKeys.THEME] = lt | dt;
+      // if there is a parsing error, log the issue
+      else console.log('Malformed theme-pair provided for scheduled switches');
+    } else dict[messageKeys.THEME] = THEME_MIXED_BW_WB;
+    // For Monochrome devices
+  }
+
+  delete dict[messageKeys.THEME_SCHEDULE];
+  delete dict[messageKeys.DARK_THEME];
+  delete dict[messageKeys.LIGHT_THEME];
+
   requestQ.enqueue(() => {
     return new Promise((resolve) =>
       sendPayload({ payload: dict, success: resolve, failure: resolve })
@@ -134,19 +170,38 @@ Pebble.addEventListener('ready', () =>
   })
 );
 
-function calculateIsDay(sunrise, sunset) {
-  const sunriseSeconds = sunrise && sunrise.timestamp && sunrise.timestamp.value;
-  const sunsetSeconds = sunset && sunset.timestamp && sunset.timestamp.value;
-  if (
-    !Number.isFinite(sunriseSeconds) ||
-    !Number.isFinite(sunsetSeconds) ||
-    sunriseSeconds >= sunsetSeconds
-  ) {
+function calculateIsDay(properties) {
+  if (!properties) return -1;
+  var sr_ts = properties && properties.sunrise && properties.sunrise.timestamp;
+  var ss_ts = properties && properties.sunset && properties.sunset.timestamp;
+  var sr_secs = null;
+  var ss_secs = null;
+  if (sr_ts && sr_ts.value && Number.isFinite(sr_ts.value)) {
+    sr_secs = sr_ts.value;
+  } else {
+    sr_secs =
+      properties.daily_sunrise &&
+      properties.daily_sunrise.series &&
+      properties.daily_sunrise.series.timestamp &&
+      properties.daily_sunrise.series.timestamp.values &&
+      properties.daily_sunrise.series.timestamp.values[0];
+  }
+  if (ss_ts && ss_ts.value && Number.isFinite(ss_ts.value)) {
+    ss_secs = ss_ts.value;
+  } else {
+    ss_secs =
+      properties.daily_sunset &&
+      properties.daily_sunset.series &&
+      properties.daily_sunset.series.timestamp &&
+      properties.daily_sunset.series.timestamp.values &&
+      properties.daily_sunset.series.timestamp.values[0];
+  }
+  if (!Number.isFinite(sr_secs) || !Number.isFinite(ss_secs) || sr_secs >= ss_secs) {
     return -1;
   }
 
   const nowSeconds = Date.now() / 1000;
-  return nowSeconds >= sunriseSeconds && nowSeconds < sunsetSeconds ? 1 : 0;
+  return nowSeconds >= sr_secs && nowSeconds < ss_secs ? 1 : 0;
 }
 
 function mapWeatherCondition(conditionCode) {
@@ -212,17 +267,6 @@ function deriveCelsiusTenths(temp) {
 let prevClimate = {};
 let prevLocation = null;
 
-function areEqualObjects(objA, objB) {
-  if (!objA || !objB || typeof objA !== 'object' || typeof objB !== 'object') {
-    return false;
-  }
-  if (objA === objB) return true;
-  return (
-    JSON.stringify(objA, Object.keys(objA).sort()) ===
-    JSON.stringify(objB, Object.keys(objB).sort())
-  );
-}
-
 function buildClimatePayload(properties) {
   if (!properties) return null;
 
@@ -232,7 +276,7 @@ function buildClimatePayload(properties) {
   var climate_valid = WEATHER_TEMP_INVALID_CELSIUS_TENTHS != returned;
   if (climate_valid) {
     climate.TEMPERATURE = returned;
-    returned = calculateIsDay(properties.sunrise, properties.sunset);
+    returned = calculateIsDay(properties);
     climate_valid = -1 != returned;
   }
   if (climate_valid) {
@@ -252,63 +296,62 @@ function buildClimatePayload(properties) {
 
 function processDataPacket(packet) {
   if (packet && packet.instances && packet.instances.length > 0) {
-    requestQ.enqueue(() => {
-      const properties = packet.instances[0].properties || {};
-      var payload = {};
-      var climate = buildClimatePayload(properties);
-      if (climate && Object.keys(climate).length == 3) {
-        // Double-checked to have only 3-keys!
-        Object.assign(payload, climate);
-      }
+    const properties = packet.instances[0].properties;
+    if (properties) {
+      requestQ.enqueue(() => {
+        var payload = {};
+        var climate = buildClimatePayload(properties);
+        if (climate && Object.keys(climate).length == 3) {
+          // Double-checked to have only 3-keys!
+          Object.assign(payload, climate);
+        }
 
-      // Check for location; include it only if:
-      // a) it has been provided in the update
-      // b) it is different from prior location
-      const locationText = ((properties.name || {}).shortText || {}).text;
-      // If name, shortText, or text haven't been specified, the value will be undefined
-      if (typeof locationText === 'string') {
-        const location = locationText.trim().toUpperCase();
+        // Check for location; include it only if:
+        // a) it has been provided in the update
+        // b) it is different from prior location
+        var location = ((properties.name || {}).shortText || {}).text;
+        // If name, shortText, or text haven't been specified, the value will be undefined
+        location = typeof location === 'string' ? location.trim().toUpperCase() : '';
         if (location !== prevLocation) {
           payload.MAYBE_CURRENT_LOCATION = location;
         }
-      }
 
-      // At this point, there might not be anything in the payload to send
-      if (Object.keys(payload).length) {
-        // as we will send data, add the AAG default 'F' temp_unit if previousUnit == -1.
-        if (previousUnit == -1) {
-          payload.TEMP_UNIT = 0;
+        // At this point, there might not be anything in the payload to send
+        if (Object.keys(payload).length) {
+          // as we will send data, add the AAG default 'F' temp_unit if previousUnit == -1.
+          if (previousUnit == -1) {
+            payload.TEMP_UNIT = 0;
+          }
         }
-      }
-      if (Object.keys(payload).length) {
-        return new Promise((resolve) =>
-          sendPayload({
-            payload,
-            success: () => {
-              if (typeof payload.MAYBE_CURRENT_LOCATION === 'string') {
-                prevLocation = payload.MAYBE_CURRENT_LOCATION;
-              }
-              if (previousUnit == -1 && Number.isFinite(payload.TEMP_UNIT)) {
-                // The TEMP_UNIT was added to the payload because there isn't a default
-                previousUnit = payload.TEMP_UNIT;
-              }
-              if (climate && Object.keys(climate).length) Object.assign(prevClimate, climate);
-              resolve();
-            },
-            failure: resolve,
-          })
-        );
-      }
-    });
+        if (Object.keys(payload).length) {
+          return new Promise((resolve) =>
+            sendPayload({
+              payload,
+              success: () => {
+                if (typeof payload.MAYBE_CURRENT_LOCATION === 'string') {
+                  prevLocation = payload.MAYBE_CURRENT_LOCATION;
+                }
+                if (previousUnit == -1 && Number.isFinite(payload.TEMP_UNIT)) {
+                  // The TEMP_UNIT was added to the payload because there isn't a default
+                  previousUnit = payload.TEMP_UNIT;
+                }
+                if (climate && Object.keys(climate).length) Object.assign(prevClimate, climate);
+                resolve();
+              },
+              failure: resolve,
+            })
+          );
+        }
+      });
+    }
   }
 }
 
 function subscribeToWeatherLocation() {
-  if (!weatherSubscription && typeof Pebble.subscribeToSource === 'function') {
+  if (!weatherSubscription) {
     weatherSubscription = Pebble.subscribeToSource({
       category: 'weather',
       item: 'location',
-      properties: ['name', 'temperature', 'condition_code', 'sunrise', 'sunset'],
       limit: 1,
       onData: (packet) => processDataPacket(packet),
       onError: (err) => console.log('Pebble weather subscription failed: ' + err.code),
@@ -317,7 +360,7 @@ function subscribeToWeatherLocation() {
 }
 
 function subscribeToTemperatureUnit() {
-  if (!temperatureUnitSubscription && typeof Pebble.subscribeToSource === 'function') {
+  if (!temperatureUnitSubscription) {
     temperatureUnitSubscription = Pebble.subscribeToSource({
       category: 'preferences',
       item: 'units',
@@ -347,4 +390,43 @@ function subscribeToTemperatureUnit() {
       onError: (err) => console.log('Temperature preference subscription failed: ' + err.code),
     });
   }
+}
+
+function configureClayThemes() {
+  var clayConfig = this;
+
+  if (!clayConfig.meta.userData.followPebbleAvailable) {
+    clayConfig.on(clayConfig.EVENTS.BEFORE_BUILD, function () {
+      clayConfig.config.forEach(function (section) {
+        if (section.type === 'section') {
+          section.items = section.items.filter(function (item) {
+            return item.group !== 'followPebble';
+          });
+        }
+      });
+    });
+    return;
+  }
+
+  clayConfig.on(clayConfig.EVENTS.AFTER_BUILD, function () {
+    var followPebble = clayConfig.getItemByMessageKey('THEME_SCHEDULE');
+    var fixedTheme = clayConfig.getItemByMessageKey('THEME');
+    var lightTheme = clayConfig.getItemByMessageKey('LIGHT_THEME');
+    var darkTheme = clayConfig.getItemByMessageKey('DARK_THEME');
+
+    function updateVisibility() {
+      if (followPebble.get()) {
+        fixedTheme.hide();
+        if (lightTheme) lightTheme.show();
+        if (darkTheme) darkTheme.show();
+      } else {
+        fixedTheme.show();
+        if (lightTheme) lightTheme.hide();
+        if (darkTheme) darkTheme.hide();
+      }
+    }
+
+    followPebble.on('change', updateVisibility);
+    updateVisibility();
+  });
 }

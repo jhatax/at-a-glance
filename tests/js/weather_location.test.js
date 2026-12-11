@@ -7,6 +7,11 @@ const sunsetSeconds = Date.parse('2026-12-07T01:00:00Z') / 1000;
 const timestamp = (value) => ({ timestamp: { value } });
 const sunrise = timestamp(sunriseSeconds);
 const sunset = timestamp(sunsetSeconds);
+const forecastStart = Date.parse('2026-12-06T08:00:00Z') / 1000;
+const secondsPerDay = 86400;
+const dailyTimestampSeries = (values) => ({
+  series: { start: forecastStart, stepSec: secondsPerDay, timestamp: { values } },
+});
 const weatherProperties = {
   temperature: { numericValue: { value: 20, unit: '°C' } },
   condition_code: { longText: { text: 'sun' } },
@@ -43,7 +48,15 @@ for (const [text, expected] of conditionCodes) {
 
         assert.deepEqual(
           harness.messages,
-          [{ TEMPERATURE: 200, WEATHER_CONDITION: expected, IS_DAY: 1, TEMP_UNIT: 0 }],
+          [
+            {
+              TEMPERATURE: 200,
+              WEATHER_CONDITION: expected,
+              IS_DAY: 1,
+              MAYBE_CURRENT_LOCATION: '',
+              TEMP_UNIT: 0,
+            },
+          ],
           field
         );
       }
@@ -61,7 +74,7 @@ test('weather sends the long-text condition when both shapes are present', async
   await settlePromises();
 
   assert.deepEqual(harness.messages, [
-    { TEMPERATURE: 200, WEATHER_CONDITION: 2, IS_DAY: 1, TEMP_UNIT: 0 },
+    { TEMPERATURE: 200, WEATHER_CONDITION: 2, IS_DAY: 1, MAYBE_CURRENT_LOCATION: '', TEMP_UNIT: 0 },
   ]);
 });
 
@@ -82,12 +95,107 @@ for (const [label, now, expected] of [
     await settlePromises();
 
     assert.deepEqual(harness.messages, [
-      { TEMPERATURE: 200, WEATHER_CONDITION: 0, IS_DAY: expected, TEMP_UNIT: 0 },
+      {
+        TEMPERATURE: 200,
+        WEATHER_CONDITION: 0,
+        IS_DAY: expected,
+        MAYBE_CURRENT_LOCATION: '',
+        TEMP_UNIT: 0,
+      },
     ]);
   });
 }
 
-test('weather subscribes to the first location with the fields the face uses', async () => {
+test('weather derives IS_DAY from daily sunrise and sunset series', async () => {
+  const { temperature, condition_code } = weatherProperties;
+  const properties = {
+    temperature,
+    condition_code,
+    daily_sunrise: dailyTimestampSeries([sunriseSeconds, sunriseSeconds + secondsPerDay]),
+    daily_sunset: dailyTimestampSeries([sunsetSeconds, sunsetSeconds + secondsPerDay]),
+  };
+
+  for (const [seconds, isDay] of [
+    [sunriseSeconds, 1],
+    [sunsetSeconds, 0],
+  ]) {
+    const harness = createHarness({ now: seconds * 1000 });
+    await harness.sync();
+    const weather = harness.subscriptions.find(({ category }) => category === 'weather');
+
+    weather.onData({ instances: [{ properties }] });
+    await settlePromises();
+
+    assert.deepEqual(harness.messages, [
+      {
+        TEMPERATURE: 200,
+        WEATHER_CONDITION: 0,
+        IS_DAY: isDay,
+        MAYBE_CURRENT_LOCATION: '',
+        TEMP_UNIT: 0,
+      },
+    ]);
+  }
+});
+
+const dailySunriseSeconds = sunriseSeconds + 3600;
+const dailySunsetSeconds = sunsetSeconds + 3600;
+
+for (const [description, scalars, expectedSunrise, expectedSunset] of [
+  [
+    'prefers scalar sunrise and sunset when both forms are present',
+    { sunrise, sunset },
+    sunriseSeconds,
+    sunsetSeconds,
+  ],
+  ['uses scalar sunrise and daily sunset', { sunrise }, sunriseSeconds, dailySunsetSeconds],
+  ['uses daily sunrise and scalar sunset', { sunset }, dailySunriseSeconds, sunsetSeconds],
+  [
+    'falls back to daily sunrise when the scalar timestamp has no value',
+    { sunrise: { timestamp: {} }, sunset },
+    dailySunriseSeconds,
+    sunsetSeconds,
+  ],
+  [
+    'falls back to daily sunset when the scalar timestamp is non-numeric',
+    { sunrise, sunset: timestamp(String(sunsetSeconds)) },
+    sunriseSeconds,
+    dailySunsetSeconds,
+  ],
+]) {
+  test('weather ' + description, async () => {
+    const { temperature, condition_code } = weatherProperties;
+    const properties = {
+      temperature,
+      condition_code,
+      ...scalars,
+      daily_sunrise: dailyTimestampSeries([dailySunriseSeconds]),
+      daily_sunset: dailyTimestampSeries([dailySunsetSeconds]),
+    };
+
+    for (const [label, now, isDay] of [
+      ['just before sunrise', expectedSunrise * 1000 - 1, 0],
+      ['at sunrise', expectedSunrise * 1000, 1],
+      ['just before sunset', expectedSunset * 1000 - 1, 1],
+      ['at sunset', expectedSunset * 1000, 0],
+    ]) {
+      const harness = createHarness({ now });
+      await harness.sync();
+      const weather = harness.subscriptions.find(({ category }) => category === 'weather');
+
+      weather.onData({ instances: [{ properties }] });
+      await settlePromises();
+
+      assert.deepEqual(
+        harness.messages.map((message) => message.IS_DAY),
+        [isDay],
+        label
+      );
+    }
+  });
+}
+
+test('weather subscribes to the first location without a property filter', async () => {
   const harness = createHarness();
   await harness.sync();
   const weather = harness.subscriptions.find(({ category }) => category === 'weather');
@@ -95,12 +203,37 @@ test('weather subscribes to the first location with the fields the face uses', a
   assert.equal(weather.item, 'location');
   assert.equal(weather.limit, 1);
   assert.equal(weather.plugin, undefined);
-  assert.deepEqual(Array.from(weather.properties), [
-    'name',
-    'temperature',
-    'condition_code',
-    'sunrise',
-    'sunset',
+  assert.equal(Object.hasOwn(weather, 'properties'), false);
+});
+
+test('weather uses only the first location when a packet has multiple instances', async () => {
+  const harness = createHarness({ now: sunriseSeconds * 1000 });
+  await harness.sync();
+  const weather = harness.subscriptions.find(({ category }) => category === 'weather');
+
+  weather.onData({
+    instances: [
+      { properties: { ...weatherProperties, name: { shortText: { text: 'Palo Alto' } } } },
+      {
+        properties: {
+          ...weatherProperties,
+          name: { shortText: { text: 'London' } },
+          temperature: { numericValue: { value: 12, unit: '°C' } },
+          condition_code: { longText: { text: 'light_rain' } },
+        },
+      },
+    ],
+  });
+  await settlePromises();
+
+  assert.deepEqual(harness.messages, [
+    {
+      TEMPERATURE: 200,
+      WEATHER_CONDITION: 0,
+      IS_DAY: 1,
+      MAYBE_CURRENT_LOCATION: 'PALO ALTO',
+      TEMP_UNIT: 0,
+    },
   ]);
 });
 
@@ -135,6 +268,7 @@ for (const [value, unit, expected] of [
         TEMPERATURE: expected,
         WEATHER_CONDITION: 0,
         IS_DAY: 1,
+        MAYBE_CURRENT_LOCATION: '',
         TEMP_UNIT: 0,
       },
     ]);
@@ -184,6 +318,29 @@ for (const [label, invalidProperties] of [
   ['missing sunset timestamp', { sunset: {} }],
   ['non-numeric sunrise', { sunrise: timestamp(String(sunriseSeconds)) }],
   ['non-finite sunset', { sunset: timestamp(Infinity) }],
+  [
+    'a missing first-day sunrise in the daily series',
+    {
+      sunrise: undefined,
+      daily_sunrise: dailyTimestampSeries([null, sunriseSeconds + secondsPerDay]),
+    },
+  ],
+  [
+    'a missing first-day sunset in the daily series',
+    {
+      sunset: undefined,
+      daily_sunset: dailyTimestampSeries([null, sunsetSeconds + secondsPerDay]),
+    },
+  ],
+  [
+    'daily sun times available only for the next day',
+    {
+      sunrise: undefined,
+      sunset: undefined,
+      daily_sunrise: dailyTimestampSeries([null, sunriseSeconds + secondsPerDay]),
+      daily_sunset: dailyTimestampSeries([null, sunsetSeconds + secondsPerDay]),
+    },
+  ],
   ['equal sunrise and sunset', { sunset: sunrise }],
   ['sunset before sunrise', { sunrise: sunset, sunset: sunrise }],
   ['missing condition', { condition_code: undefined }],
@@ -211,7 +368,7 @@ for (const [label, invalidProperties] of [
   });
 }
 
-test('weather trims location text, ignores missing text, and clears the label on empty text', async () => {
+test('weather trims location text and clears the label when the name is missing or blank', async () => {
   const harness = createHarness({ now: sunriseSeconds * 1000 });
   await harness.sync();
   const weather = harness.subscriptions.find(({ category }) => category === 'weather');
@@ -226,9 +383,11 @@ test('weather trims location text, ignores missing text, and clears the label on
   };
   for (const properties of [
     { ...weatherProperties, name: { shortText: { text: ' \tOakland\t ' } } },
+    { ...weatherProperties, name: { shortText: { text: 'Oakland' } } },
     changedWeather,
     { ...changedWeather, name: { shortText: { text: undefined } } },
     { ...changedWeather, name: { shortText: { text: 'Oakland' } } },
+    { ...changedWeather, name: { shortText: { text: ' \t ' } } },
     { ...changedWeather, name: { shortText: { text: '' } } },
   ]) {
     weather.onData({ instances: [{ properties }] });
@@ -243,7 +402,8 @@ test('weather trims location text, ignores missing text, and clears the label on
       WEATHER_CONDITION: 0,
       IS_DAY: 1,
     },
-    { TEMPERATURE: 210, WEATHER_CONDITION: 0, IS_DAY: 1 },
+    { TEMPERATURE: 210, WEATHER_CONDITION: 0, IS_DAY: 1, MAYBE_CURRENT_LOCATION: '' },
+    { MAYBE_CURRENT_LOCATION: 'OAKLAND' },
     { MAYBE_CURRENT_LOCATION: '' },
   ]);
 });
@@ -260,7 +420,7 @@ test('the first weather send includes the Fahrenheit fallback and an identical u
   await settlePromises();
 
   assert.deepEqual(harness.messages, [
-    { TEMPERATURE: 200, WEATHER_CONDITION: 0, IS_DAY: 1, TEMP_UNIT: 0 },
+    { TEMPERATURE: 200, WEATHER_CONDITION: 0, IS_DAY: 1, MAYBE_CURRENT_LOCATION: '', TEMP_UNIT: 0 },
   ]);
 });
 
@@ -332,6 +492,7 @@ for (const { label, category, properties, expected } of [
       IS_DAY: 1,
       WEATHER_CONDITION: 0,
       TEMPERATURE: 200,
+      MAYBE_CURRENT_LOCATION: '',
       TEMP_UNIT: 0,
     },
   },

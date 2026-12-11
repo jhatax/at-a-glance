@@ -25,7 +25,7 @@ node --test --test-name-pattern='weather retries reuse their payload' tests/js/w
 
 | File | Responsibility |
 | --- | --- |
-| [`index.test.js`](index.test.js) | Startup handshake, settings events and outgoing settings, and queue behavior during retries. |
+| [`index.test.js`](index.test.js) | Startup handshake, plugin or polling selection, settings events and outgoing settings, and queue behavior during retries. |
 | [`weather_location.test.js`](weather_location.test.js) | Plugin subscriptions, weather and location payloads, temperature preferences, fallback, duplicate suppression, and retry behavior. |
 | [`harness.js`](harness.js) | Loads the production entry point in a fresh JS context for each `createHarness()` call. Supplies simulated Pebble events, plugin subscriptions, AppMessage callbacks, time, and Clay. |
 
