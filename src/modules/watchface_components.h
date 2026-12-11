@@ -6,7 +6,7 @@
 
 #define WATCHFACE_OUTOFRANGE_TEXT "---"
 #define WATCHFACE_UNINITIALIZED_TEXT_COLOR GColorWhite
-#define BOLT_POINT_COUNT 8
+#define BOLT_POINT_COUNT 7
 
 typedef GRect WatchfaceFrame;
 

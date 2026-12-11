@@ -86,41 +86,34 @@ void substratum_renderer_draw_filled_bolt_in_frame(
   graphics_context_set_fill_color(ctx, background);
   graphics_fill_rect(ctx, *frame, 0, GCornerNone);
 
-  uint8_t stroke_width = 2;
-  uint8_t offset = stroke_width;
-  uint8_t quarter = WATCHFACE_ICON_CENTER_X >> 1;
+  const int8_t stroke_width = 2;
+  const int8_t offset = stroke_width;
+  const int8_t quarter = WATCHFACE_ICON_CENTER_X >> 1;
 
   if (!bolt->initialized) {
     GPoint* points = bolt->bolt_points;
-    points[0] = substratum_renderer_scale_icon_x_y_in_frame(
-        frame,
-        WATCHFACE_ICON_CENTER_X + offset,
-        offset);
+    points[0] = substratum_renderer_scale_icon_x_y_in_frame(frame, WATCHFACE_ICON_CENTER_X, offset);
     points[1] = substratum_renderer_scale_icon_x_y_in_frame(
         frame,
-        WATCHFACE_ICON_CENTER_X + offset,
-        offset);
+        quarter - offset,
+        WATCHFACE_ICON_CENTER_Y);
     points[2] = substratum_renderer_scale_icon_x_y_in_frame(
         frame,
-        quarter,
-        WATCHFACE_ICON_CENTER_Y + offset);
+        WATCHFACE_ICON_CENTER_X + offset,
+        WATCHFACE_ICON_CENTER_Y);
     points[3] = substratum_renderer_scale_icon_x_y_in_frame(
-        frame,
-        WATCHFACE_ICON_CENTER_X,
-        WATCHFACE_ICON_CENTER_Y + offset);
-    points[4] = substratum_renderer_scale_icon_x_y_in_frame(
         frame,
         WATCHFACE_ICON_CENTER_X - offset,
         WATCHFACE_ICON_GRID_HEIGHT - offset);
+    points[4] = substratum_renderer_scale_icon_x_y_in_frame(
+        frame,
+        WATCHFACE_ICON_GRID_WIDTH - quarter,
+        WATCHFACE_ICON_CENTER_Y - offset);
     points[5] = substratum_renderer_scale_icon_x_y_in_frame(
         frame,
-        WATCHFACE_ICON_CENTER_X + quarter,
+        WATCHFACE_ICON_CENTER_X - offset,
         WATCHFACE_ICON_CENTER_Y - offset);
-    points[6] = substratum_renderer_scale_icon_x_y_in_frame(
-        frame,
-        WATCHFACE_ICON_CENTER_X,
-        WATCHFACE_ICON_CENTER_Y - offset);
-    points[7] = points[0];
+    points[6] = points[0];
 
     bolt->initialized = true;
     bolt->path.points = bolt->bolt_points;
@@ -141,11 +134,6 @@ void substratum_renderer_draw_filled_bolt_in_frame(
     graphics_context_set_stroke_color(ctx, fill_color);
     graphics_context_set_stroke_width(ctx, stroke_width);
     gpath_draw_outline(ctx, &(bolt->path));
-
-    bolt->path.offset = GPoint(0, 1);
-    // feather the offset bolt's outline
-    gpath_draw_outline(ctx, &(bolt->path));
-    bolt->path.offset = (GPoint){0};
   }
 }
 
