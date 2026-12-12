@@ -4,77 +4,68 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Final
 
+from qaharnessconfig import THEME_VALUES
+
+MONOCHROME_THEMES: Final = ("white", "black", "white-black")
+COLOR_THEMES: Final = MONOCHROME_THEMES + (
+  "celeste", "oxford", "white-oxford", "celeste-black", "celeste-oxford"
+)
+
+BASIC_CAPABILITIES: Final = ("weather", "battery", "location", "bluetooth")
+FULL_CAPABILITIES: Final = BASIC_CAPABILITIES + ("health", "all")
+
 SUPPORT_MATRIX: Final = MappingProxyType(
-    {
-        "aplite":
-        MappingProxyType(
-            {
-                "displays": ("white", "black"),
-                "capabilities": ("weather", "battery", "location", "bluetooth"),
-            }
-        ),
-        "basalt":
-        MappingProxyType(
-            {
-                "displays": ("white", "black", "celeste", "oxford"),
-                "capabilities": ("weather", "battery", "health", "location", "bluetooth", "all"),
-            }
-        ),
-        "chalk":
-        MappingProxyType(
-            {
-                "displays": ("white", "black", "celeste", "oxford"),
-                "capabilities": ("weather", "battery", "health", "location", "bluetooth", "all"),
-            }
-        ),
-        "diorite":
-        MappingProxyType(
-            {
-                "displays": ("white", "black"),
-                "capabilities": ("weather", "battery", "health", "location", "bluetooth", "all"),
-            }
-        ),
-        "emery":
-        MappingProxyType(
-            {
-                "displays": ("white", "black", "celeste", "oxford"),
-                "capabilities": ("weather", "battery", "health", "location", "bluetooth", "all"),
-            }
-        ),
-        "flint":
-        MappingProxyType(
-            {
-                "displays": ("white", "black"),
-                "capabilities": ("weather", "battery", "health", "location", "bluetooth", "all"),
-            }
-        ),
-        "gabbro":
-        MappingProxyType(
-            {
-                "displays": ("white", "black", "celeste", "oxford"),
-                "capabilities": ("weather", "battery", "health", "location", "bluetooth", "all"),
-            }
-        ),
-    }
+  {
+    "aplite":
+    MappingProxyType({
+      "displays": MONOCHROME_THEMES,
+      "capabilities": BASIC_CAPABILITIES,
+    }),
+    "basalt": MappingProxyType({
+      "displays": COLOR_THEMES,
+      "capabilities": FULL_CAPABILITIES,
+    }),
+    "chalk": MappingProxyType({
+      "displays": COLOR_THEMES,
+      "capabilities": FULL_CAPABILITIES,
+    }),
+    "diorite":
+    MappingProxyType({
+      "displays": MONOCHROME_THEMES,
+      "capabilities": FULL_CAPABILITIES,
+    }),
+    "emery": MappingProxyType({
+      "displays": COLOR_THEMES,
+      "capabilities": FULL_CAPABILITIES,
+    }),
+    "flint": MappingProxyType({
+      "displays": MONOCHROME_THEMES,
+      "capabilities": FULL_CAPABILITIES,
+    }),
+    "gabbro": MappingProxyType({
+      "displays": COLOR_THEMES,
+      "capabilities": FULL_CAPABILITIES,
+    }),
+  }
 )
 
 SUPPORTED_CAPABILITIES: Final = frozenset(
-    capability for support in SUPPORT_MATRIX.values() for capability in support["capabilities"]
+  capability for support in SUPPORT_MATRIX.values() for capability in support["capabilities"]
 )
 
 GRAMMAR_VOCABULARY: Final = frozenset(
-    {
-        "PREAMBLE",
-        "DISPLAYS",
-        "EMULATORS",
-        "SCREENSHOTS",
-        "STEP",
-        "EXECUTE",
-        "END",
-        "MEMBERS",
-        "INCLUDE",
-        "STEPS",
-    }
+  {
+    "PREAMBLE",
+    "THEMES",
+    "EMULATORS",
+    "SCREENSHOTS",
+    "STEP",
+    "EXECUTE",
+    "END",
+    "MEMBERS",
+    "INCLUDE",
+    "STEPS",
+  }
 )
 
 
@@ -84,56 +75,56 @@ class QAPlanGrammar:
   SUPPORTED_CAPABILITIES: Final = SUPPORTED_CAPABILITIES
   GRAMMAR_VOCABULARY: Final = GRAMMAR_VOCABULARY
   SCREENSHOTS_POLICIES: Final = frozenset({"yes", "no"})
-  SUPPORTED_DISPLAYS: Final = frozenset({"white", "black", "celeste", "oxford"})
+  SUPPORTED_THEMES: Final = frozenset(THEME_VALUES)
   # take advantage of SUPPORT_MATRIX being a dictionary, so the keys() iterator is passed implicitly
   SUPPORTED_EMULATORS: Final = frozenset(SUPPORT_MATRIX)
   ACCEPTED_PLAN_TYPES: Final = MappingProxyType(
-      {
-          ".scenario": "scenario",
-          ".suite": "suite",
-          ".matrix": "matrix",
-      }
+    {
+      ".scenario": "scenario",
+      ".suite": "suite",
+      ".matrix": "matrix",
+    }
   )
   ACCEPTED_STEPS_SUFFIX: Final[str] = ".steps"
   EXPECTED_SCREENSHOTS: Final = MappingProxyType(
-      {
-          "weather": 1,
-          "battery": 1,
-          "health": 1,
-          "location": 1,
-          "bluetooth": 2,
-          "all": 2,
-      }
+    {
+      "weather": 1,
+      "battery": 1,
+      "health": 1,
+      "location": 1,
+      "bluetooth": 2,
+      "all": 2,
+    }
   )
 
   CAPABILITY_FIELDS: Final = MappingProxyType(
-      {
-          "weather":
-          frozenset({"temp", "code", "is_day"}),
-          "battery":
-          frozenset({"level", "charging", "orientation"}),
-          "health":
-          frozenset({"bpm", "steps"}),
-          "location":
-          frozenset({"location"}),
-          "bluetooth":
-          frozenset({"connected"}),
-          "all":
-          frozenset(
-              {
-                  "bpm",
-                  "steps",
-                  "temp",
-                  "code",
-                  "is_day",
-                  "level",
-                  "charging",
-                  "orientation",
-                  "location",
-                  "connected",
-              }
-          ),
-      }
+    {
+      "weather":
+      frozenset({"temp", "code", "is_day"}),
+      "battery":
+      frozenset({"level", "charging", "orientation"}),
+      "health":
+      frozenset({"bpm", "steps"}),
+      "location":
+      frozenset({"location"}),
+      "bluetooth":
+      frozenset({"connected"}),
+      "all":
+      frozenset(
+        {
+          "bpm",
+          "steps",
+          "temp",
+          "code",
+          "is_day",
+          "level",
+          "charging",
+          "orientation",
+          "location",
+          "connected",
+        }
+      ),
+    }
   )
 
   @classmethod
@@ -154,13 +145,12 @@ class QAPlanGrammar:
   @cache
   def is_capability_supported_by_emulator(cls, capability: str, emulator: str) -> bool:
     return (
-        emulator in cls.SUPPORT_MATRIX
-        and capability in cls.SUPPORT_MATRIX[emulator]["capabilities"]
+      emulator in cls.SUPPORT_MATRIX and capability in cls.SUPPORT_MATRIX[emulator]["capabilities"]
     )
 
   @classmethod
   def is_valid_display(cls, display: str) -> bool:
-    return display in cls.SUPPORTED_DISPLAYS
+    return display in cls.SUPPORTED_THEMES
 
   @classmethod
   def is_valid_display_for_emulator(cls, display: str, emulator: str) -> bool:

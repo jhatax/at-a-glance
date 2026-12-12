@@ -2,7 +2,7 @@ ignored text before the grammar
 PREAMBLE
   SCREENSHOTS no
   EMULATORS emery
-  DISPLAYS white
+  THEMES white
 END
 
 unsupported directive value

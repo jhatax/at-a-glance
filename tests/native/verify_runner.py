@@ -10,12 +10,12 @@ import tempfile
 
 def run(root, *arguments, succeeds=True):
   result = subprocess.run(
-      ["sh", str(root / "tests/native/run.sh"), *arguments],
-      cwd=root,
-      text=True,
-      stdout=subprocess.PIPE,
-      stderr=subprocess.STDOUT,
-      timeout=90,
+    ["sh", str(root / "tests/native/run.sh"), *arguments],
+    cwd=root,
+    text=True,
+    stdout=subprocess.PIPE,
+    stderr=subprocess.STDOUT,
+    timeout=90,
   )
   if (result.returncode == 0) != succeeds:
     raise AssertionError(result.stdout)
@@ -29,9 +29,9 @@ def main():
     (root / "src").symlink_to(native.parents[1] / "src", target_is_directory=True)
     target = root / "tests/native"
     shutil.copytree(
-        native,
-        target,
-        ignore=shutil.ignore_patterns("__pycache__", "compile_commands.json", "*.swp"),
+      native,
+      target,
+      ignore=shutil.ignore_patterns("__pycache__", "compile_commands.json", "*.swp"),
     )
     focus = ("--platform", "flint", "--health", "no-health")
 
@@ -40,7 +40,7 @@ def main():
     assert "::initialize" not in listed and "::cleanup" not in listed
     assert "No matching suite" in run(root, "--suite", "missing", "--list", succeeds=False)
     assert "No matching cases" in run(
-        root, "--suite", "settings", "--case", "missing", "--list", succeeds=False
+      root, "--suite", "settings", "--case", "missing", "--list", succeeds=False
     )
     assert "requires --suite" in run(root, "--case", "missing", succeeds=False)
     for option in ("--matrix", "--platform", "--health"):
@@ -76,8 +76,8 @@ def main():
     entries = json.loads((target / "compile_commands.json").read_text())
     for platform in ("emery", "chalk", "aplite", "flint"):
       settings = [
-          entry for entry in entries if entry["file"].endswith("suites/settings.c")
-          and f'TEST_PLATFORM="{platform}"' in " ".join(entry["arguments"])
+        entry for entry in entries if entry["file"].endswith("suites/settings.c")
+        and f'TEST_PLATFORM="{platform}"' in " ".join(entry["arguments"])
       ]
       assert len(settings) == 1, settings
       assert ("PBL_HEALTH" in " ".join(settings[0]["arguments"])) == (platform != "aplite")
@@ -87,7 +87,7 @@ def main():
     # A prefix collision tests exact selection.
     probe = target / "suites/new_suite.c"
     probe.write_text(
-        '''#include "test_runner.h"
+      '''#include "test_runner.h"
 void test_new_suite__smoke(void) { cl_assert_equal_i(2, 1 + 1); }
 void test_new_suite__smoke_extra(void) { cl_fail("selected a prefix instead of an exact case"); }
 void test_new_suite__failure(void) { cl_fail("underscore replay probe"); }
@@ -115,7 +115,7 @@ void test_new_suite__failure(void) { cl_fail("underscore replay probe"); }
     original_probe = probe.read_text()
     probe.write_text('#include "missing_native_probe_header.h"\n' + original_probe)
     failed = run(
-        root, "--suite", "new_suite", "--case", "smoke", *focus, "--keep-build", succeeds=False
+      root, "--suite", "new_suite", "--case", "smoke", *focus, "--keep-build", succeeds=False
     )
     assert "not run (build failed)" in failed and "new::suite::smoke: ok" not in failed
     assert not (builds / "flint-no-health/native_tests").exists()
@@ -124,7 +124,7 @@ void test_new_suite__failure(void) { cl_fail("underscore replay probe"); }
     print("PASS failed builds retain planned cases without executing stale binaries")
 
     failed = run(
-        root, "--suite", "new_suite", "--case", "failure", *focus, "--sanitize", succeeds=False
+      root, "--suite", "new_suite", "--case", "failure", *focus, "--sanitize", succeeds=False
     )
     assert "underscore replay probe" in failed
     assert "--suite new_suite --case failure --platform flint --health no-health --sanitize" in failed
@@ -135,7 +135,7 @@ void test_new_suite__failure(void) { cl_fail("underscore replay probe"); }
     comms = target / "suites/comms.c"
     original = comms.read_text()
     comms.write_text(
-        '#include <stdlib.h>\n' + original + '''
+      '#include <stdlib.h>\n' + original + '''
 static void runner_check_cleanup(void) {
   if (test_active_timers() || retry_timer) _Exit(87);
   puts("cleanup verified after failure");
@@ -165,7 +165,7 @@ void test_comms__runner_after_cleanup_probe(void) {
     print("PASS cleanup in the failing process, fresh subsequent cases, and replay commands")
 
     comms.write_text(
-        '#include <signal.h>\n' + original + '''
+      '#include <signal.h>\n' + original + '''
 void test_comms__runner_signal_probe(void) { raise(SIGTERM); }
 void test_comms__runner_assertion_probe(void) { cl_fail("failure after a crashed case"); }
 void test_comms__runner_after_signal_probe(void) { cl_assert(1); }
@@ -178,7 +178,7 @@ void test_comms__runner_final_probe(void) { cl_assert(1); }
     assert "failure after a crashed case" in failed
     assert "comms::runner_after_signal_probe: ok" in failed and "comms::runner_final_probe: ok" in failed
     assert failed.index("runner_signal_probe: fail (process status") < failed.index(
-        "failure after a crashed case"
+      "failure after a crashed case"
     ) < failed.index("comms::runner_after_signal_probe: ok")
     assert "helpers::ranges: ok" in failed and "settings::defaults: ok" in failed, failed
     comms.write_text(original)
@@ -195,19 +195,19 @@ void test_comms__runner_final_probe(void) { cl_assert(1); }
           heading = f"Geometry: {platform} / {orientation} / screen={width}x{height};"
           group = log.split(heading, 1)[1].split(f"Geometry: {orientation},", 1)[0]
           rows = re.findall(
-              rf"^BOUNDS {orientation} ([\w.]+): origin \((-?\d+), (-?\d+)\) "
-              r"\| width (-?\d+) \| height (-?\d+) \| bottom-right \((-?\d+), (-?\d+)\)$",
-              group,
-              re.MULTILINE,
+            rf"^BOUNDS {orientation} ([\w.]+): origin \((-?\d+), (-?\d+)\) "
+            r"\| width (-?\d+) \| height (-?\d+) \| bottom-right \((-?\d+), (-?\d+)\)$",
+            group,
+            re.MULTILINE,
           )
           names = {row[0] for row in rows}
           expected_names = {
-              "time", "date", "location", "climate.icon", "climate.text", "battery.track",
-              "battery.fill", "battery.bolt", "bluetooth", "horizontal_rule"
+            "time", "date", "location", "climate.icon", "climate.text", "battery.track",
+            "battery.fill", "battery.bolt", "bluetooth", "horizontal_rule"
           }
           if variant == "health":
             expected_names.update(
-                {"steps.icon", "steps.text", "steps.progress", "bpm.icon", "bpm.text"}
+              {"steps.icon", "steps.text", "steps.progress", "bpm.icon", "bpm.text"}
             )
           assert names == expected_names and len(rows) == len(expected_names), (platform, group)
           origins = []
@@ -217,19 +217,19 @@ void test_comms__runner_final_probe(void) { cl_assert(1); }
                                        y + item_height), (platform, name, coordinates)
             origins.append((x, y))
           assert origins == sorted(
-              origins, key=lambda origin: (origin[1], origin[0])
+            origins, key=lambda origin: (origin[1], origin[0])
           ), (platform, orientation, origins)
           assert group.index(f"Top-Left: (0, 0) | Top-Right: ({width}, 0)") < group.index("BOUNDS ")
           assert group.rindex("BOUNDS ") < group.index(
-              f"Bottom-Left: (0, {height}) | Bottom-Right: ({width}, {height})"
+            f"Bottom-Left: (0, {height}) | Bottom-Right: ({width}, {height})"
           )
     print(
-        "PASS saved geometry rows, Y/X ordering, endpoints, and screen corners across all profiles"
+      "PASS saved geometry rows, Y/X ordering, endpoints, and screen corners across all profiles"
     )
 
     layout = target / "suites/layout.c"
     layout.write_text(
-        layout.read_text() + '''
+      layout.read_text() + '''
 void test_layout__runner_rectangle_probe(void) {
   int violations = 0;
   for (int vertical = 0; vertical <= 1; ++vertical) {
@@ -251,21 +251,21 @@ void test_layout__runner_circle_probe(void) {
 '''
     )
     failed = run(
-        root, "--suite", "layout", "--case", "runner_rectangle_probe", *focus, succeeds=False
+      root, "--suite", "layout", "--case", "runner_rectangle_probe", *focus, succeeds=False
     )
     for orientation in ("horizontal", "vertical"):
       for element in ("time", "location"):
         assert f"BOUNDARY VIOLATION {orientation} {element}" in failed, failed
     assert "overflow left=3" in failed and "right=3" in failed
     failed = run(
-        root,
-        "--suite",
-        "layout",
-        "--case",
-        "runner_circle_probe",
-        "--platform",
-        "chalk",
-        succeeds=False
+      root,
+      "--suite",
+      "layout",
+      "--case",
+      "runner_circle_probe",
+      "--platform",
+      "chalk",
+      succeeds=False
     )
     assert "CIRCLE VIOLATION horizontal probe" in failed and "CIRCLE VIOLATION vertical probe" in failed
     print("PASS all rectangle violations collected and physical-circle violations reported")

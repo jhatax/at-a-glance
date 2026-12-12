@@ -1,7 +1,7 @@
 PREAMBLE
   SCREENSHOTS yes
   EMULATORS emery chalk flint
-  DISPLAYS white black
+  THEMES white black
 END
 
 STEPS

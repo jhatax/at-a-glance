@@ -5,13 +5,14 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Final
+from unittest.mock import Mock
 
 from ataglanceharness import handle_validate_plan
 from qaharnessruntime import (
-    REPORT_STEP_SCHEMA,
-    ConsolidatedQARunOutputs,
-    QAStepOutput,
-    ScreenshotsContext,
+  REPORT_STEP_SCHEMA,
+  ConsolidatedQARunOutputs,
+  QAStepOutput,
+  ScreenshotsContext,
 )
 from qaplangrammar import QAPlanGrammar
 from qaplanparser import parse_scenario, parse_suite
@@ -47,42 +48,41 @@ class HarnessCorrectnessTests(unittest.TestCase):
     self.assertIsInstance(step, AllForOneStep)
     self.assertTrue(step.capture_screenshots)
     self.assertEqual(
-        plan.expected_screenshots,
-        expected_steps * QAPlanGrammar.EXPECTED_SCREENSHOTS["all"],
+      plan.expected_screenshots,
+      expected_steps * QAPlanGrammar.EXPECTED_SCREENSHOTS["all"],
     )
 
   def test_parser_returns_parsed_suite_with_resolved_scenarios(self) -> None:
-    archived_plans = PLANS_ROOT / "archive"
     discovered = {}
     repeated, parsed = parse_suite(
-        archived_plans / "qa-emery.suite",
-        discovered,
+      FIXTURES_ROOT / "scenarios" / "qa-emery.suite",
+      discovered,
     )
     self.assertEqual(
-        [member.name for member in parsed],
-        ["emery-weather", "emery-battery", "emery-health", "emery-location"],
+      [member.name for member in parsed],
+      ["emery-weather", "emery-battery", "emery-health", "emery-location"],
     )
     self.assertEqual(
-        list(discovered),
-        [
-            ("scenario", "emery-weather"),
-            ("scenario", "emery-battery"),
-            ("scenario", "emery-health"),
-            ("scenario", "emery-location"),
-        ],
+      list(discovered),
+      [
+        ("scenario", "emery-weather"),
+        ("scenario", "emery-battery"),
+        ("scenario", "emery-health"),
+        ("scenario", "emery-location"),
+      ],
     )
     self.assertEqual(repeated, [])
 
   def test_parser_returns_direct_suite_members_in_order(self) -> None:
     _discarded, members = parse_suite(FIXTURES_ROOT / "scenarios" / "run-them-all.suite", )
     self.assertEqual(
-        [(member.kind, member.name) for member in members],
-        [
-            ("scenario", "weather"),
-            ("scenario", "battery"),
-            ("scenario", "health"),
-            ("matrix", "slice3-matrix"),
-        ],
+      [(member.kind, member.name) for member in members],
+      [
+        ("scenario", "weather"),
+        ("scenario", "battery"),
+        ("scenario", "health"),
+        ("matrix", "slice3-matrix"),
+      ],
     )
 
   def test_named_scenario_loads_and_expands(self) -> None:
@@ -94,8 +94,26 @@ class HarnessCorrectnessTests(unittest.TestCase):
     self.assertTrue(step.capture_screenshots)
     self.assertTrue(plan.captured_screenshots == 0)
 
+  def test_day_night_visual_refresh_sends_both_transitions_on_each_watch(self) -> None:
+    plan = load_and_validate_plan("smoke-theme", PLANS_ROOT)
+    self.assertEqual(plan.execution_configs, [("emery", "white-black"), ("flint", "white-black")])
+    self.assertEqual(plan.expected_screenshots, 6)
+    self.assertEqual(plan.discarded, [])
+
+    for emulator, _ in plan.execution_configs:
+      connection = Mock()
+      screenshot = Mock()
+      for step in plan.steps.values():
+        if step.emulator == emulator:
+          step.run(connection, screenshot)
+
+      packets = [call.args[0] for call in connection.send_app_message.call_args_list]
+      self.assertEqual([packet[10005] for packet in packets], [12, 12, 12])
+      self.assertEqual([packet[10004] for packet in packets], [1, 0, 1])
+      self.assertEqual(screenshot.call_count, 3)
+
   def test_location_scenario_loads_and_expands(self) -> None:
-    location_plan = PLANS_ROOT / "archive" / "emery-location.scenario"
+    location_plan = PLANS_ROOT / "emery-location.scenario"
     plan = load_and_validate_plan(str(location_plan))
     self.assertEqual(len(plan.steps), 6)
     locations: list[str] = []
@@ -104,14 +122,14 @@ class HarnessCorrectnessTests(unittest.TestCase):
       self.assertTrue(isinstance(step.location, str))
       locations.append(step.location)
     self.assertEqual(
-        locations, [
-            "LÀs-_ÿegasÿ",
-            "LÀs-_ÿegasÿÅÉÑØ",
-            "Oakland",
-            "San-Francisco",
-            "Cabo San Lucas",
-            "Las_Vegas",
-        ]
+      locations, [
+        "LÀs-_ÿegasÿ",
+        "LÀs-_ÿegasÿÅÉÑØ",
+        "Oakland",
+        "San-Francisco",
+        "Cabo San Lucas",
+        "Las_Vegas",
+      ]
     )
     self.assertEqual(plan.expected_screenshots, 6)
 
@@ -139,22 +157,22 @@ class HarnessCorrectnessTests(unittest.TestCase):
   def test_suite_aggregates_matrix_members(self) -> None:
     _discarded, members = parse_suite(FIXTURES_ROOT / "scenarios" / "run-them-all.suite", )
     self.assertIn(
-        ("matrix", "slice3-matrix"),
-        [(member.kind, member.name) for member in members],
+      ("matrix", "slice3-matrix"),
+      [(member.kind, member.name) for member in members],
     )
 
   def test_nested_suite_members_are_discovered_once_in_order(self) -> None:
     plan = load_and_validate_plan(
-        str(FIXTURES_ROOT / "scenarios" / "duplicate-nested-members.suite")
+      str(FIXTURES_ROOT / "scenarios" / "duplicate-nested-members.suite")
     )
     self.assertEqual(
-        plan.execution_configs,
-        [("emery", "white"), ("chalk", "black")],
+      plan.execution_configs,
+      [("emery", "white"), ("chalk", "black")],
     )
     self.assertEqual(len(plan.steps), 2)
     self.assertEqual(
-        [step.capability for step in plan.steps.values()],
-        ["weather", "battery"],
+      [step.capability for step in plan.steps.values()],
+      ["weather", "battery"],
     )
 
   def test_missing_suite_member_is_discarded_without_resolution(self) -> None:
@@ -162,12 +180,12 @@ class HarnessCorrectnessTests(unittest.TestCase):
     self.assertEqual(plan.step_count, 1)
     self.assertEqual(len(plan.discarded), 1)
     self.assertEqual(
-        plan.discarded[0],
-        MemberDiscard(
-            kind="scenario",
-            name="missing-scenario",
-            reason="Unknown included plan 'missing-scenario'",
-        ),
+      plan.discarded[0],
+      MemberDiscard(
+        kind="scenario",
+        name="missing-scenario",
+        reason="Unknown included plan 'missing-scenario'",
+      ),
     )
 
   def test_commit_smoke_loads_and_expands_across_visual_matrix(self) -> None:
@@ -177,14 +195,14 @@ class HarnessCorrectnessTests(unittest.TestCase):
     self.assertEqual(len(plan.execution_configs), expected_steps_by_type)
     self.assertEqual(len(plan.steps), 12)
     self.assertEqual(
-        [step.capability for step in plan.steps.values()],
-        ["all"] * expected_steps_by_type + ["battery"] * expected_steps_by_type,
+      [step.capability for step in plan.steps.values()],
+      ["all"] * expected_steps_by_type + ["battery"] * expected_steps_by_type,
     )
     self.assertTrue(all(step.capture_screenshots for step in plan.steps.values()))
     self.assertEqual(
-        plan.expected_screenshots,
-        expected_steps_by_type * QAPlanGrammar.EXPECTED_SCREENSHOTS["all"] +
-        expected_steps_by_type * QAPlanGrammar.EXPECTED_SCREENSHOTS["battery"],
+      plan.expected_screenshots,
+      expected_steps_by_type * QAPlanGrammar.EXPECTED_SCREENSHOTS["all"] +
+      expected_steps_by_type * QAPlanGrammar.EXPECTED_SCREENSHOTS["battery"],
     )
     self.assertEqual(plan.captured_screenshots, 0)
     first_step = next(iter(plan.steps.values()))
@@ -195,16 +213,14 @@ class HarnessCorrectnessTests(unittest.TestCase):
     plan = load_and_validate_plan("canary", PLANS_ROOT)
     step = next(iter(plan.steps.values()))
     exec_state = PlanExecutionState(
-        plan=plan,
-        step_results=[
-            {
-                "step_result_id": step.step_id,
-                "status": "passed",
-                "screenshot_paths": [],
-            }
-        ],
-        runtime=None,
-        results_q=None,
+      plan=plan,
+      step_results=[{
+        "step_result_id": step.step_id,
+        "status": "passed",
+        "screenshot_paths": [],
+      }],
+      runtime=None,
+      results_q=None,
     )
     exec_state.build_step_outputs()
     row = exec_state.step_outputs[0]
@@ -221,8 +237,8 @@ class HarnessCorrectnessTests(unittest.TestCase):
     self.assertEqual(len(plan.execution_configs), 6)
     self.assertEqual(plan.step_count, 13)
     self.assertEqual(
-        plan.expected_screenshots,
-        20,
+      plan.expected_screenshots,
+      20,
     )
     self.assertEqual(plan.captured_screenshots, 0)
 
@@ -243,8 +259,8 @@ class HarnessCorrectnessTests(unittest.TestCase):
     self.assertEqual(plan.step_count, 1)
     self.assertEqual(plan.execution_configs, [("emery", "white")])
     self.assertEqual(
-        [item.name for item in plan.discarded if isinstance(item, MemberDiscard)],
-        ["cycle-base", "include-cycle-a"],
+      [item.name for item in plan.discarded if isinstance(item, MemberDiscard)],
+      ["cycle-base", "include-cycle-a"],
     )
 
   def test_unsupported_emulator_is_rejected(self) -> None:
@@ -267,13 +283,13 @@ class HarnessCorrectnessTests(unittest.TestCase):
 
   def test_capability_arguments_are_validated_by_key(self) -> None:
     self.assertTrue(
-        QAPlanGrammar.does_step_have_needed_attributes(
-            "battery", {
-                "charging": "0",
-                "level": "50",
-                "orientation": "0",
-            }
-        )
+      QAPlanGrammar.does_step_have_needed_attributes(
+        "battery", {
+          "charging": "0",
+          "level": "50",
+          "orientation": "0",
+        }
+      )
     )
     self.assertFalse(QAPlanGrammar.does_step_have_needed_attributes("battery", {"level": "50"}))
     with self.assertRaisesRegex(ValueError, "Unsupported capability"):
@@ -281,23 +297,23 @@ class HarnessCorrectnessTests(unittest.TestCase):
 
   def test_report_step_accepts_capability_arguments_in_any_order(self) -> None:
     step = QAStepOutput.from_dict(
-        {
-            "step_id": "battery_emery_white_50_0_horizontal",
-            "capability": "battery",
-            "status": "passed",
-            "emulator": "emery",
-            "step_args": {
-                "charging": 0,
-                "display": "white",
-                "level": 50,
-                "orientation": 0,
-            },
-            "screenshot_ctx": {
-                "expected": 0,
-                "captured": 0,
-                "paths": []
-            },
-        }
+      {
+        "step_id": "battery_emery_white_50_0_horizontal",
+        "capability": "battery",
+        "status": "passed",
+        "emulator": "emery",
+        "step_args": {
+          "charging": 0,
+          "display": "white",
+          "level": 50,
+          "orientation": 0,
+        },
+        "screenshot_ctx": {
+          "expected": 0,
+          "captured": 0,
+          "paths": []
+        },
+      }
     )
     self.assertEqual(step.capability, "battery")
     self.assertEqual(step.screenshot_ctx.captured, 0)
@@ -314,108 +330,108 @@ class HarnessCorrectnessTests(unittest.TestCase):
   def test_report_rejects_screenshot_path_count_mismatch(self) -> None:
     with self.assertRaisesRegex(ValueError, "Captured screenshots mismatch"):
       ScreenshotsContext.from_dict(
-          {
-              "expected": 1,
-              "captured": 0,
-              "paths": ["screenshots/step.png"],
-          }
+        {
+          "expected": 1,
+          "captured": 0,
+          "paths": ["screenshots/step.png"],
+        }
       )
 
   def test_report_rejects_capture_count_greater_than_expected(self) -> None:
     with self.assertRaisesRegex(ValueError, "Captured screenshots mismatch"):
       ScreenshotsContext.from_dict(
-          {
-              "expected": 1,
-              "captured": 2,
-              "paths": ["one.png", "two.png"],
-          }
+        {
+          "expected": 1,
+          "captured": 2,
+          "paths": ["one.png", "two.png"],
+        }
       )
 
   def test_run_identity_matches_timestamp_and_folder(self) -> None:
     run = ConsolidatedQARunOutputs.from_dict(
-        {
-            "plan":
-            "canary",
-            "started_at":
-            "20260727T154241",
-            "output_folder":
-            "/tmp/20260727T154241-pid1234",
-            "run_id":
-            "20260727T154241-pid1234",
-            "status":
-            "passed",
-            "resolved": {
-                "expected_screenshots": 0,
-                "captured_screenshots": 0,
+      {
+        "plan":
+        "canary",
+        "started_at":
+        "20260727T154241",
+        "output_folder":
+        "/tmp/20260727T154241-pid1234",
+        "run_id":
+        "20260727T154241-pid1234",
+        "status":
+        "passed",
+        "resolved": {
+          "expected_screenshots": 0,
+          "captured_screenshots": 0,
+        },
+        "run_outputs": {
+          "root": "/tmp/20260727T154241-pid1234"
+        },
+        "step_count":
+        1,
+        "step_outputs": [
+          {
+            "step_id": "battery_emery_white_50_0_horizontal",
+            "capability": "battery",
+            "status": "passed",
+            "emulator": "emery",
+            "step_args": {
+              "charging": 0,
+              "display": "white",
+              "level": 50,
+              "orientation": 0,
             },
-            "run_outputs": {
-                "root": "/tmp/20260727T154241-pid1234"
+            "screenshot_ctx": {
+              "expected": 0,
+              "captured": 0,
+              "paths": []
             },
-            "step_count":
-            1,
-            "step_outputs": [
-                {
-                    "step_id": "battery_emery_white_50_0_horizontal",
-                    "capability": "battery",
-                    "status": "passed",
-                    "emulator": "emery",
-                    "step_args": {
-                        "charging": 0,
-                        "display": "white",
-                        "level": 50,
-                        "orientation": 0,
-                    },
-                    "screenshot_ctx": {
-                        "expected": 0,
-                        "captured": 0,
-                        "paths": []
-                    },
-                }
-            ],
-        }
+          }
+        ],
+      }
     )
     self.assertEqual(run.run_id, "20260727T154241-pid1234")
 
   def test_run_identity_rejects_run_id_mismatch(self) -> None:
     report = {
-        "plan":
-        "canary",
-        "started_at":
-        "20260727T154242",
-        "output_folder":
-        "/tmp/20260727T154241-pid1234",
-        "run_id":
-        "20260727T154242-pid1234",
-        "status":
-        "passed",
-        "resolved": {
-            "expected_screenshots": 0,
-            "captured_screenshots": 0,
-        },
-        "run_outputs": {
-            "root": "/tmp/20260727T154241-pid1234"
-        },
-        "step_count":
-        1,
-        "step_outputs": [
-            {
-                "step_id": "battery_emery_white_50_0_horizontal",
-                "capability": "battery",
-                "status": "passed",
-                "emulator": "emery",
-                "step_args": {
-                    "charging": 0,
-                    "display": "white",
-                    "level": 50,
-                    "orientation": 0,
-                },
-                "screenshot_ctx": {
-                    "expected": 0,
-                    "captured": 0,
-                    "paths": []
-                },
-            }
-        ],
+      "plan":
+      "canary",
+      "started_at":
+      "20260727T154242",
+      "output_folder":
+      "/tmp/20260727T154241-pid1234",
+      "run_id":
+      "20260727T154242-pid1234",
+      "status":
+      "passed",
+      "resolved": {
+        "expected_screenshots": 0,
+        "captured_screenshots": 0,
+      },
+      "run_outputs": {
+        "root": "/tmp/20260727T154241-pid1234"
+      },
+      "step_count":
+      1,
+      "step_outputs": [
+        {
+          "step_id": "battery_emery_white_50_0_horizontal",
+          "capability": "battery",
+          "status": "passed",
+          "emulator": "emery",
+          "step_args": {
+            "charging": 0,
+            "display": "white",
+            "level": 50,
+            "orientation": 0,
+          },
+          "screenshot_ctx": {
+            "expected": 0,
+            "captured": 0,
+            "paths": []
+          },
+        }
+      ],
     }
     with self.assertRaisesRegex(ValueError, "Run-id and output_folder"):
       ConsolidatedQARunOutputs.from_dict(report)

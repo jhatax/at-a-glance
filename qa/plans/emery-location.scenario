@@ -1,0 +1,14 @@
+PREAMBLE
+  SCREENSHOTS yes
+  EMULATORS emery
+  THEMES white
+END
+
+EXECUTE
+  STEP location location="LÀs-_ÿegasÿ"
+  STEP location location="LÀs-_ÿegasÿÅÉÑØ"
+  STEP location location=Oakland
+  STEP location location="San-Francisco"
+  STEP location location="Cabo San Lucas"
+  STEP location location="Las_Vegas"
+END

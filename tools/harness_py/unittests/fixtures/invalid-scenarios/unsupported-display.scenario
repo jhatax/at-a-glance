@@ -1,7 +1,7 @@
 PREAMBLE
 SCREENSHOTS no
 EMULATORS emery
-DISPLAYS purple
+THEMES purple
 END
 EXECUTE
 STEP battery level=80 charging=0 orientation=0

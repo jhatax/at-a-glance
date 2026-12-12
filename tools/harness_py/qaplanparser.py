@@ -5,12 +5,12 @@ from pathlib import Path
 from shlex import split
 
 from qaplangrammar import (
-    AcceptedMember,
-    MemberDiscard,
-    ParseDiscard,
-    ParsedStep,
-    QAPlanGrammar,
-    validate_slug,
+  AcceptedMember,
+  MemberDiscard,
+  ParseDiscard,
+  ParsedStep,
+  QAPlanGrammar,
+  validate_slug,
 )
 
 
@@ -27,9 +27,9 @@ def _discard(line_number: int, source: str, reason: str) -> ParseDiscard:
 
 
 def parse_step(
-    tokens: list[str],
-    line_number: int,
-    source: str,
+  tokens: list[str],
+  line_number: int,
+  source: str,
 ) -> ParsedStep | ParseDiscard:
   if len(tokens) < 3:
     return _discard(line_number, source, "STEP requires capability and field=value entries")
@@ -59,15 +59,15 @@ def parse_step(
     return _discard(line_number, source, f"Unsupported STEP {capability} field '{unknown[0]}'")
 
   return ParsedStep(
-      capability=capability,
-      fields={key: fields[key]
-              for key in QAPlanGrammar.CAPABILITY_FIELDS[capability]},
+    capability=capability,
+    fields={key: fields[key]
+            for key in QAPlanGrammar.CAPABILITY_FIELDS[capability]},
   )
 
 
 def _parse_preamble(
-    lines: Iterator[tuple[int, str]],
-    path: Path,
+  lines: Iterator[tuple[int, str]],
+  path: Path,
 ) -> tuple[str, list[str], list[str], list[ParseDiscard], bool]:
   screenshots_policy = ""
   emulators: list[str] = []
@@ -123,11 +123,11 @@ def _parse_preamble(
         if not QAPlanGrammar.is_valid_emulator(emulator):
           raise ValueError(f"Unsupported emulator '{emulator}'")
       continue
-    if directive == "DISPLAYS":
+    if directive == "THEMES":
       if len(tokens) < 2:
-        raise ValueError("DISPLAYS requires at least one display")
+        raise ValueError("THEMES requires at least one display")
       if seen_displays:
-        raise ValueError("Plan has duplicate DISPLAYS")
+        raise ValueError("Plan has duplicate THEMES")
       seen_displays = True
       for display in tokens[1:]:
         if not QAPlanGrammar.is_valid_display(display):
@@ -142,8 +142,8 @@ def _parse_preamble(
 
 
 def _parse_execute(
-    lines: Iterator[tuple[int, str]],
-    path: Path,
+  lines: Iterator[tuple[int, str]],
+  path: Path,
 ) -> tuple[list[ParsedStep], list[ParseDiscard]]:
   steps: list[ParsedStep] = []
   discarded: list[ParseDiscard] = []
@@ -189,7 +189,7 @@ def _parse_execute(
 
 
 def parse_scenario(
-    path: Path,
+  path: Path,
 ) -> tuple[str, list[str], list[str], list[ParsedStep], list[ParseDiscard]]:
   lines = _line_feed(path)
   screenshots_policy, emulators, displays, discarded, seen_displays = _parse_preamble(lines, path)
@@ -201,7 +201,7 @@ def parse_scenario(
   if not emulators:
     raise ValueError("Plan is missing EMULATORS")
   if not seen_displays:
-    raise ValueError("Plan is missing DISPLAYS")
+    raise ValueError("Plan is missing THEMES")
   return screenshots_policy, emulators, displays, steps, discarded
 
 
@@ -211,18 +211,18 @@ def parse_steps(path: Path) -> tuple[list[ParsedStep], list[ParseDiscard]]:
 
 
 def parse_matrix_files(
-    path: Path,
+  path: Path,
 ) -> tuple[str, list[str], list[str], list[str], list[ParseDiscard]]:
   lines = _line_feed(path)
   screenshots_policy, emulators, displays, preamble_discards, seen_displays = _parse_preamble(
-      lines, path
+    lines, path
   )
   if not screenshots_policy:
     raise ValueError("Matrix is missing SCREENSHOTS")
   if not emulators:
     raise ValueError("Matrix is missing EMULATORS")
   if not seen_displays:
-    raise ValueError("Matrix is missing DISPLAYS")
+    raise ValueError("Matrix is missing THEMES")
 
   for line_number, line in lines:
     if line.split(maxsplit=1)[0] not in QAPlanGrammar.GRAMMAR_VOCABULARY:
@@ -262,8 +262,8 @@ def parse_matrix_files(
 
 
 def _parse_members(
-    lines: Iterator[tuple[int, str]],
-    path: Path,
+  lines: Iterator[tuple[int, str]],
+  path: Path,
 ) -> list[tuple[str, str]]:
   members: list[tuple[str, str]] = []
   for line_number, line in lines:
@@ -321,17 +321,17 @@ def _parse_suite_source(path: Path, ) -> tuple[str, list[tuple[str, str]]]:
 
 
 def parse_suite(
-    path: Path,
-    discovered: dict[tuple[str, str], Path] | None = None,
+  path: Path,
+  discovered: dict[tuple[str, str], Path] | None = None,
 ) -> tuple[list[MemberDiscard], list[AcceptedMember]]:
   _suite_name, members = _parse_suite_source(path)
   if discovered is None:
     return [], [
-        AcceptedMember(
-            kind=member_kind,
-            name=member_name,
-            path=path.parent / f"{member_name}.{member_kind}",
-        ) for member_kind, member_name in members
+      AcceptedMember(
+        kind=member_kind,
+        name=member_name,
+        path=path.parent / f"{member_name}.{member_kind}",
+      ) for member_kind, member_name in members
     ]
 
   discarded: list[MemberDiscard] = []
@@ -340,11 +340,11 @@ def parse_suite(
     member = (_kind, _name)
     if member in discovered:
       discarded.append(
-          MemberDiscard(
-              kind=_kind,
-              name=_name,
-              reason="Member was already discovered; cyclic or duplicate include",
-          )
+        MemberDiscard(
+          kind=_kind,
+          name=_name,
+          reason="Member was already discovered; cyclic or duplicate include",
+        )
       )
       continue
     member_path = path.parent / f"{_name}.{_kind}"

@@ -8,21 +8,21 @@ from textwrap import fill
 from typing import Any
 
 from pebbleadapter import PebbleEmulatorConnection
-from qaharnessconfig import DISPLAY_MODE_VALUES, PLANS_ROOT
+from qaharnessconfig import THEME_VALUES, PLANS_ROOT
 from qaplangrammar import (
-    DiscardedItem,
-    MemberDiscard,
-    ParseDiscard,
-    ParsedStep,
-    QAPlanGrammar,
-    validate_slug,
+  DiscardedItem,
+  MemberDiscard,
+  ParseDiscard,
+  ParsedStep,
+  QAPlanGrammar,
+  validate_slug,
 )
 from qaplanparser import parse_matrix_files, parse_scenario, parse_steps, parse_suite
 
 QA_MSG_TEMPERATURE = 10002
 QA_MSG_WEATHER_CONDITION = 10003
 QA_MSG_IS_DAY = 10004
-QA_MSG_DISPLAY_MODE = 10005
+QA_MSG_THEME = 10005
 QA_MSG_MAYBE_CURRENT_LOCATION = 10009
 QA_MSG_BATTERY_ORIENTATION = 10011
 QA_MSG_ONESHOT_BPM = 10020
@@ -76,9 +76,9 @@ class PlanStep(ABC):
 
   @abstractmethod
   def run(
-      self,
-      connection: PebbleEmulatorConnection,
-      capture_screenshot: Callable[[], None],
+    self,
+    connection: PebbleEmulatorConnection,
+    capture_screenshot: Callable[[], None],
   ) -> bool:
     pass
 
@@ -113,35 +113,35 @@ class WeatherStep(PlanStep):
       raise ValueError(f"All fields must have a valid, non-empty value. Provided:\n{self}")
 
     self._step_id = fill(
-        "_".join(
-            filter(
-                None, [
-                    self.capability,
-                    self.emulator,
-                    self.display,
-                    str(self.temp),
-                    str(self.code),
-                    str(self.is_day),
-                    "shots" if self.capture_screenshots else "",
-                ]
-            )
-        ).lower(),
-        width=80,
-        subsequent_indent=" ",
+      "_".join(
+        filter(
+          None, [
+            self.capability,
+            self.emulator,
+            self.display,
+            str(self.temp),
+            str(self.code),
+            str(self.is_day),
+            "shots" if self.capture_screenshots else "",
+          ]
+        )
+      ).lower(),
+      width=80,
+      subsequent_indent=" ",
     )
 
   def run(
-      self,
-      connection: PebbleEmulatorConnection,
-      capture_screenshot: Callable[[], None],
+    self,
+    connection: PebbleEmulatorConnection,
+    capture_screenshot: Callable[[], None],
   ) -> bool:
     connection.send_app_message(
-        {
-            QA_MSG_TEMPERATURE: self.temp,
-            QA_MSG_WEATHER_CONDITION: self.code,
-            QA_MSG_IS_DAY: self.is_day,
-            QA_MSG_DISPLAY_MODE: int(DISPLAY_MODE_VALUES[self.display]),
-        },
+      {
+        QA_MSG_TEMPERATURE: self.temp,
+        QA_MSG_WEATHER_CONDITION: self.code,
+        QA_MSG_IS_DAY: self.is_day,
+        QA_MSG_THEME: int(THEME_VALUES[self.display]),
+      },
     )
     if self.capture_screenshots:
       capture_screenshot()
@@ -162,31 +162,31 @@ class LocationStep(PlanStep):
       raise ValueError(f"All fields must have a valid, non-empty value. Provided:\n{self}")
 
     self._step_id = fill(
-        "_".join(
-            filter(
-                None, [
-                    self.capability,
-                    self.emulator,
-                    self.display,
-                    self.location,
-                    "shots" if self.capture_screenshots else "",
-                ]
-            )
-        ).lower(),
-        width=80,
-        subsequent_indent=" ",
+      "_".join(
+        filter(
+          None, [
+            self.capability,
+            self.emulator,
+            self.display,
+            self.location,
+            "shots" if self.capture_screenshots else "",
+          ]
+        )
+      ).lower(),
+      width=80,
+      subsequent_indent=" ",
     )
 
   def run(
-      self,
-      connection: PebbleEmulatorConnection,
-      capture_screenshot: Callable[[], None],
+    self,
+    connection: PebbleEmulatorConnection,
+    capture_screenshot: Callable[[], None],
   ) -> bool:
     connection.send_app_message(
-        {
-            QA_MSG_MAYBE_CURRENT_LOCATION: self.location,
-            QA_MSG_DISPLAY_MODE: int(DISPLAY_MODE_VALUES[self.display]),
-        },
+      {
+        QA_MSG_MAYBE_CURRENT_LOCATION: self.location,
+        QA_MSG_THEME: int(THEME_VALUES[self.display]),
+      },
     )
     if self.capture_screenshots:
       capture_screenshot()
@@ -207,27 +207,27 @@ class BluetoothStep(PlanStep):
       raise ValueError(f"All fields must have a valid, non-empty value. Provided:\n{self}")
 
     self._step_id = fill(
-        "_".join(
-            filter(
-                None, [
-                    self.capability,
-                    self.emulator,
-                    self.display,
-                    str(self.connected),
-                    "shots" if self.capture_screenshots else "",
-                ]
-            )
-        ).lower(),
-        width=80,
-        subsequent_indent=" ",
+      "_".join(
+        filter(
+          None, [
+            self.capability,
+            self.emulator,
+            self.display,
+            str(self.connected),
+            "shots" if self.capture_screenshots else "",
+          ]
+        )
+      ).lower(),
+      width=80,
+      subsequent_indent=" ",
     )
 
   def run(
-      self,
-      connection: PebbleEmulatorConnection,
-      capture_screenshot: Callable[[], None],
+    self,
+    connection: PebbleEmulatorConnection,
+    capture_screenshot: Callable[[], None],
   ) -> bool:
-    connection.send_app_message({QA_MSG_DISPLAY_MODE: int(DISPLAY_MODE_VALUES[self.display])}, )
+    connection.send_app_message({QA_MSG_THEME: int(THEME_VALUES[self.display])}, )
     if self.capture_screenshots:
       capture_screenshot()
     return_required = connection.set_bluetooth(self.connected)
@@ -251,38 +251,38 @@ class BatteryStep(PlanStep):
     if not ((0 <= self.level <= 100) and (0 <= self.charging <= 1) and
             (0 <= self.orientation <= 1)):
       raise ValueError(
-          f"Battery inputs are invalid, level: '{self.level}', charging: '{self.charging}'",
+        f"Battery inputs are invalid, level: '{self.level}', charging: '{self.charging}'",
       )
 
     self._step_id = fill(
-        "_".join(
-            filter(
-                None, [
-                    self.capability,
-                    self.emulator,
-                    self.display,
-                    str(self.level),
-                    str(self.charging),
-                    "vertical" if self.orientation else "horizontal",
-                    "shots" if self.capture_screenshots else "",
-                ]
-            )
-        ).lower(),
-        width=80,
-        subsequent_indent=" ",
+      "_".join(
+        filter(
+          None, [
+            self.capability,
+            self.emulator,
+            self.display,
+            str(self.level),
+            str(self.charging),
+            "vertical" if self.orientation else "horizontal",
+            "shots" if self.capture_screenshots else "",
+          ]
+        )
+      ).lower(),
+      width=80,
+      subsequent_indent=" ",
     )
 
   def run(
-      self,
-      connection: PebbleEmulatorConnection,
-      capture_screenshot: Callable[[], None],
+    self,
+    connection: PebbleEmulatorConnection,
+    capture_screenshot: Callable[[], None],
   ) -> bool:
     connection.set_battery(self.level, self.charging)
     connection.send_app_message(
-        {
-            QA_MSG_BATTERY_ORIENTATION: self.orientation,
-            QA_MSG_DISPLAY_MODE: int(DISPLAY_MODE_VALUES[self.display])
-        },
+      {
+        QA_MSG_BATTERY_ORIENTATION: self.orientation,
+        QA_MSG_THEME: int(THEME_VALUES[self.display])
+      },
     )
     if self.capture_screenshots:
       capture_screenshot()
@@ -303,33 +303,33 @@ class HealthStep(PlanStep):
     if not all([self.capability, self.emulator]):
       raise ValueError(f"All fields must have a valid, non-empty value. Provided:\n{self}")
     self._step_id = fill(
-        "_".join(
-            filter(
-                None, [
-                    self.capability,
-                    self.emulator,
-                    self.display,
-                    str(self.steps),
-                    str(self.bpm),
-                    "shots" if self.capture_screenshots else "",
-                ]
-            )
-        ).lower(),
-        width=80,
-        subsequent_indent=" ",
+      "_".join(
+        filter(
+          None, [
+            self.capability,
+            self.emulator,
+            self.display,
+            str(self.steps),
+            str(self.bpm),
+            "shots" if self.capture_screenshots else "",
+          ]
+        )
+      ).lower(),
+      width=80,
+      subsequent_indent=" ",
     )
 
   def run(
-      self,
-      connection: PebbleEmulatorConnection,
-      capture_screenshot: Callable[[], None],
+    self,
+    connection: PebbleEmulatorConnection,
+    capture_screenshot: Callable[[], None],
   ) -> bool:
     connection.send_app_message(
-        {
-            QA_MSG_ONESHOT_BPM: self.bpm,
-            QA_MSG_ONESHOT_STEPS: self.steps,
-            QA_MSG_DISPLAY_MODE: int(DISPLAY_MODE_VALUES[self.display]),
-        },
+      {
+        QA_MSG_ONESHOT_BPM: self.bpm,
+        QA_MSG_ONESHOT_STEPS: self.steps,
+        QA_MSG_THEME: int(THEME_VALUES[self.display]),
+      },
     )
     if self.capture_screenshots:
       capture_screenshot()
@@ -360,47 +360,47 @@ class AllForOneStep(PlanStep):
             (0 <= self.is_day <= 1) and (0 <= self.connected <= 1)):
       raise ValueError(f"Invalid input for step: '{self}'")
     self._step_id = fill(
-        "_".join(
-            filter(
-                None, [
-                    self.capability,
-                    self.emulator,
-                    self.display,
-                    str(self.temp),
-                    str(self.code),
-                    str(self.is_day),
-                    str(self.level),
-                    str(self.charging),
-                    "vertical" if self.orientation else "horizontal",
-                    str(self.steps),
-                    str(self.bpm),
-                    self.location,
-                    str(self.connected),
-                    "shots" if self.capture_screenshots else "",
-                ]
-            )
-        ).lower(),
-        width=80,
-        subsequent_indent=" ",
+      "_".join(
+        filter(
+          None, [
+            self.capability,
+            self.emulator,
+            self.display,
+            str(self.temp),
+            str(self.code),
+            str(self.is_day),
+            str(self.level),
+            str(self.charging),
+            "vertical" if self.orientation else "horizontal",
+            str(self.steps),
+            str(self.bpm),
+            self.location,
+            str(self.connected),
+            "shots" if self.capture_screenshots else "",
+          ]
+        )
+      ).lower(),
+      width=80,
+      subsequent_indent=" ",
     )
 
   def run(
-      self,
-      connection: PebbleEmulatorConnection,
-      capture_screenshot: Callable[[], None],
+    self,
+    connection: PebbleEmulatorConnection,
+    capture_screenshot: Callable[[], None],
   ) -> bool:
     connection.set_battery(self.level, self.charging)
     connection.send_app_message(
-        {
-            QA_MSG_ONESHOT_BPM: self.bpm,
-            QA_MSG_ONESHOT_STEPS: self.steps,
-            QA_MSG_TEMPERATURE: self.temp,
-            QA_MSG_WEATHER_CONDITION: self.code,
-            QA_MSG_IS_DAY: self.is_day,
-            QA_MSG_MAYBE_CURRENT_LOCATION: self.location,
-            QA_MSG_BATTERY_ORIENTATION: self.orientation,
-            QA_MSG_DISPLAY_MODE: int(DISPLAY_MODE_VALUES[self.display]),
-        },
+      {
+        QA_MSG_ONESHOT_BPM: self.bpm,
+        QA_MSG_ONESHOT_STEPS: self.steps,
+        QA_MSG_TEMPERATURE: self.temp,
+        QA_MSG_WEATHER_CONDITION: self.code,
+        QA_MSG_IS_DAY: self.is_day,
+        QA_MSG_MAYBE_CURRENT_LOCATION: self.location,
+        QA_MSG_BATTERY_ORIENTATION: self.orientation,
+        QA_MSG_THEME: int(THEME_VALUES[self.display]),
+      },
     )
     if self.capture_screenshots:
       capture_screenshot()
@@ -445,60 +445,60 @@ def create_step_for_capability(step_type: str, capture_screen: bool, **kwargs: A
     return kwargs[name]
 
   shared: dict[str, Any] = {
-      "emulator": str(required("emulator")),
-      "display": str(required("display")),
-      "capture_screenshots": capture_screen,
-      "expected_screenshots": expected,
+    "emulator": str(required("emulator")),
+    "display": str(required("display")),
+    "capture_screenshots": capture_screen,
+    "expected_screenshots": expected,
   }
   match _capability:
     case "weather":
       return WeatherStep(
-          **shared,
-          temp=int(required("temp")),
-          code=int(required("code")),
-          is_day=int(required("is_day")),
+        **shared,
+        temp=int(required("temp")),
+        code=int(required("code")),
+        is_day=int(required("is_day")),
       )
 
     case "location":
       return LocationStep(
-          **shared,
-          location=str(required("location")),
+        **shared,
+        location=str(required("location")),
       )
 
     case "bluetooth":
       return BluetoothStep(
-          **shared,
-          connected=int(required("connected")),
+        **shared,
+        connected=int(required("connected")),
       )
 
     case "battery":
       return BatteryStep(
-          **shared,
-          level=int(required("level")),
-          charging=int(required("charging")),
-          orientation=int(required("orientation")),
+        **shared,
+        level=int(required("level")),
+        charging=int(required("charging")),
+        orientation=int(required("orientation")),
       )
 
     case "health":
       return HealthStep(
-          **shared,
-          bpm=int(required("bpm")),
-          steps=int(required("steps")),
+        **shared,
+        bpm=int(required("bpm")),
+        steps=int(required("steps")),
       )
 
     case "all":
       return AllForOneStep(
-          **shared,
-          temp=int(required("temp")),
-          code=int(required("code")),
-          is_day=int(required("is_day")),
-          level=int(required("level")),
-          charging=int(required("charging")),
-          bpm=int(required("bpm")),
-          steps=int(required("steps")),
-          location=str(required("location")),
-          connected=int(required("connected")),
-          orientation=int(required("orientation")),
+        **shared,
+        temp=int(required("temp")),
+        code=int(required("code")),
+        is_day=int(required("is_day")),
+        level=int(required("level")),
+        charging=int(required("charging")),
+        bpm=int(required("bpm")),
+        steps=int(required("steps")),
+        location=str(required("location")),
+        connected=int(required("connected")),
+        orientation=int(required("orientation")),
       )
 
     case _:
@@ -506,23 +506,21 @@ def create_step_for_capability(step_type: str, capture_screen: bool, **kwargs: A
 
 
 def _expand_step_template(
-    template: ParsedStep,
-    execution_configs: list[tuple[str, str]],
-    screenshots_policy: str,
+  template: ParsedStep,
+  execution_configs: list[tuple[str, str]],
+  screenshots_policy: str,
 ) -> tuple[dict[str, PlanStep], list[ResolutionDiscard]]:
   steps: dict[str, PlanStep] = {}
   discarded: list[ResolutionDiscard] = []
   for emulator, display in execution_configs:
     if not QAPlanGrammar.is_capability_supported_by_emulator(template.capability, emulator):
       discarded.append(
-          ResolutionDiscard(
-              capability=template.capability,
-              execution_config=(emulator, display),
-              reason=(
-                  f"Emulator '{emulator}' doesn't support capability "
-                  f"'{template.capability}'"
-              )
-          )
+        ResolutionDiscard(
+          capability=template.capability,
+          execution_config=(emulator, display),
+          reason=(f"Emulator '{emulator}' doesn't support capability "
+                  f"'{template.capability}'")
+        )
       )
       continue
 
@@ -531,15 +529,15 @@ def _expand_step_template(
     fields["display"] = display
     try:
       step: PlanStep = create_step_for_capability(
-          template.capability, screenshots_policy == "yes", **fields
+        template.capability, screenshots_policy == "yes", **fields
       )
     except (TypeError, ValueError) as exc:
       discarded.append(
-          ResolutionDiscard(
-              capability=template.capability,
-              execution_config=(emulator, display),
-              reason=f"Could not create step: {exc}",
-          )
+        ResolutionDiscard(
+          capability=template.capability,
+          execution_config=(emulator, display),
+          reason=f"Could not create step: {exc}",
+        )
       )
       continue
     steps[step.step_id] = step
@@ -547,7 +545,7 @@ def _expand_step_template(
 
 
 def _create_execution_configs(
-    emulators: list[str], displays: list[str]
+  emulators: list[str], displays: list[str]
 ) -> tuple[list[tuple[str, str]], list[ResolutionDiscard]]:
   configs: list[tuple[str, str]] = []
   discarded: list[ResolutionDiscard] = []
@@ -555,11 +553,11 @@ def _create_execution_configs(
     for display in displays:
       if not QAPlanGrammar.is_valid_display_for_emulator(display, emulator):
         discarded.append(
-            ResolutionDiscard(
-                capability="",
-                execution_config=(emulator, display),
-                reason=f"Display '{display}' is unsupported on emulator '{emulator}'",
-            )
+          ResolutionDiscard(
+            capability="",
+            execution_config=(emulator, display),
+            reason=f"Display '{display}' is unsupported on emulator '{emulator}'",
+          )
         )
         continue
       configs.append((emulator, display))
@@ -567,13 +565,13 @@ def _create_execution_configs(
 
 
 def _resolve_plan_inputs(
-    name: str,
-    path: Path,
-    screenshots_policy: str,
-    emulators: list[str],
-    displays: list[str],
-    templates: list[ParsedStep],
-    parse_discards: list[ParseDiscard],
+  name: str,
+  path: Path,
+  screenshots_policy: str,
+  emulators: list[str],
+  displays: list[str],
+  templates: list[ParsedStep],
+  parse_discards: list[ParseDiscard],
 ) -> PlanDefinition:
   steps: dict[str, PlanStep] = {}
   execution_configs, resolution_discards = _create_execution_configs(emulators, displays)
@@ -588,25 +586,25 @@ def _resolve_plan_inputs(
 
   if not steps:
     raise ValueError(
-        fill(
-            f"No executable steps remain for plan '{name}' after filtering",
-            width=80,
-            subsequent_indent=" "
-        )
+      fill(
+        f"No executable steps remain for plan '{name}' after filtering",
+        width=80,
+        subsequent_indent=" "
+      )
     )
 
   return PlanDefinition(
-      name=name,
-      path=path,
-      steps=steps,
-      execution_configs=execution_configs,
-      discarded=discarded,
+    name=name,
+    path=path,
+    steps=steps,
+    execution_configs=execution_configs,
+    discarded=discarded,
   )
 
 
 def _expand_suite_members(path: Path, ) -> tuple[dict[tuple[str, str], Path], list[MemberDiscard]]:
   discovered: dict[tuple[str, str], Path] = {
-      ("suite", path.stem): path,
+    ("suite", path.stem): path,
   }
   member_types: list[tuple[str, str]] = [("suite", path.stem)]
   discarded: list[MemberDiscard] = []
@@ -627,30 +625,30 @@ def _expand_suite_members(path: Path, ) -> tuple[dict[tuple[str, str], Path], li
         continue
       del discovered[member]
       discarded.append(
-          MemberDiscard(
-              kind=new_member.kind,
-              name=new_member.name,
-              reason=f"Unknown included plan '{new_member.name}'",
-          )
+        MemberDiscard(
+          kind=new_member.kind,
+          name=new_member.name,
+          reason=f"Unknown included plan '{new_member.name}'",
+        )
       )
   return discovered, discarded
 
 
 def _resolve_target_definition(
-    path: Path,
-    target_kind: str,
-    plans_dir: Path,
+  path: Path,
+  target_kind: str,
+  plans_dir: Path,
 ) -> PlanDefinition:
   if target_kind == "scenario":
     screenshots_policy, emulators, displays, templates, parse_discards = parse_scenario(path)
     return _resolve_plan_inputs(
-        path.stem,
-        path,
-        screenshots_policy,
-        emulators,
-        displays,
-        templates,
-        parse_discards,
+      path.stem,
+      path,
+      screenshots_policy,
+      emulators,
+      displays,
+      templates,
+      parse_discards,
     )
 
   if target_kind == "suite":
@@ -664,9 +662,9 @@ def _resolve_target_definition(
       if member_kind == "suite":
         continue
       resolved = _resolve_target_definition(
-          member_path,
-          member_kind,
-          plans_dir,
+        member_path,
+        member_kind,
+        plans_dir,
       )
       steps.update(resolved.steps)
       for config in resolved.execution_configs:
@@ -678,11 +676,11 @@ def _resolve_target_definition(
       raise ValueError(f"No executable steps remain for suite '{path.stem}' after filtering")
 
     return PlanDefinition(
-        name=path.stem,
-        path=path,
-        steps=steps,
-        execution_configs=execution_configs,
-        discarded=discarded,
+      name=path.stem,
+      path=path,
+      steps=steps,
+      execution_configs=execution_configs,
+      discarded=discarded,
     )
   if target_kind == "matrix":
     screenshots_policy, emulators, displays, step_files, parse_discards = parse_matrix_files(path)
@@ -695,13 +693,13 @@ def _resolve_target_definition(
       templates.extend(step_templates)
       parse_discards.extend(step_discards)
     return _resolve_plan_inputs(
-        path.stem,
-        path,
-        screenshots_policy,
-        emulators,
-        displays,
-        templates,
-        parse_discards,
+      path.stem,
+      path,
+      screenshots_policy,
+      emulators,
+      displays,
+      templates,
+      parse_discards,
     )
   raise ValueError(f"Unsupported QA Plan type: '{target_kind}'")
 
@@ -715,8 +713,8 @@ def _resolve_target_path(target_name: str, root_dir: Path) -> tuple[Path, str]:
       to_check = explicit_path
     else:
       matches = [
-          root_dir / f"{target_name}{suffix}" for suffix in QAPlanGrammar.ACCEPTED_PLAN_TYPES
-          if (root_dir / f"{target_name}{suffix}").is_file()
+        root_dir / f"{target_name}{suffix}" for suffix in QAPlanGrammar.ACCEPTED_PLAN_TYPES
+        if (root_dir / f"{target_name}{suffix}").is_file()
       ]
       if not matches:
         raise ValueError(f"Unknown plan or suite '{target_name}'")

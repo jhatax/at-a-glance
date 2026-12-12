@@ -1,7 +1,7 @@
 PREAMBLE
   SCREENSHOTS yes
   EMULATORS emery chalk basalt gabbro
-  DISPLAYS white black oxford celeste
+  THEMES white black oxford celeste
 END
 
 STEPS

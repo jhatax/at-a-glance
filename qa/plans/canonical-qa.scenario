@@ -1,7 +1,7 @@
 PREAMBLE
   SCREENSHOTS yes
   EMULATORS emery chalk
-  DISPLAYS white black celeste oxford
+  THEMES white black celeste oxford
 END
 
 EXECUTE

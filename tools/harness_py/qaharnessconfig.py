@@ -9,13 +9,17 @@ QA_ROOT: Final = REPO_ROOT / "qa"
 PLANS_ROOT: Final = QA_ROOT / "plans"
 QARUNS_ROOT: Final = QA_ROOT / "qa-runs"
 
-DISPLAY_MODE_VALUES: Final = MappingProxyType(
-    {
-        "white": 0,
-        "black": 1,
-        "celeste": 2,
-        "oxford": 3,
-    }
+THEME_VALUES: Final = MappingProxyType(
+  {
+    "white": 1,
+    "black": 2,
+    "celeste": 3,
+    "oxford": 4,
+    "white-black": 12,
+    "white-oxford": 14,
+    "celeste-black": 32,
+    "celeste-oxford": 34,
+  }
 )
 
 for path in (HARNESS_ROOT, REPO_ROOT, QA_ROOT):

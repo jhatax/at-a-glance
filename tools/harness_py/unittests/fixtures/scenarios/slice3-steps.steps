@@ -1,6 +1,6 @@
 PREAMBLE
   EMULATORS should_be_ignored
-  DISPLAYS should_be_ignored
+  THEMES should_be_ignored
 END
 
 EXECUTE

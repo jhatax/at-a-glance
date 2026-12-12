@@ -1,0 +1,12 @@
+PREAMBLE
+  SCREENSHOTS yes
+  EMULATORS emery flint
+  THEMES white-black
+END
+
+EXECUTE
+  STEP weather temp=265 code=0 is_day=1
+  STEP weather temp=265 code=0 is_day=0
+  # Change the last temperature so the resolver keeps both daytime steps.
+  STEP weather temp=280 code=0 is_day=1
+END

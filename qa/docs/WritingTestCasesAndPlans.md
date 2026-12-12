@@ -15,7 +15,7 @@ Save this as `qa/plans/weather-preview.scenario`. It sends a clear daytime readi
 PREAMBLE
   SCREENSHOTS yes
   EMULATORS emery
-  DISPLAYS white
+  THEMES white
 END
 
 EXECUTE
@@ -48,7 +48,7 @@ Save this as `qa/plans/weather-matrix.matrix`:
 PREAMBLE
   SCREENSHOTS yes
   EMULATORS emery chalk
-  DISPLAYS white black
+  THEMES white black
 END
 
 STEPS
@@ -75,11 +75,13 @@ Use a member's filename without its extension. `INCLUDE SUITE` can reference ano
 
 - Close each `PREAMBLE`, `EXECUTE`, `STEPS`, or `MEMBERS` block with `END`.
 - A scenario has a preamble and inline `EXECUTE` steps. A matrix has a preamble and a `STEPS` block. A suite uses `MEMBERS`, and a reusable steps file uses `EXECUTE`.
-- In a preamble, give `SCREENSHOTS` one value, `yes` or `no`. Give `EMULATORS` and `DISPLAYS` one or more names.
+- In a preamble, give `SCREENSHOTS` one value, `yes` or `no`. Give `EMULATORS` and `THEMES` one or more names.
 - Keep comments on their own lines. The parser ignores the whole line wherever it finds `#`. It also skips text outside the grammar, so validate after editing.
 - A scenario or matrix needs at least one executable step. A suite needs at least one member and must resolve to executable steps.
 
-Use `aplite`, `basalt`, `chalk`, `diorite`, `emery`, `flint`, or `gabbro`. All support `white` and `black`. Basalt, Chalk, Emery, and Gabbro also support `celeste` and `oxford`. Steps inherit their display from the plan.
+Use `aplite`, `basalt`, `chalk`, `diorite`, `emery`, `flint`, or `gabbro`. All support the fixed displays `white` and `black` and the scheduled pair `white-black`. Basalt, Chalk, Emery, and Gabbro also support the fixed displays `celeste` and `oxford` and the pairs `white-oxford`, `celeste-black`, and `celeste-oxford`. Scheduled pairs list the day theme first. Steps inherit their display from the plan.
+
+Use [smoke-theme](../plans/smoke-theme.scenario) to check the white → black → white palette sequence on Emery and Flint. Run `./aag-build-qa.sh --exec smoke-theme` and inspect the three screenshots per emulator.
 
 ## Steps and arguments
 

@@ -2,7 +2,7 @@
 PREAMBLE
   SCREENSHOTS yes
   EMULATORS emery
-  DISPLAYS white
+  THEMES white
 END
 
 EXECUTE

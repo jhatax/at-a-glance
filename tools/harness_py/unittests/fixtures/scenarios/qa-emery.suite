@@ -1,0 +1,9 @@
+PREAMBLE
+END
+
+MEMBERS
+  INCLUDE SCENARIO emery-weather
+  INCLUDE SCENARIO emery-battery
+  INCLUDE SCENARIO emery-health
+  INCLUDE SCENARIO emery-location
+END

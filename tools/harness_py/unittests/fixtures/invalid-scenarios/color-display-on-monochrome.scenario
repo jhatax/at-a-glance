@@ -1,7 +1,7 @@
 PREAMBLE
   SCREENSHOTS no
   EMULATORS flint
-  DISPLAYS celeste
+  THEMES celeste
 END
 
 EXECUTE
