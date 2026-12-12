@@ -47,7 +47,7 @@ uint32_t app_message_inbox_size() {
   // 2. TEMPERATURE | 10002 | sizeof(int32_t)
   // 3. WEATHER_CONDITION | 10003 | sizeof(int32_t)
   // 4. IS_DAY | 10004 | sizeof(int32_t)
-  // 5. DISPLAY_MODE | 10005 | APP_MESSAGE_CONFIG_VALUE_SIZE
+  // 5. THEME | 10005 | APP_MESSAGE_CONFIG_VALUE_SIZE
   // 6. STEPS_GOAL | 10006 | sizeof(int32_t)
   // STEPS_GOAL_CUSTOM (7) and STEPS_GOAL_PRESET (8) do not cross the JS<->C boundary
   // these two are processed in the handler for WebViewClosed.
@@ -148,7 +148,7 @@ void inbox_received_handler(
     APP_LOG(APP_LOG_LEVEL_WARNING, "AppMessage context should never be NULL");
     return;
   }
-  if (parse_ready_sentinel(iter)) {
+  if (parse_PKJS_sync(iter)) {
     respond_to_sync(context);
   }
 

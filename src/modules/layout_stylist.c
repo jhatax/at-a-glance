@@ -1,3 +1,4 @@
+#include "climate.h"
 #include "layout_blueprints.h"
 #include "layout_style.h"
 #include "watchface_layout.h"
@@ -210,7 +211,7 @@ void layout_watchface_unload_custom_fonts(
 
 // Stylist: Color Palettes
 #ifdef PBL_COLOR
-static const ColorPalette color_dark_palette = {
+static const ColorPalette oxford_palette = {
     .is_light_mode = false,
     .background = GColorOxfordBlue,
     .time_text = GColorCeleste,
@@ -219,7 +220,7 @@ static const ColorPalette color_dark_palette = {
     .outofrange_text = GColorLightGray,
 };
 
-static const ColorPalette color_light_palette = {
+static const ColorPalette celeste_palette = {
     .is_light_mode = true,
     .background = GColorCeleste,
     .time_text = GColorOxfordBlue,
@@ -229,7 +230,7 @@ static const ColorPalette color_light_palette = {
 };
 #endif
 
-static const ColorPalette mono_dark_palette = {
+static const ColorPalette w_on_b_palette = {
     .is_light_mode = false,
     .background = GColorBlack,
     .time_text = GColorWhite,
@@ -238,7 +239,7 @@ static const ColorPalette mono_dark_palette = {
     .outofrange_text = GColorLightGray,
 };
 
-static const ColorPalette mono_light_palette = {
+static const ColorPalette b_on_w_palette = {
     .is_light_mode = true,
     .background = GColorWhite,
     .time_text = GColorBlack,
@@ -249,30 +250,68 @@ static const ColorPalette mono_light_palette = {
 
 // API Contract: If style is a valid value, the palette will always be non-NULL
 // Invariant satisfied because the value assigned to palette is a pointer to
-// one of two static-constant structs with module-scope.
+// static-constant structs with module-scope.
 void layout_watchface_update_palette(
     WatchfaceSurfaceStyle* style,
-    SupportedDisplayModes display_mode) {
-  if (!style) {
+    const SupportedTheme theme) {
+  if (!style || !is_theme_valid(theme)) {
     return;
   }
   const ColorPalette* pal = NULL;
-  switch (display_mode) {
-#ifdef PBL_COLOR
-    case DISPLAY_MODE_LIGHT_COLOR:
-      pal = &color_light_palette;
+  switch (theme) {
+    case THEME_B_ON_W:
+      pal = &b_on_w_palette;
       break;
-    case DISPLAY_MODE_DARK_COLOR:
-      pal = &color_dark_palette;
+    case THEME_W_ON_B:
+      pal = &w_on_b_palette;
+      break;
+#ifdef PBL_COLOR
+    case THEME_CELESTE:
+      pal = &celeste_palette;
+      break;
+    case THEME_OXFORD:
+      pal = &oxford_palette;
       break;
 #endif
-    case DISPLAY_MODE_DARK_MONOCHROME:
-      pal = &mono_dark_palette;
-      break;
-    case DISPLAY_MODE_LIGHT_MONOCHROME:
     default:
-      pal = &mono_light_palette;
+      pal = &b_on_w_palette;
       break;
   }
   style->palette = pal;
+}
+
+inline bool is_theme_valid(
+    const int theme) {
+  switch (theme) {
+    case THEME_B_ON_W:
+    case THEME_W_ON_B:
+    case THEME_MIXED_BW_WB:
+      return true;
+#ifdef PBL_COLOR
+    case THEME_CELESTE:
+    case THEME_OXFORD:
+    case THEME_MIXED_BW_OX:
+    case THEME_MIXED_CEL_WB:
+    case THEME_MIXED_CEL_OX:
+      return true;
+#endif
+    default:
+      return false;
+  }
+}
+
+inline bool is_theme_mixed(
+    const int theme) {
+  switch (theme) {
+    case THEME_MIXED_BW_WB:
+      return true;
+#ifdef PBL_COLOR
+    case THEME_MIXED_BW_OX:
+    case THEME_MIXED_CEL_WB:
+    case THEME_MIXED_CEL_OX:
+      return true;
+#endif
+    default:
+      return false;
+  }
 }

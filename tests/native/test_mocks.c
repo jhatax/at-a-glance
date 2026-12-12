@@ -262,23 +262,12 @@ void test_watchface_reset(
     void) {
   memset(&test_watchface, 0, sizeof(test_watchface));
 }
-void watchface_refresh(
+void watchface_action_updates(
     WatchfaceUpdateMask updates,
     const WatchfaceEventData* data) {
-  ++test_watchface.refreshes;
+  ++test_watchface.dispatches;
   test_watchface.updates = updates;
   test_watchface.data = *data;
-}
-void watchface_repaint(
-    const WatchfaceEventData* data) {
-  ++test_watchface.repaints;
-  test_watchface.data = *data;
-}
-void watchface_maybe_relayout(
-    WatchfaceUpdateMask* updates) {
-  ++test_watchface.relayouts;
-  // Add a marker to prove runtime dispatch observes the updated mask.
-  *updates |= WATCHFACE_UPDATE_BT_LAYOUT;
 }
 #ifdef PBL_HEALTH
 void bpm_module_oneshot_set_bpm(

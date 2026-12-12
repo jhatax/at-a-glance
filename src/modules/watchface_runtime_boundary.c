@@ -25,11 +25,10 @@ static void apply_settings_data(
 
   int32_t previous = 0;
 
-  if (data->parsed & WATCHFACE_DATA_DISPLAY_MODE) {
-    SupportedDisplayModes previous = settings->display_mode;
-    if (settings_set_display_mode(settings, data->display_mode) &&
-        (settings->display_mode != previous)) {
-      *refresh = (WatchfaceUpdateMask)(*refresh | WATCHFACE_REPAINT);
+  if (data->parsed & WATCHFACE_DATA_THEME) {
+    SupportedTheme previous = settings->theme;
+    if (settings_set_theme(settings, data->theme) && (settings->theme != previous)) {
+      *refresh |= WATCHFACE_REPAINT;
       data->settings_changed = true;
     }
   }
@@ -37,7 +36,7 @@ static void apply_settings_data(
   if (data->parsed & WATCHFACE_DATA_TEMP_UNIT) {
     previous = settings->temp_unit;
     if (settings_set_temp_unit(settings, data->temp_unit) && (settings->temp_unit != previous)) {
-      *refresh = (WatchfaceUpdateMask)(*refresh | WATCHFACE_UPDATE_CLIMATE);
+      *refresh |= WATCHFACE_UPDATE_CLIMATE;
     }
   }
 
@@ -45,7 +44,7 @@ static void apply_settings_data(
     previous = settings->battery_orientation;
     if (settings_set_battery_orientation(settings, data->battery_orientation) &&
         (settings->battery_orientation != previous)) {
-      *refresh = (WatchfaceUpdateMask)(*refresh | WATCHFACE_UPDATE_BATTERY_ORIENTATION);
+      *refresh |= WATCHFACE_UPDATE_BATTERY_ORIENTATION;
       data->settings_changed = true;
     }
   }
@@ -54,7 +53,7 @@ static void apply_settings_data(
   if (data->parsed & WATCHFACE_DATA_STEPS_GOAL) {
     previous = settings->steps_goal;
     if (settings_set_steps_goal(settings, data->steps_goal) && (settings->steps_goal != previous)) {
-      *refresh = (WatchfaceUpdateMask)(*refresh | WATCHFACE_UPDATE_HEALTH);
+      *refresh |= WATCHFACE_UPDATE_HEALTH;
       data->settings_changed = true;
     }
   }
@@ -74,7 +73,7 @@ static void apply_location_data(
   if (data->received & WATCHFACE_DATA_LOCATION) {
     // Data was received; should be refreshed
     // If data couldn't be parsed, refresh will show out of range text
-    *refresh = (WatchfaceUpdateMask)(*refresh | WATCHFACE_UPDATE_LOCATION);
+    *refresh |= WATCHFACE_UPDATE_LOCATION;
   }
 }
 
@@ -89,13 +88,12 @@ static void apply_weather_data(
     data->current_climate.received = true;
     // Data was received; should be refreshed
     // If data couldn't be parsed, refresh will display "Unavailable state"
-    *refresh = (WatchfaceUpdateMask)(*refresh | WATCHFACE_UPDATE_CLIMATE);
-    WatchfaceDataMask weather_parsed = (WatchfaceDataMask)(data->parsed & c_weather_mask);
-    if (weather_parsed == c_weather_mask) {
-      data->current_climate.complete = true;
+    *refresh |= WATCHFACE_UPDATE_CLIMATE;
+    if (c_weather_mask == (data->parsed & c_weather_mask)) {
       data->current_climate.celsius_tenths = data->temperature_celsius_tenths;
       data->current_climate.weather_condition = data->weather_condition;
       data->current_climate.is_day = data->is_day;
+      data->current_climate.complete = true;
     }
   }
 }
@@ -108,22 +106,22 @@ static void apply_subscribed_service_updates(
   }
 
   if (data->parsed & WATCHFACE_DATA_TIME_TICK) {
-    *refresh = (WatchfaceUpdateMask)(*refresh | WATCHFACE_UPDATE_TIME);
+    *refresh |= WATCHFACE_UPDATE_TIME;
   }
   if (data->parsed & WATCHFACE_DATA_DATE_TICK) {
-    *refresh = (WatchfaceUpdateMask)(*refresh | WATCHFACE_UPDATE_DATE);
+    *refresh |= WATCHFACE_UPDATE_DATE;
   }
   if (data->parsed & WATCHFACE_DATA_BATTERY_EVENT) {
-    *refresh = (WatchfaceUpdateMask)(*refresh | WATCHFACE_UPDATE_BATTERY);
+    *refresh |= WATCHFACE_UPDATE_BATTERY;
   }
 
   if (data->parsed & WATCHFACE_DATA_BLUETOOTH) {
-    *refresh = (WatchfaceUpdateMask)(*refresh | WATCHFACE_UPDATE_BLUETOOTH);
+    *refresh |= WATCHFACE_UPDATE_BLUETOOTH;
   }
 
 #ifdef PBL_HEALTH
   if (data->parsed & WATCHFACE_DATA_HEALTH_EVENT) {
-    *refresh = (WatchfaceUpdateMask)(*refresh | WATCHFACE_UPDATE_HEALTH);
+    *refresh |= WATCHFACE_UPDATE_HEALTH;
   }
 #endif
 }
@@ -140,12 +138,12 @@ static void apply_oneshot_health_data(
 
   if (data->parsed & WATCHFACE_DATA_ONESHOT_BPM) {
     bpm_module_oneshot_set_bpm(data->oneshot_bpm);
-    *refresh = (WatchfaceUpdateMask)(*refresh | WATCHFACE_UPDATE_HEALTH);
+    *refresh |= WATCHFACE_UPDATE_HEALTH;
   }
 
   if (data->parsed & WATCHFACE_DATA_ONESHOT_STEPS) {
     steps_module_oneshot_set_steps(data->oneshot_steps);
-    *refresh = (WatchfaceUpdateMask)(*refresh | WATCHFACE_UPDATE_HEALTH);
+    *refresh |= WATCHFACE_UPDATE_HEALTH;
   }
 }
 #endif
@@ -159,23 +157,14 @@ void watchface_apply_received_data(
 
   WatchfaceUpdateMask refresh = WATCHFACE_UPDATE_NONE;
 
+  apply_subscribed_service_updates(data, &refresh);
   apply_settings_data(data, settings, &refresh);
   apply_weather_data(data, &refresh);
   apply_location_data(data, &refresh);
-  apply_subscribed_service_updates(data, &refresh);
 
 #ifdef PBL_HEALTH
   apply_oneshot_health_data(data, &refresh);
 #endif
 
-  if (refresh & WATCHFACE_UPDATE_BATTERY_ORIENTATION) {
-    // If a relayout is needed, this function should mark elements to be reset and redrawn
-    watchface_maybe_relayout(&refresh);
-  }
-
-  if (refresh & WATCHFACE_REPAINT) {
-    watchface_repaint(data);
-  } else if (refresh != WATCHFACE_UPDATE_NONE) {
-    watchface_refresh(refresh, data);
-  }
+  watchface_action_updates(refresh, data);
 }

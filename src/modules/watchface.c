@@ -56,6 +56,7 @@ static const WatchfaceUpdateMask WATCHFACE_UPDATE_ALL_STRATA =
     WATCHFACE_UPDATE_TIME | WATCHFACE_UPDATE_DATE | WATCHFACE_UPDATE_BATTERY |
     WATCHFACE_UPDATE_HORIZ_RULE | WATCHFACE_UPDATE_CLIMATE | WATCHFACE_UPDATE_LOCATION |
     WATCHFACE_UPDATE_BT_LAYOUT | PBL_IF_HEALTH_ELSE(WATCHFACE_UPDATE_HEALTH, WATCHFACE_UPDATE_NONE);
+
 typedef enum {
   NO_STRATA_MASK = 0,
   DATE_STRATUM_MASK = 1 << 0,
@@ -80,12 +81,15 @@ static Layer* s_nobt_icon_layer = NULL;
 static Layer* s_horiz_rule_layer = NULL;
 
 // Function declarations
-static void watchface_load_and_apply_palette(void);
+static void watchface_refresh(
+    WatchfaceUpdateMask updates,
+    const WatchfaceEventData* data);
 static void watchface_load_and_apply_fonts(void);
 
-static void watchface_load_and_apply_palette() {
+static void watchface_load_and_apply_palette(
+    SupportedTheme theme) {
   // Update the palette
-  layout_watchface_update_palette(&(s_surface.style), s_wf_settings->display_mode);
+  layout_watchface_update_palette(&(s_surface.style), theme);
 
   // set the background color according to palette
   if (s_surface.style.palette) {
@@ -218,8 +222,15 @@ bool watchface_create(
   }
   bool created = false;
   if (success) {
-    // Load & Apply Style
-    watchface_load_and_apply_palette();
+    SupportedTheme theme = s_wf_settings->theme;
+    // Load & Apply Theme -> at startup, if the user has chosen a scheduled theme switch,
+    // we do not have data to conclude whether it is night or day. Therefore,
+    // I'm making a product decision to start with the light theme for maximum readability
+    // until we get the first weather packet which will establish day or night.
+    // Once we have data, we will honor the user's preference and select the right theme.
+    // If this decision changes, update is_day's default / init value in `climate.c`.
+    theme = is_theme_mixed(theme) ? (theme & LIGHT_THEME_MASK) : theme;
+    watchface_load_and_apply_palette(theme);
 
     // Load & Apply Fonts (one-time activity for every launch)
     watchface_load_and_apply_fonts();
@@ -350,7 +361,7 @@ void watchface_destroy() {
 
 // If a relayout is needed, this function *will* mark additional elements to be updated
 // The watchface delegates update type and extent to modules vs. deciding unilaterally
-void watchface_maybe_relayout(
+static void watchface_maybe_relayout(
     WatchfaceUpdateMask* refresh) {
   if (!s_wf_window || !s_wf_settings || !refresh) {
     return;
@@ -365,18 +376,7 @@ void watchface_maybe_relayout(
   }
 }
 
-void watchface_repaint(
-    const WatchfaceEventData* data) {
-  if (!s_wf_window || !s_wf_settings || !data) {
-    return;
-  }
-
-  // Re-style if needed
-  watchface_load_and_apply_palette();
-  watchface_refresh(WATCHFACE_UPDATE_ALL_STRATA, data);
-}
-
-void watchface_refresh(
+static void watchface_refresh(
     WatchfaceUpdateMask updates,
     const WatchfaceEventData* data) {
   if (!s_wf_window || !s_wf_settings || updates == WATCHFACE_UPDATE_NONE || !data) {
@@ -464,4 +464,41 @@ void watchface_refresh(
     }
   }
 #endif
+}
+
+void watchface_action_updates(
+    WatchfaceUpdateMask refresh,
+    const WatchfaceEventData* data) {
+  if (!s_wf_settings || !data) {
+    return;
+  }
+
+  // All data has been applied, Two things to do if we have a mixed_mode theme:
+  // 1. Confirm whether a switch event has occurred
+  // 2. Select theme to be loaded
+  SupportedTheme theme = s_wf_settings->theme;
+  if (is_theme_mixed(theme)) {
+    bool key = climate_module_get_is_day();
+    if (data->current_climate.complete) {
+      if ((1 == data->current_climate.is_day) != key) {
+        refresh |= WATCHFACE_REPAINT;
+        key = !key;
+      }
+    }
+    theme = (key) ? theme & LIGHT_THEME_MASK : theme & DARK_THEME_MASK;
+  }
+
+  if (refresh & WATCHFACE_UPDATE_BATTERY_ORIENTATION) {
+    // If a relayout is needed, this function should mark elements to be reset and redrawn
+    watchface_maybe_relayout(&refresh);
+  }
+
+  if (refresh & WATCHFACE_REPAINT) {
+    watchface_load_and_apply_palette(theme);
+    refresh = WATCHFACE_UPDATE_ALL_STRATA;
+  }
+
+  if (refresh != WATCHFACE_UPDATE_NONE) {
+    watchface_refresh(refresh, data);
+  }
 }

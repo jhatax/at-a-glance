@@ -190,7 +190,7 @@ void test_comms__coalesced_inbox(
   inbox_received_handler(&iter, &settings);
   cl_assert(test_pebble.sends == 1 && settings.temp_unit == TEMP_UNIT_C);
   cl_assert_equal_i(0, test_storage_write_calls);
-  cl_assert(test_watchface.refreshes == 1 && !test_watchface.repaints);
+  cl_assert_equal_i(1, test_watchface.dispatches);
   WatchfaceUpdateMask expected = WATCHFACE_UPDATE_CLIMATE | WATCHFACE_UPDATE_LOCATION;
 #ifdef PBL_HEALTH
   expected |= WATCHFACE_UPDATE_HEALTH;
@@ -236,5 +236,5 @@ void test_comms__inbox_persistence_policy(
   inbox_received_handler(NULL, &settings);
   inbox_received_handler(&iter, NULL);
   inbox_dropped_callback(APP_MSG_BUSY, &settings);
-  cl_assert(!test_watchface.refreshes && test_storage_write_calls == writes);
+  cl_assert(!test_watchface.dispatches && test_storage_write_calls == writes);
 }

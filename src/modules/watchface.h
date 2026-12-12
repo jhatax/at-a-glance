@@ -28,7 +28,7 @@ typedef enum {
   WATCHFACE_DATA_TEMPERATURE = 1 << 1,
   WATCHFACE_DATA_WEATHER_CONDITION = 1 << 2,
   WATCHFACE_DATA_IS_DAY = 1 << 3,
-  WATCHFACE_DATA_DISPLAY_MODE = 1 << 4,
+  WATCHFACE_DATA_THEME = 1 << 4,
   WATCHFACE_DATA_TIME_TICK = 1 << 5,
   WATCHFACE_DATA_DATE_TICK = 1 << 6,
   WATCHFACE_DATA_BATTERY_EVENT = 1 << 7,
@@ -68,7 +68,7 @@ typedef struct {
   WatchfaceDataMask parsed;
 
   int temp_unit;
-  int display_mode;
+  int theme;
   int steps_goal;
   int battery_orientation;
   bool settings_changed : 1;
@@ -98,10 +98,8 @@ bool watchface_create(
     Window* window,
     const WatchfaceSettings* settings);
 void watchface_destroy();
-void watchface_maybe_relayout(WatchfaceUpdateMask* refresh);
-void watchface_repaint(const WatchfaceEventData* data);
-void watchface_refresh(
-    WatchfaceUpdateMask updates,
+void watchface_action_updates(
+    WatchfaceUpdateMask refresh,
     const WatchfaceEventData* data);
 void watchface_apply_received_data(
     WatchfaceEventData* data,

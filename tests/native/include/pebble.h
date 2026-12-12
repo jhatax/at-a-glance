@@ -73,7 +73,7 @@ enum {
   MESSAGE_KEY_TEMPERATURE = 10002,
   MESSAGE_KEY_WEATHER_CONDITION = 10003,
   MESSAGE_KEY_IS_DAY = 10004,
-  MESSAGE_KEY_DISPLAY_MODE = 10006,
+  MESSAGE_KEY_THEME = 10006,
   MESSAGE_KEY_STEPS_GOAL = 10008,
   MESSAGE_KEY_MAYBE_CURRENT_LOCATION = 10011,
   MESSAGE_KEY_SYNC = 10012,
@@ -91,12 +91,14 @@ void test_app_log(
 #define GColorClear ((GColor){.argb = 0})
 #define GColorBlack ((GColor){.argb = 0xC0})
 #define GColorBlue ((GColor){.argb = 0xC3})
+#define GColorOxfordBlue ((GColor){.argb = 0xC6})
 #define GColorDarkGray ((GColor){.argb = 0xD5})
 #define GColorElectricBlue ((GColor){.argb = 0xDF})
 #define GColorWindsorTan ((GColor){.argb = 0xE4})
 #define GColorLightGray ((GColor){.argb = 0xEA})
 #define GColorBabyBlueEyes ((GColor){.argb = 0xEB})
 #define GColorChromeYellow ((GColor){.argb = 0xF8})
+#define GColorCeleste ((GColor){.argb = 0xEF})
 #define GColorWhite ((GColor){.argb = 0xFF})
 
 #ifdef PBL_COLOR
@@ -210,3 +212,26 @@ AppMessageResult app_message_outbox_send(void);
 bool connection_service_peek_pebble_app_connection(void);
 
 typedef void* GFont;
+typedef uint32_t ResHandle;
+
+#define FONT_KEY_BITHAM_42_MEDIUM_NUMBERS "RESOURCE_ID_FONT_BITHAM_42_MEDIUM_NUMBERS"
+#define FONT_KEY_GOTHIC_14 "RESOURCE_ID_FONT_GOTHIC_14"
+#define FONT_KEY_GOTHIC_18 "RESOURCE_ID_FONT_GOTHIC_18"
+#define FONT_KEY_GOTHIC_18_BOLD "RESOURCE_ID_FONT_GOTHIC_18_BOLD"
+#define FONT_KEY_GOTHIC_24_BOLD "RESOURCE_ID_FONT_GOTHIC_24_BOLD"
+#define FONT_KEY_LECO_60_BOLD_NUMBERS_AM_PM "RESOURCE_ID_FONT_LECO_60_BOLD_NUMBERS_AM_PM"
+#define FONT_KEY_LECO_60_NUMBERS_AM_PM "RESOURCE_ID_FONT_LECO_60_NUMBERS_AM_PM"
+
+enum {
+  RESOURCE_ID_FONT_CABIN_MEDIUM_42 = 1,
+  RESOURCE_ID_FONT_CABIN_MEDIUM_58,
+  RESOURCE_ID_FONT_CABIN_MEDIUM_70,
+  RESOURCE_ID_FONT_DATE_TEXT_15,
+  RESOURCE_ID_FONT_DATE_TEXT_20,
+  RESOURCE_ID_FONT_LOCATION_17,
+};
+
+GFont fonts_get_system_font(const char* font_key);
+ResHandle resource_get_handle(uint32_t resource_id);
+GFont fonts_load_custom_font(ResHandle handle);
+void fonts_unload_custom_font(GFont font);

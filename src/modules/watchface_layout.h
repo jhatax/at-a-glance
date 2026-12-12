@@ -16,7 +16,7 @@ void relayout_battery_bolt_bticon(WatchfaceSurface* surface);
 // Stylist: Palette
 void layout_watchface_update_palette(
     WatchfaceSurfaceStyle* style,
-    SupportedDisplayModes display_mode);
+    SupportedTheme theme);
 
 // Stylist: Fonts
 bool layout_watchface_initialize_fonts(FontBook* fontbook);

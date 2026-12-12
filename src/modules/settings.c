@@ -8,12 +8,21 @@ enum {
   SETTINGS_CURR,
 };
 
+static SupportedTheme legacy_to_new_theme_map[] = {
+    THEME_B_ON_W,
+    THEME_W_ON_B,
+#ifdef PBL_COLOR
+    THEME_CELESTE,
+    THEME_OXFORD,
+#endif
+};
+
 // Version 4 Persisted keys:
 // 1. Display Mode
 // 2. Battery Orientation
 // 3. If Health, Steps_Goal
 typedef struct AAGSettingsToPersist {
-  SupportedDisplayModes display_mode;
+  SupportedTheme theme;
   uint8_t battery_orientation;
 #ifdef PBL_HEALTH
   uint16_t steps_goal;
@@ -28,7 +37,7 @@ static void settings_apply_defaults(
 
   *settings = (WatchfaceSettings){
       .temp_unit = TEMP_UNIT_DEFAULT,
-      .display_mode = DISPLAY_MODE_DEFAULT,
+      .theme = THEME_DEFAULT,
       .battery_orientation = BATTERY_ORIENTATION_DEFAULT,
 #ifdef PBL_HEALTH
       .steps_goal = STEPS_GOAL_DEFAULT,
@@ -54,8 +63,8 @@ static bool settings_sanitize(
     changed = true;
   }
 #endif
-  if (!DISPLAY_MODE_VALID(settings->display_mode)) {
-    settings->display_mode = DISPLAY_MODE_DEFAULT;
+  if (!is_theme_valid(settings->theme)) {
+    settings->theme = THEME_DEFAULT;
     changed = true;
   }
   if (!BATTERY_ORIENTATION_VALID(settings->battery_orientation)) {
@@ -77,7 +86,7 @@ static bool read_og_key(
   struct LegacySettings {
     uint8_t temp_unit;
     uint8_t time_format;
-    SupportedDisplayModes display_mode;
+    SupportedTheme theme;
     uint8_t weather_update_minutes;
 #ifdef PBL_HEALTH
     uint8_t hr_sample_minutes;
@@ -101,7 +110,7 @@ static bool read_og_key(
     return false;
   } else {
     *settings = (WatchfaceSettings){
-        .display_mode = legacy.display_mode,
+        .theme = legacy_to_new_theme_map[legacy.theme],
         .battery_orientation = legacy.battery_orientation,
 #ifdef PBL_HEALTH
         .steps_goal = legacy.steps_goal,
@@ -122,7 +131,7 @@ static bool read_18_key(
   // + hr_sample_minutes, weather_update_minutes
   struct LegacySettings {
     uint8_t temp_unit;
-    SupportedDisplayModes display_mode;
+    SupportedTheme theme;
     uint8_t weather_update_minutes;
 #ifdef PBL_HEALTH
     uint8_t hr_sample_minutes;
@@ -146,7 +155,7 @@ static bool read_18_key(
     return false;
   } else {
     *settings = (WatchfaceSettings){
-        .display_mode = legacy.display_mode,
+        .theme = legacy_to_new_theme_map[legacy.theme],
         .battery_orientation = legacy.battery_orientation,
 #ifdef PBL_HEALTH
         .steps_goal = legacy.steps_goal,
@@ -181,15 +190,15 @@ static void delete_keys_descending_order(
 }
 
 // This "API" block is called by other modules or main
-bool settings_set_display_mode(
+bool settings_set_theme(
     WatchfaceSettings* settings,
-    int display_mode) {
-  if (!settings || !DISPLAY_MODE_VALID(display_mode)) {
-    APP_LOG(APP_LOG_LEVEL_WARNING, "Settings rejected DISPLAY_MODE: value=%d", display_mode);
+    int theme) {
+  if (!settings || !is_theme_valid(theme)) {
+    APP_LOG(APP_LOG_LEVEL_WARNING, "Settings rejected Theme: value=%d", theme);
     return false;
   }
 
-  settings->display_mode = (SupportedDisplayModes)display_mode;
+  settings->theme = (SupportedTheme)theme;
   return true;
 }
 
@@ -270,7 +279,7 @@ void settings_load(
           reset = true;
         } else {
           settings->battery_orientation = saved.battery_orientation;
-          settings->display_mode = saved.display_mode;
+          settings->theme = saved.theme;
 #ifdef PBL_HEALTH
           settings->steps_goal = saved.steps_goal;
 #endif
@@ -316,7 +325,7 @@ bool settings_save(
     return false;
   }
   PersistedSettings toPersist = (PersistedSettings){
-      .display_mode = settings->display_mode,
+      .theme = settings->theme,
       .battery_orientation = settings->battery_orientation,
 #ifdef PBL_HEALTH
       .steps_goal = settings->steps_goal,

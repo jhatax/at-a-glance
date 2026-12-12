@@ -35,7 +35,9 @@ static char s_temperature_buffer[MAX_TEMPERATURE_STR_LEN] = {0};
 static char s_location_buffer[CLIMATE_LOCATION_BUFFER_SIZE] = WATCHFACE_OUTOFRANGE_TEXT;
 static int16_t s_temp_celsius_tenths = WEATHER_TEMP_OUTOFRANGE;
 static int16_t s_weather_condition = CLIMATE_CONDITION_OUTOFRANGE;
-static bool s_is_day = false;
+// In the event that is_day isn't set, we want to show day icons and the light theme
+// Kept in sync with the product decision in `watchface.c`.
+static bool s_is_day = true;
 static WatchfaceBolt s_lightning_bolt = {0};
 
 static ClimatePalette s_climate_palette = {0};
@@ -178,7 +180,7 @@ static void climate_module_update_weather(
     // Invalidate previous weather data
     s_temp_celsius_tenths = WEATHER_TEMP_OUTOFRANGE;
     s_weather_condition = CLIMATE_CONDITION_OUTOFRANGE;
-    s_is_day = false;
+    s_is_day = true;
   } else {
     // Set temperature
     if (!(TEMPERATURE_IS_VALID(celsius_tenths))) {
@@ -255,7 +257,7 @@ void climate_module_destroy() {
 
   s_temp_celsius_tenths = WEATHER_TEMP_OUTOFRANGE;
   s_climate_is_available = false;
-  s_is_day = false;
+  s_is_day = true;
   s_weather_condition = CLIMATE_CONDITION_OUTOFRANGE;
   memset(s_temperature_buffer, 0, sizeof(s_temperature_buffer));
   memset(s_location_buffer, 0, sizeof(s_location_buffer));
@@ -300,3 +302,5 @@ void climate_module_refresh_location(
         no_location ? s_climate_palette.outofrange : s_climate_palette.normal);
   }
 }
+
+bool climate_module_get_is_day() { return s_is_day; }

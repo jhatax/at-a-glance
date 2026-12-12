@@ -30,7 +30,7 @@ static const struct {
 };
 
 _Static_assert(
-    sizeof(SupportedDisplayModes) == 1,
+    sizeof(SupportedTheme) == 1,
     "Match Pebble enum storage");
 
 // Clar lifecycle: none; cases reset their dependencies before use.
@@ -39,7 +39,7 @@ static WatchfaceSettings saved_settings(
     void) {
   return (WatchfaceSettings){
       .temp_unit = TEMP_UNIT_C,
-      .display_mode = DISPLAY_MODE_DARK_MONOCHROME,
+      .theme = THEME_W_ON_B,
       .battery_orientation = BATTERY_ORIENTATION_VERTICAL,
 #ifdef PBL_HEALTH
       .steps_goal = 20000,
@@ -59,7 +59,7 @@ static int seed_current_record(
 static void check_saved_values(
     const WatchfaceSettings* settings) {
   cl_assert_equal_i(TEMP_UNIT_DEFAULT, settings->temp_unit);
-  cl_assert_equal_i(DISPLAY_MODE_DARK_MONOCHROME, settings->display_mode);
+  cl_assert_equal_i(THEME_W_ON_B, settings->theme);
   cl_assert_equal_i(BATTERY_ORIENTATION_VERTICAL, settings->battery_orientation);
 #ifdef PBL_HEALTH
   cl_assert_equal_i(20000, settings->steps_goal);
@@ -69,7 +69,7 @@ static void check_saved_values(
 static void check_defaults(
     const WatchfaceSettings* settings) {
   cl_assert_equal_i(TEMP_UNIT_DEFAULT, settings->temp_unit);
-  cl_assert_equal_i(DISPLAY_MODE_DEFAULT, settings->display_mode);
+  cl_assert_equal_i(THEME_DEFAULT, settings->theme);
   cl_assert_equal_i(BATTERY_ORIENTATION_DEFAULT, settings->battery_orientation);
 #ifdef PBL_HEALTH
   cl_assert_equal_i(STEPS_GOAL_DEFAULT, settings->steps_goal);
@@ -126,12 +126,12 @@ void test_settings__current_takes_precedence(
   test_storage_reset();
   test_storage_seed(LEGACY_KEY, legacy_record, sizeof(legacy_record));
   WatchfaceSettings settings = saved_settings();
-  settings.display_mode = DISPLAY_MODE_LIGHT_MONOCHROME;
+  settings.theme = THEME_B_ON_W;
   seed_current_record(&settings);
   memset(&settings, 0xff, sizeof(settings));
   settings.temp_unit = TEMP_UNIT_DEFAULT;
   settings_load(&settings);
-  cl_assert_equal_i(DISPLAY_MODE_LIGHT_MONOCHROME, settings.display_mode);
+  cl_assert_equal_i(THEME_B_ON_W, settings.theme);
   cl_assert_equal_i(0, test_storage_write_calls);
 }
 
@@ -250,9 +250,21 @@ void test_settings__setter_boundaries(
     void) {
   test_storage_reset();
   WatchfaceSettings settings = saved_settings();
-  for (int value = DISPLAY_MODE_MIN; value <= DISPLAY_MODE_MAX; ++value) {
-    cl_assert(settings_set_display_mode(&settings, value));
-    cl_assert_equal_i(value, settings.display_mode);
+  const SupportedTheme themes[] = {
+      THEME_B_ON_W,
+      THEME_W_ON_B,
+      THEME_MIXED_BW_WB,
+#ifdef PBL_COLOR
+      THEME_CELESTE,
+      THEME_OXFORD,
+      THEME_MIXED_BW_OX,
+      THEME_MIXED_CEL_WB,
+      THEME_MIXED_CEL_OX,
+#endif
+  };
+  for (size_t i = 0; i < ARRAY_LENGTH(themes); ++i) {
+    cl_assert(settings_set_theme(&settings, themes[i]));
+    cl_assert_equal_i(themes[i], settings.theme);
   }
   for (int value = BATTERY_ORIENTATION_MIN; value <= BATTERY_ORIENTATION_MAX; ++value) {
     cl_assert(settings_set_battery_orientation(&settings, value));
@@ -276,7 +288,8 @@ void test_settings__rejected_updates(
     int invalid;
   } cases[] = {
       {settings_set_temp_unit, 2},
-      {settings_set_display_mode, DISPLAY_MODE_MAX + 1},
+      {settings_set_theme, 7},
+      {settings_set_theme, 3},
       {settings_set_battery_orientation, 2},
 #ifdef PBL_HEALTH
       {settings_set_steps_goal, 0},

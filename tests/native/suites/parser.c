@@ -11,13 +11,13 @@ void test_parser__received_and_parsed(
   DictionaryIterator iter = {0};
   TestTuple storage[3];
   test_dict_int(&iter, &storage[0], MESSAGE_KEY_TEMP_UNIT, 1);
-  test_dict_string(&iter, &storage[1], MESSAGE_KEY_DISPLAY_MODE, "bad");
+  test_dict_string(&iter, &storage[1], MESSAGE_KEY_THEME, "bad");
   test_dict_int(&iter, &storage[2], 999, 123);
-  WatchfaceEventData data = {.display_mode = 73};
+  WatchfaceEventData data = {.theme = 73};
   parse_settings_data(&iter, &data);
-  cl_assert_equal_i((WATCHFACE_DATA_TEMP_UNIT | WATCHFACE_DATA_DISPLAY_MODE), data.received);
+  cl_assert_equal_i((WATCHFACE_DATA_TEMP_UNIT | WATCHFACE_DATA_THEME), data.received);
   cl_assert_equal_i(WATCHFACE_DATA_TEMP_UNIT, data.parsed);
-  cl_assert(data.temp_unit == 1 && data.display_mode == 73);
+  cl_assert(data.temp_unit == 1 && data.theme == 73);
   cl_assert(!data.settings_changed);
 }
 
@@ -29,7 +29,7 @@ void test_parser__settings_mapping(
     int value;
   } cases[] = {
       {MESSAGE_KEY_TEMP_UNIT, WATCHFACE_DATA_TEMP_UNIT, 1},
-      {MESSAGE_KEY_DISPLAY_MODE, WATCHFACE_DATA_DISPLAY_MODE, 1},
+      {MESSAGE_KEY_THEME, WATCHFACE_DATA_THEME, 1},
       {MESSAGE_KEY_BATTERY_ORIENTATION, WATCHFACE_DATA_BATTERY_ORIENTATION, 1},
 #ifdef PBL_HEALTH
       {MESSAGE_KEY_STEPS_GOAL, WATCHFACE_DATA_STEPS_GOAL, 20000},
@@ -46,7 +46,7 @@ void test_parser__settings_mapping(
   WatchfaceEventData data = {0};
   parse_settings_data(&iter, &data);
   cl_assert(data.received == expected && data.parsed == expected);
-  cl_assert(data.temp_unit == 1 && data.display_mode == 1);
+  cl_assert(data.temp_unit == 1 && data.theme == 1);
   cl_assert(data.battery_orientation == 1);
 #ifdef PBL_HEALTH
   cl_assert(data.steps_goal == 20000);
@@ -139,12 +139,12 @@ void test_parser__missing_and_null(
   char text[] = "keep";
   parse_string_tuple(&iter, 1, &data, WATCHFACE_DATA_LOCATION, text, 0);
   cl_assert(value == 19 && strcmp(text, "keep") == 0);
-  cl_assert(!parse_ready_sentinel(NULL) && !parse_ready_sentinel(&iter));
+  cl_assert(!parse_PKJS_sync(NULL) && !parse_PKJS_sync(&iter));
   TestTuple sentinel;
   test_dict_string(&iter, &sentinel, MESSAGE_KEY_SYNC, "invalid");
-  cl_assert(!parse_ready_sentinel(&iter));
+  cl_assert(!parse_PKJS_sync(&iter));
   ((Tuple*)sentinel.bytes)->type = TUPLE_INT;
   ((Tuple*)sentinel.bytes)->length = 4;
   ((Tuple*)sentinel.bytes)->value->int32 = 1;
-  cl_assert(parse_ready_sentinel(&iter));
+  cl_assert(parse_PKJS_sync(&iter));
 }

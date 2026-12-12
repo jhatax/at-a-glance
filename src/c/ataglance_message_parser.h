@@ -22,7 +22,7 @@
 
 // Message parsing
 
-bool parse_ready_sentinel(DictionaryIterator* iter);
+bool parse_PKJS_sync(DictionaryIterator* iter);
 void parse_int_tuple(
     DictionaryIterator* iter,
     uint32_t key,

@@ -150,22 +150,24 @@ for suite in $selected_suites; do
       ;;
     comms)
       printf '%s\n' src/c/ataglance_comms_handler.c src/c/ataglance_message_parser.c \
-        src/modules/watchface_runtime_boundary.c src/modules/settings.c
+        src/modules/watchface_runtime_boundary.c src/modules/settings.c src/modules/layout_stylist.c
       ;;
     helpers)
       printf '%s\n' src/c/ataglance_message_parser.c src/modules/substratum_computations.c
       ;;
     layout)
-      printf '%s\n' src/modules/layout_architect.c src/modules/substratum_computations.c
+      printf '%s\n' src/modules/layout_architect.c src/modules/layout_stylist.c \
+        src/modules/substratum_computations.c
       ;;
     parser)
       printf '%s\n' src/c/ataglance_message_parser.c
       ;;
     runtime)
-      printf '%s\n' src/modules/watchface_runtime_boundary.c src/modules/settings.c
+      printf '%s\n' src/modules/watchface_runtime_boundary.c src/modules/settings.c \
+        src/modules/layout_stylist.c
       ;;
     settings)
-      printf '%s\n' src/modules/settings.c
+      printf '%s\n' src/modules/settings.c src/modules/layout_stylist.c
       ;;
     *)
       printf 'Native C: no production source mapping for %s; skipping source entry\n' "$suite" >&2

@@ -1,5 +1,4 @@
 #pragma once
-
 #include <pebble.h>
 
 #include "helper_computations.h"
@@ -29,8 +28,6 @@ enum {
 };
 
 #define TEMP_UNIT_VALID(value) (HELPER_VALUE_IN_RANGE((value), TEMP_UNIT_MIN, TEMP_UNIT_MAX))
-#define DISPLAY_MODE_VALID(value) \
-  (HELPER_VALUE_IN_RANGE((value), DISPLAY_MODE_MIN, DISPLAY_MODE_MAX))
 #define BATTERY_ORIENTATION_VALID(value) \
   (HELPER_VALUE_IN_RANGE((value), BATTERY_ORIENTATION_MIN, BATTERY_ORIENTATION_MAX))
 #define STEPS_GOAL_VALID(value) (HELPER_VALUE_IN_RANGE((value), STEPS_GOAL_MIN, STEPS_GOAL_MAX))
@@ -40,7 +37,7 @@ typedef struct {
   // We saved the temp_unit but don't persist it => we honor user's setting
   // received from PKJS (set in the companion app).
   uint8_t temp_unit;
-  SupportedDisplayModes display_mode;
+  SupportedTheme theme;
 #ifdef PBL_HEALTH
   uint16_t steps_goal;
 #endif
@@ -49,9 +46,9 @@ typedef struct {
 
 void settings_load(WatchfaceSettings* settings);
 bool settings_save(const WatchfaceSettings* settings);
-bool settings_set_display_mode(
+bool settings_set_theme(
     WatchfaceSettings* settings,
-    int display_mode);
+    int theme);
 bool settings_set_temp_unit(
     WatchfaceSettings* settings,
     int temp_unit);

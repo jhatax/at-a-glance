@@ -5,6 +5,30 @@
 #include "modules/watchface_layout.h"
 #include "test_runner.h"
 
+void test_layout__concrete_palette(
+    void) {
+  WatchfaceSurfaceStyle style = {0};
+  const struct {
+    SupportedTheme theme;
+    bool is_light;
+    GColor background;
+  } cases[] = {
+      {THEME_B_ON_W, true, GColorWhite},
+      {THEME_W_ON_B, false, GColorBlack},
+#ifdef PBL_COLOR
+      {THEME_CELESTE, true, GColorCeleste},
+      {THEME_OXFORD, false, GColorOxfordBlue},
+#endif
+  };
+  for (size_t i = 0; i < ARRAY_LENGTH(cases); ++i) {
+    test_context("theme=%d", cases[i].theme);
+    layout_watchface_update_palette(&style, cases[i].theme);
+    cl_assert(style.palette);
+    cl_assert_equal_i(cases[i].is_light, style.palette->is_light_mode);
+    cl_assert_equal_i(cases[i].background.argb, style.palette->background.argb);
+  }
+}
+
 // Suite: calculated frame containment, battery relayout, and coordinate scaling.
 // Frames hold references to calculated geometry, never expected coordinates.
 typedef enum { CONTENT_RECTANGLE, CONTENT_FRAME, CONTENT_CIRCLE } ContentShape;

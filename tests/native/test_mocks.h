@@ -59,7 +59,7 @@ const uint8_t* test_storage_bytes(uint32_t key);
 
 // Watchface observations.
 typedef struct {
-  unsigned refreshes, repaints, relayouts;
+  unsigned dispatches;
   WatchfaceUpdateMask updates;
   WatchfaceEventData data;
 #ifdef PBL_HEALTH

@@ -8,7 +8,7 @@ static WatchfaceSettings default_settings(
     void) {
   WatchfaceSettings settings = {
       .temp_unit = TEMP_UNIT_DEFAULT,
-      .display_mode = DISPLAY_MODE_DEFAULT,
+      .theme = THEME_DEFAULT,
       .battery_orientation = BATTERY_ORIENTATION_DEFAULT,
 #ifdef PBL_HEALTH
       .steps_goal = STEPS_GOAL_DEFAULT,
@@ -25,8 +25,7 @@ void test_runtime__settings_dispatch(
     WatchfaceUpdateMask updates;
   } cases[] = {
       {WATCHFACE_DATA_TEMP_UNIT, WATCHFACE_UPDATE_CLIMATE},
-      {WATCHFACE_DATA_BATTERY_ORIENTATION,
-       WATCHFACE_UPDATE_BATTERY_ORIENTATION | WATCHFACE_UPDATE_BT_LAYOUT},
+      {WATCHFACE_DATA_BATTERY_ORIENTATION, WATCHFACE_UPDATE_BATTERY_ORIENTATION},
 #ifdef PBL_HEALTH
       {WATCHFACE_DATA_STEPS_GOAL, WATCHFACE_UPDATE_HEALTH},
 #endif
@@ -43,10 +42,8 @@ void test_runtime__settings_dispatch(
         .steps_goal = 20000};
     watchface_apply_received_data(&data, &settings);
     cl_assert_equal_i(cases[i].field != WATCHFACE_DATA_TEMP_UNIT, data.settings_changed);
-    cl_assert_equal_i(0, test_watchface.repaints);
     cl_assert_equal_i(cases[i].updates, test_watchface.updates);
-    cl_assert_equal_i((cases[i].updates != WATCHFACE_UPDATE_NONE), test_watchface.refreshes);
-    cl_assert(test_watchface.relayouts == (cases[i].field == WATCHFACE_DATA_BATTERY_ORIENTATION));
+    cl_assert_equal_i(1, test_watchface.dispatches);
     if (cases[i].field == WATCHFACE_DATA_TEMP_UNIT)
       cl_assert_equal_i(TEMP_UNIT_C, settings.temp_unit);
     if (cases[i].field == WATCHFACE_DATA_BATTERY_ORIENTATION)
@@ -58,36 +55,37 @@ void test_runtime__settings_dispatch(
     test_watchface_reset();
     data.settings_changed = false;
     watchface_apply_received_data(&data, &settings);
-    cl_assert(!data.settings_changed && !test_watchface.refreshes && !test_watchface.relayouts);
+    cl_assert(!data.settings_changed && test_watchface.updates == WATCHFACE_UPDATE_NONE);
   }
 }
 
-void test_runtime__repaint_precedence(
+void test_runtime__combined_repaint_dispatch(
     void) {
   test_watchface_reset();
   WatchfaceSettings settings = default_settings();
   WatchfaceEventData data = {
-      .parsed = WATCHFACE_DATA_DISPLAY_MODE | WATCHFACE_DATA_TEMP_UNIT | WATCHFACE_DATA_TIME_TICK |
+      .parsed = WATCHFACE_DATA_THEME | WATCHFACE_DATA_TEMP_UNIT | WATCHFACE_DATA_TIME_TICK |
                 WATCHFACE_DATA_BATTERY_ORIENTATION,
-      .display_mode = DISPLAY_MODE_DARK_MONOCHROME,
+      .theme = THEME_W_ON_B,
       .temp_unit = TEMP_UNIT_C,
       .battery_orientation = !BATTERY_ORIENTATION_DEFAULT};
   watchface_apply_received_data(&data, &settings);
-  cl_assert(data.settings_changed && settings.display_mode == DISPLAY_MODE_DARK_MONOCHROME);
-  cl_assert(test_watchface.repaints == 1 && test_watchface.refreshes == 0);
-  cl_assert_equal_i(1, test_watchface.relayouts);
+  cl_assert(data.settings_changed && settings.theme == THEME_W_ON_B);
+  cl_assert_equal_i(1, test_watchface.dispatches);
+  cl_assert_equal_i(
+      WATCHFACE_REPAINT | WATCHFACE_UPDATE_CLIMATE | WATCHFACE_UPDATE_TIME |
+          WATCHFACE_UPDATE_BATTERY_ORIENTATION,
+      test_watchface.updates);
   test_watchface_reset();
-  data = (WatchfaceEventData){
-      .parsed = WATCHFACE_DATA_DISPLAY_MODE,
-      .display_mode = DISPLAY_MODE_DARK_MONOCHROME};
+  data = (WatchfaceEventData){.parsed = WATCHFACE_DATA_THEME, .theme = THEME_W_ON_B};
   watchface_apply_received_data(&data, &settings);
-  cl_assert(!data.settings_changed && !test_watchface.repaints && !test_watchface.refreshes);
+  cl_assert(!data.settings_changed && test_watchface.updates == WATCHFACE_UPDATE_NONE);
 }
 
 void test_runtime__rejected_settings(
     void) {
   WatchfaceDataMask mask =
-      WATCHFACE_DATA_TEMP_UNIT | WATCHFACE_DATA_DISPLAY_MODE | WATCHFACE_DATA_BATTERY_ORIENTATION;
+      WATCHFACE_DATA_TEMP_UNIT | WATCHFACE_DATA_THEME | WATCHFACE_DATA_BATTERY_ORIENTATION;
 #ifdef PBL_HEALTH
   mask |= WATCHFACE_DATA_STEPS_GOAL;
 #endif
@@ -100,12 +98,12 @@ void test_runtime__rejected_settings(
         .received = mask,
         .parsed = parsed ? mask : 0,
         .temp_unit = -1,
-        .display_mode = -1,
+        .theme = -1,
         .battery_orientation = 2,
         .steps_goal = 0};
     watchface_apply_received_data(&data, &settings);
     cl_assert(memcmp(&settings, before, sizeof(before)) == 0);
-    cl_assert(!data.settings_changed && !test_watchface.repaints && !test_watchface.refreshes);
+    cl_assert(!data.settings_changed && test_watchface.updates == WATCHFACE_UPDATE_NONE);
   }
 }
 
@@ -132,7 +130,7 @@ void test_runtime__climate_completeness(
         .is_day = 0};
     watchface_apply_received_data(&data, &settings);
     cl_assert_equal_i(WATCHFACE_UPDATE_CLIMATE, test_watchface.updates);
-    cl_assert(test_watchface.refreshes == 1 && !data.settings_changed);
+    cl_assert(test_watchface.dispatches == 1 && !data.settings_changed);
     cl_assert(data.current_climate.received && data.current_climate.complete == (combination == 7));
     if (combination == 7) {
       cl_assert_equal_i(-125, data.current_climate.celsius_tenths);
@@ -170,10 +168,10 @@ void test_runtime__service_dispatch(
     test_watchface_reset();
     WatchfaceEventData data = {.received = cases[i].field};
     watchface_apply_received_data(&data, &settings);
-    cl_assert(!test_watchface.refreshes);
+    cl_assert_equal_i(WATCHFACE_UPDATE_NONE, test_watchface.updates);
     data.parsed = cases[i].field;
     watchface_apply_received_data(&data, &settings);
-    cl_assert(test_watchface.refreshes == 1 && test_watchface.updates == cases[i].update);
+    cl_assert_equal_i(cases[i].update, test_watchface.updates);
   }
   test_watchface_reset();
   WatchfaceEventData location = {.received = WATCHFACE_DATA_LOCATION};
@@ -189,13 +187,14 @@ void test_runtime__service_dispatch(
     expected |= cases[i].update;
   }
   watchface_apply_received_data(&combined, &settings);
-  cl_assert(test_watchface.refreshes == 1 && test_watchface.updates == expected);
+  cl_assert(test_watchface.dispatches == 1 && test_watchface.updates == expected);
   test_watchface_reset();
   WatchfaceEventData empty = {0};
   watchface_apply_received_data(&empty, &settings);
   watchface_apply_received_data(NULL, &settings);
   watchface_apply_received_data(&empty, NULL);
-  cl_assert(!test_watchface.refreshes && !test_watchface.repaints);
+  cl_assert_equal_i(1, test_watchface.dispatches);
+  cl_assert_equal_i(WATCHFACE_UPDATE_NONE, test_watchface.updates);
 }
 
 void test_runtime__health_overrides(

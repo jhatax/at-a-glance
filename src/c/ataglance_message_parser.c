@@ -70,13 +70,13 @@ void parse_string_tuple(
   }
 }
 
-bool parse_ready_sentinel(
+bool parse_PKJS_sync(
     DictionaryIterator* iter) {
   if (iter) {
     int ready = 0;
     Tuple* tuple = dict_find(iter, MESSAGE_KEY_SYNC);
-    if (tuple && tuple_to_int(tuple, &ready)) {
-      return true;
+    if (tuple) {
+      return tuple_to_int(tuple, &ready);
     }
   }
   return false;
@@ -89,12 +89,7 @@ void parse_settings_data(
     return;
   }
   parse_int_tuple(iter, MESSAGE_KEY_TEMP_UNIT, data, WATCHFACE_DATA_TEMP_UNIT, &data->temp_unit);
-  parse_int_tuple(
-      iter,
-      MESSAGE_KEY_DISPLAY_MODE,
-      data,
-      WATCHFACE_DATA_DISPLAY_MODE,
-      &data->display_mode);
+  parse_int_tuple(iter, MESSAGE_KEY_THEME, data, WATCHFACE_DATA_THEME, &data->theme);
   parse_int_tuple(
       iter,
       MESSAGE_KEY_BATTERY_ORIENTATION,
@@ -197,13 +192,11 @@ bool tuple_to_string(
   if (TUPLE_CSTRING == tuple->type) {
     memset(value, 0, max_len * sizeof(*value));
     const char* text = tuple->value->cstring;
-    if (!text) {
-      return false;
+    if (text) {
+      // If the empty string is sent, that means location couldn't be found
+      snprintf(value, max_len, "%s", text);
+      return true;
     }
-    // If the empty string is sent, that means location couldn't be found
-    snprintf(value, max_len, "%s", text);
-    return true;
   }
-
   return false;
 }

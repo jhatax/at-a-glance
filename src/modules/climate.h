@@ -35,3 +35,5 @@ void climate_module_refresh_climate(
 void climate_module_refresh_location(
     const ColorPalette* palette,
     const LocationUpdate* location);
+
+bool climate_module_get_is_day();
