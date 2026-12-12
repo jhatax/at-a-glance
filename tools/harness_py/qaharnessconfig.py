@@ -9,16 +9,17 @@ QA_ROOT: Final = REPO_ROOT / "qa"
 PLANS_ROOT: Final = QA_ROOT / "plans"
 QARUNS_ROOT: Final = QA_ROOT / "qa-runs"
 
+# AppMessage values from src/modules/layout_style.h.
 THEME_VALUES: Final = MappingProxyType(
   {
     "white": 1,
-    "black": 2,
-    "celeste": 3,
-    "oxford": 4,
-    "white-black": 12,
-    "white-oxford": 14,
-    "celeste-black": 32,
-    "celeste-oxford": 34,
+    "black": 4,
+    "celeste": 2,
+    "oxford": 8,
+    "white-black": 5,
+    "white-oxford": 9,
+    "celeste-black": 6,
+    "celeste-oxford": 10,
   }
 )
 

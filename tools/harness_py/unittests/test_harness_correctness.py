@@ -8,6 +8,7 @@ from typing import Final
 from unittest.mock import Mock
 
 from ataglanceharness import handle_validate_plan
+from qaharnessconfig import THEME_VALUES
 from qaharnessruntime import (
   REPORT_STEP_SCHEMA,
   ConsolidatedQARunOutputs,
@@ -94,6 +95,20 @@ class HarnessCorrectnessTests(unittest.TestCase):
     self.assertTrue(step.capture_screenshots)
     self.assertTrue(plan.captured_screenshots == 0)
 
+  def test_theme_values_match_the_watch_app_message_contract(self) -> None:
+    self.assertEqual(
+      THEME_VALUES, {
+        "white": 1,
+        "black": 4,
+        "celeste": 2,
+        "oxford": 8,
+        "white-black": 5,
+        "white-oxford": 9,
+        "celeste-black": 6,
+        "celeste-oxford": 10,
+      }
+    )
+
   def test_day_night_visual_refresh_sends_both_transitions_on_each_watch(self) -> None:
     plan = load_and_validate_plan("smoke-theme", PLANS_ROOT)
     self.assertEqual(plan.execution_configs, [("emery", "white-black"), ("flint", "white-black")])
@@ -108,7 +123,7 @@ class HarnessCorrectnessTests(unittest.TestCase):
           step.run(connection, screenshot)
 
       packets = [call.args[0] for call in connection.send_app_message.call_args_list]
-      self.assertEqual([packet[10005] for packet in packets], [12, 12, 12])
+      self.assertEqual([packet[10005] for packet in packets], [5, 5, 5])
       self.assertEqual([packet[10004] for packet in packets], [1, 0, 1])
       self.assertEqual(screenshot.call_count, 3)
 
