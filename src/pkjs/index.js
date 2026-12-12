@@ -98,7 +98,14 @@ function calculateStepsGoal(settings) {
 
 Pebble.addEventListener('showConfiguration', () => {
   clay.meta.activeWatchInfo =
-    watch && watch.firmware ? watch : { platform: 'aplite', firmware: { major: 0, minor: 0 } };
+    watch && watch.firmware
+      ? watch
+      : {
+          platform: 'aplite',
+          model: '',
+          language: '',
+          firmware: { major: 0, minor: 0, patch: 0, suffix: '' },
+        };
   // The watch must be able to save and apply these settings before Clay offers them.
   clay.meta.userData.followPebbleAvailable =
     watch &&
@@ -142,9 +149,9 @@ Pebble.addEventListener('webviewclosed', (env) => {
 
   if (dict[messageKeys.THEME_SCHEDULE]) {
     if (dict[messageKeys.DARK_THEME] && dict[messageKeys.LIGHT_THEME]) {
-      let dt = Number.parseInt(dict[messageKeys.DARK_THEME]);
-      let lt = Number.parseInt(dict[messageKeys.LIGHT_THEME]);
-      if (!isNaN(dt) & !isNaN(lt)) dict[messageKeys.THEME] = lt | dt;
+      let dt = Number.parseInt(String(dict[messageKeys.DARK_THEME]));
+      let lt = Number.parseInt(String(dict[messageKeys.LIGHT_THEME]));
+      if (!isNaN(dt) && !isNaN(lt)) dict[messageKeys.THEME] = lt | dt;
       // if there is a parsing error, log the issue
       else console.log('Malformed theme-pair provided for scheduled switches');
     } else dict[messageKeys.THEME] = THEME_MIXED_BW_WB;
@@ -230,6 +237,8 @@ function mapWeatherCondition(conditionCode) {
 
 let weatherSubscription = null;
 let temperatureUnitSubscription = null;
+// A number tracks the initial fallback. A string tracks the last Pebble preference.
+/** @type {number | '°F' | '°C'} */
 let previousUnit = -1;
 
 const WEATHER_TEMP_MAX_CELSIUS_TENTHS = 1600;

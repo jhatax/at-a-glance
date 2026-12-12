@@ -17,7 +17,8 @@
     "test": "npm run test:native -- --matrix commit && npm run test:js && npm run test:harness && npm run test:smoke",
     "test:harness": "PYTHONPATH=tools/harness_py uv run --python 3.13 python -m unittest discover -s tools/harness_py/unittests -p 'test_*.py'",
     "test:native": "tests/native/run.sh",
-    "test:js": "node --test tests/js/*.test.js",
+    "typecheck:pkjs": "tsc -p tsconfig.pkjs.json",
+    "test:js": "npm run typecheck:pkjs && node --test tests/js/*.test.js",
     "test:smoke": "aag-build-qa.sh --exec visual-refresh --force",
     "check": "npm run format && npm run docs:check &&  npm test",
     "compile": "uv run --python 3.13 python -m compileall tools/"
@@ -216,6 +217,7 @@
     }
   },
   "devDependencies": {
-    "prettier": "3.10.2"
+    "prettier": "3.10.2",
+    "typescript": "5.9.3"
   }
 }
