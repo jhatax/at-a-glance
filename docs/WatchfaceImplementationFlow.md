@@ -22,7 +22,7 @@ package.json
 |               src/pkjs/index.js ──────────────────> package.json message keys
 |               - Clay bootstrap                    - generated message key symbols
 |               - startup SYNC and Pebble plugin subscriptions
-|               - health gating and Clay settings normalization
+|               - health gating and Clay settings normalization, including theme pairs
 |               - weather condition, day/night, and Celsius-tenths conversion
 |               - requestQ orders sends and sendPayload handles retries
 |               - acknowledgment updates climate, location, and unit state
@@ -58,9 +58,9 @@ watchface_runtime_boundary.c ─────────────────
 - settings mutation                                - runtime settings shape
 - weather and location ingress application          - validation vocabulary
 - one-shot health ingress application
-- repaint-versus-refresh decision
+- refresh and repaint requests
         |
-        v
+        v   watchface_action_updates()
 watchface.c ──────────────────────────────────────> watchface_components.h
 - WatchfaceSurface owner                           - display primitives
 - layout/style delegation                          - substrata · strata
@@ -68,6 +68,7 @@ watchface.c ──────────────────────�
 - root-owned Bluetooth and horizontal-rule layers
 - visual update dispatcher                        - large-display vocabulary
 - create/destroy order
+- fixed or scheduled theme selection
 - repaint/refresh routing
 - battery-orientation relayout dispatch
         |
@@ -79,7 +80,7 @@ watchface.c ──────────────────────�
         |                                           - platform constants and size classes
         +─────────────────────────────────────────> layout_style.h
         |                                           - visual vocabulary - fontbooks
-        |                                           - color & text roles - palettes
+        |                                           - themes, palettes, color & text roles
         +───────────────+──────────────────────────+
                     |
                     v watch face visual delegates
@@ -87,10 +88,10 @@ watchface.c ──────────────────────�
         |                                          |
         v                                          v
 layout_architect.c                         layout_stylist.c
-- placement provider                       - palette resolution
+- placement provider                       - fixed-theme palette lookup
 - blueprint selection                      - font-role selection
 - compact/full classification              - custom-font load/unload
-- prepared-surface assembly                - display-mode styling
+- prepared-surface assembly
 - orientation-specific battery placement
         |
         v
@@ -102,6 +103,7 @@ feature modules ─────────────────────�
      4. climate.c                                  climate.h
         - climate_glyphs.c                         - climate_glyphs.h
         - location text and source buffer
+        - weather and day/night source state
      5. steps.c                                    steps.h
      6. bpm.c                                      bpm.h
         +─────────────────────────────────────────+

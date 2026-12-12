@@ -19,7 +19,7 @@ uv sync --locked
 pebble build
 ```
 
-`npm ci` installs the PebbleKit JS dependencies and Prettier from `package-lock.json`. `uv sync --locked` creates the Python 3.13 environment in `.venv` and installs Yang and Ruff from `uv.lock`. Run the install commands again when their lockfiles change. The build writes `build/at-a-glance.pbw`.
+`npm ci` installs the PebbleKit JS dependencies, Prettier, and TypeScript from `package-lock.json`. `uv sync --locked` creates the Python 3.13 environment in `.venv` and installs Yang and Ruff from `uv.lock`. Run the install commands again when their lockfiles change. The build writes `build/at-a-glance.pbw`.
 
 If you're contributing, make sure `zsh`, `python3`, `clang`, `shfmt`, and `clang-format` are on your `PATH`. The build and QA wrapper calls `python3` directly, so make sure it resolves to Python 3.13 in the shell that runs it. On macOS, install the shell and C formatters with `brew install shfmt clang-format`. Enable the repository hooks with `zsh setup-git-hook.sh`.
 

@@ -1,6 +1,6 @@
 # JavaScript tests
 
-These tests run the production PebbleKit JS (PKJS) entry point on your computer. They check what the companion subscribes to, what it sends to the watch, and how it handles delivery results. They need Node.js and run without a Pebble build, an emulator, or a network connection.
+These tests run the production PebbleKit JS (PKJS) entry point on your computer. They check what the companion subscribes to, what it sends to the watch, and how it handles delivery results. Install the development tools with `npm ci`. The checks run without a Pebble build, an emulator, or a network connection.
 
 ## Adjacent
 
@@ -8,11 +8,13 @@ These tests run the production PebbleKit JS (PKJS) entry point on your computer.
 
 ## Run tests
 
-Run the full JS suite from the repository root. `npm test` and both Git hooks also run it.
+Run the PKJS type check and the full JS suite from the repository root. `npm test` and both Git hooks also run them.
 
 ```sh
 npm run test:js
 ```
+
+Run `npm run typecheck:pkjs` for just the TypeScript check. It checks `src/pkjs` in place and emits no files. Keep PKJS source in JavaScript.
 
 Run one file or use part of a case name to replay a failure:
 

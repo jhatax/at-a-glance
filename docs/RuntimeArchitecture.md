@@ -10,8 +10,8 @@ This document maps _At A Glance's_ runtime execution, ownership, boundaries, and
 
 ### Interacting Layers
 
-1. PKJS handles Clay events, subscribes to companion data, and orders delivery.
-2. The Pebble platform (phone app, OS) owns weather refresh, heart-rate sampling, and all watch functionality.
+1. PKJS handles Clay events, gets weather and location, and orders delivery.
+2. The Pebble platform (phone app, OS) supplies plugin weather and preferences when available, and owns heart-rate sampling.
 3. The watch-face C replies to startup synchronization, applies received data, and drives the user interface.
 
 # Responsibilities
@@ -21,10 +21,10 @@ This document maps _At A Glance's_ runtime execution, ownership, boundaries, and
 | Pebble lifecycle | `ataglance.c` | Own the window, load settings, register callbacks, subscribe to services, and cancel the startup sync retry timer on unload. |
 | Communications | `ataglance_comms_handler.c` | Open AppMessage, handle inbox/outbox callbacks, reply to startup synchronization with bounded retries, and save persisted changes after runtime validation. |
 | Message parsing | `ataglance_message_parser.c` | Convert tuples into typed event data and receipt/parse masks. |
-| Runtime decisions | `watchface_runtime_boundary.c` | Validate and apply settings, build domain updates, and choose repaint or targeted refresh. |
-| Visual coordination | `watchface.c` | Own the live surface, manage feature lifecycles, and dispatch visual updates. |
+| Runtime decisions | `watchface_runtime_boundary.c` | Validate and apply settings, build domain updates, and collect refresh and repaint requests. |
+| Visual coordination | `watchface.c` | Own the live surface, manage feature lifecycles, select the active theme, and dispatch visual updates. |
 | Geometry | `layout_architect.c` | Calculate the prepared surface from platform layout constants. |
-| Style | `layout_stylist.c` | Resolve palettes and fonts for the selected display mode and layout. |
+| Style | `layout_stylist.c` | Map the active theme to a palette and select fonts for the layout. |
 | Feature rendering | `time`, `date`, `battery`, `climate`, `steps`, and `bpm` modules | Own feature layers, source state, and rendering. Climate also owns location text. |
 
 ### Core Ideas
@@ -32,8 +32,8 @@ This document maps _At A Glance's_ runtime execution, ownership, boundaries, and
 - The display uses tiles (strata). Each tile can contain icon, text, and progress channels (substrata).
 - Service callbacks and AppMessage handlers pass event data through one runtime ingress: `watchface_apply_received_data()`.
 - The runtime combines as many updates as possible to streamline updates and preserve battery life.
-  - Display-mode changes repaint the watch face.
-  - New data targets only affected strata.
+  - Theme setting changes and scheduled day/night transitions repaint the watch face.
+  - Other data updates target the affected strata.
   - Repaints preserve source state when no replacement data arrives.
 
 ## Initialization and Runtime Flows
@@ -54,8 +54,10 @@ ataglance.c
                  -> layout_watchface_prepare(width, height, is_battery_vertical, &surface)
                       -> memset(surface, 0, sizeof(*surface))
                       -> calculate frames from platform and full/compact layout constants
-                 -> layout_watchface_update_palette(&surface.style, display_mode)
-                 -> window_set_background_color(...)
+                 -> select the fixed theme or the light theme of a scheduled pair
+                 -> watchface_load_and_apply_palette(theme)
+                      -> layout_watchface_update_palette(&surface.style, theme)
+                      -> window_set_background_color(...)
                  -> layout_watchface_initialize_fonts(...)
                  -> layout_watchface_load_custom_fonts(...)
                  -> feature_module_create(root, prepared surface strata...)
@@ -80,33 +82,28 @@ AppMessage inbox handler in ataglance_comms_handler.c
   -> build WatchfaceEventData
      -> parse WatchfaceEventData through ataglance_message_parser.c
   -> watchface_apply_received_data(&data, settings)
+       -> apply_subscribed_service_updates(...)
+            -> translate tick, battery, connection, and health callbacks into refresh masks
        -> apply_settings_data(...)
-            -> apply temperature unit, display mode, battery orientation, and step goal
+            -> apply temperature unit, theme, battery orientation, and step goal
             -> accumulate targeted refresh mask
-            -> request repaint when the accepted display mode changes
+            -> request repaint when the accepted theme changes
        -> apply_weather_data(...)
             -> mark current_climate.received when any weather tuple arrives
             -> mark current_climate.complete when all three weather fields parse
             -> request climate refresh when any weather field was received
        -> apply_location_data(...)
             -> request the location text refresh
-       -> apply_subscribed_service_updates(...)
-            -> translate tick, battery, connection, and health callbacks into refresh masks
        -> apply_oneshot_health_data(...)
             -> queue one-shot BPM/steps overrides
             -> request health refresh
-       -> if battery orientation changed
-            -> watchface_maybe_relayout(&refresh)
-                 -> recalculate battery, charging-bolt, and Bluetooth frames
-                 -> request battery, Bluetooth-layout, and horizontal-rule updates
-       -> if repaint
-            -> watchface_repaint(&data)
-                 -> layout_watchface_update_palette(&surface.style, display_mode)
-                 -> window_set_background_color(...)
-                 -> watchface_refresh(WATCHFACE_UPDATE_ALL_STRATA, &data)
-       -> else if refresh mask != WATCHFACE_UPDATE_NONE
-            -> watchface_refresh(mask, &data)
-                 -> refresh only the addressed strata that were created
+       -> watchface_action_updates(refresh, &data)
+            -> select the active theme
+                 -> for a schedule, compare complete incoming day/night with stored climate state
+                 -> request repaint on a day/night change
+            -> if battery orientation changed, recalculate affected frames and request updates
+            -> if repaint requested, apply the palette and select all strata for refresh
+            -> if any updates are pending, call watchface_refresh() once
 ```
 
 **Notes:**
@@ -114,7 +111,7 @@ AppMessage inbox handler in ataglance_comms_handler.c
 - Runtime events from Pebble OS are handled by callbacks registered with Pebble OS.
 - Runtime Updates are delivered as messages. High-level message categories:
   - **Control**: JS initiates `SYNC` at startup and C responds with a symmetrical `SYNC` to signal readiness for messages.
-  - **Settings**: Display mode, battery orientation, and step goal.
+  - **Settings**: Fixed theme or scheduled pair, battery orientation, and step goal.
   - **User Preferences**: Temperature unit {Celsius, Farhenheit}.
   - **Weather**: Temperature, Weather Condition, and `is_day`.
   - **Location**: Current-location text from PKJS; an empty value renders `---`.
@@ -122,15 +119,16 @@ AppMessage inbox handler in ataglance_comms_handler.c
 
 ### 3. Companion PKJS data flow
 
-PKJS sends readiness, Clay saves, and companion updates through the same queue. Messages are delivered in-order.
+PKJS uses one queue for readiness, Clay saves, and weather updates from either source. Messages are delivered in order.
 
 ```text
 PKJS ready
   -> queue SYNC=1
   -> C replies with bounded retries
-  -> PKJS subscribes to weather/location and preferences/units
+  -> PKJS subscribes to weather/location and preferences/units when the Plugins API exists
+  -> otherwise PKJS starts a single 30-minute polling loop
 
-Pebble plugin or Clay settings callback
+Weather update or Clay settings callback
   -> build an update
   -> enqueue payload for delivery
   -> send changed fields through AppMessage
@@ -193,14 +191,14 @@ The surface is prepared as follows:
 
 ### Stylist
 
-- `layout_watchface_update_palette()` resolves the palette; font initialization and loading select fonts by role.
-- Owns display-mode styling decisions.
+- `layout_watchface_update_palette()` maps a fixed theme to its palette. Font initialization and loading select fonts by role.
 - Supplies the palette and fonts that modules use to resolve feature-specific styling.
 
 **Runtime resolution of palettes and icon colors**
 
-- The selected display mode determines the palette.
-- A display-mode change resolves the new palette and refreshes all created strata.
+- The watchface applies the startup palette before creating the climate module. A scheduled pair starts in its light theme.
+- During updates, the watchface uses the climate module's stored day/night state. A complete incoming climate update supplies the day/night value for that dispatch.
+- A repaint sets the window background and sends the active palette to all created strata in one refresh.
 - Bitmap recoloring requires palettized PNG resources.
 
 ## Capability Guards
@@ -215,7 +213,7 @@ The surface is prepared as follows:
 
 C applies climate and location independently. The runtime marks climate complete when all three tuples parse. The climate module validates their values and renders the reading. An incomplete or invalid weather packet sent directly to C clears the prior climate reading. A refresh without new climate data preserves it.
 
-The climate module owns the location buffer and text layer. An empty or malformed location tuple displays `---`. A repaint without a new location tuple preserves the label.
+The climate module owns the location buffer and text layer. PKJS sends an empty location when a plugin reading has no name or polling cannot resolve one. An empty or malformed location tuple displays `---`. A repaint without a new location tuple preserves the label.
 
 ## Lifecycle Priorities
 
@@ -267,6 +265,7 @@ service callback or AppMessage callback
   -> watchface_runtime_boundary.c validates and interprets runtime facts
   -> optional module source-state setter
        -> module stores source state only
+  -> watchface_action_updates() selects the theme and resolves the update mask
   -> watchface_refresh(mask, &data)
        -> module_refresh(active palette, narrow runtime inputs)
             -> read current source state or Pebble service state

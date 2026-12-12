@@ -22,11 +22,11 @@ Checked-in screenshots are under `docs/assets/screenshots/`. The tables below de
 
 ### Settings
 
-Displayed below is the Settings page for an Emery device.
+This Emery Settings capture predates the Sunrise / Sunset controls.
 
 <img src="assets/screenshots/at-a-glance-settings.png" alt="At A Glance settings page" width="320"/>
 
-- Choose from four color themes.
+- Choose a fixed theme or turn on **Sunrise / Sunset**.
 - The battery bar creeps either lower or to the left as you use your watch.
 - Select a preset or enter your preferred daily steps goal. The watch face displays your progress towards the goal visually.
 
@@ -67,11 +67,13 @@ The `layout_stylist` selects fonts by display class (compact or full) and font r
 
 ## Supported Display Modes
 
-Color watches offer four modes: Black on White, White on Black, Clear as Celeste, and Night in Oxford. Monochrome watches offer Black on White and White on Black. Selecting a different mode in Clay requests a watchface repaint.
+Black on White and White on Black are available on every watch. Color watches also offer Clear as Celeste and Night in Oxford. Black on White is the default.
+
+With **Sunrise / Sunset** on, the watch starts in the light theme and follows the day/night state from weather updates. Color watches let you choose Black on White or Clear as Celeste for daytime and White on Black or Night in Oxford for nighttime. Monochrome watches use Black on White by day and White on Black by night.
 
 ### Display Mode Palette Characteristics
 
-`layout_stylist.c` selects the base palette. Battery, BPM, climate, and steps derive module palettes from it. Modules copy the base background and normal text colors, copy the unavailable color where needed, and add feature-specific state colors.
+`layout_stylist.c` maps the active theme to its base palette. Battery, BPM, climate, and steps derive module palettes from it. Modules copy the base background and normal text colors, copy the unavailable color where needed, and add feature-specific state colors.
 
 ### Realization of Shared Visual Identity
 
@@ -86,12 +88,12 @@ Color watches offer four modes: Black on White, White on Black, Clear as Celeste
 **Columns**
 
 - Color's primary role
-- `Mono-Light BW`: `DISPLAY_MODE_LIGHT_MONOCHROME` (on monochrome)
-- `Mono-Dark BW`: `DISPLAY_MODE_DARK_MONOCHROME` (on monochrome)
-- `Mono-Light C`: `DISPLAY_MODE_LIGHT_MONOCHROME` (on color)
-- `Mono-Dark C`: `DISPLAY_MODE_DARK_MONOCHROME` (on color)
-- `Clear as Celeste`: `DISPLAY_MODE_LIGHT_COLOR` (on color)
-- `Night in Oxford`: `DISPLAY_MODE_DARK_COLOR` (on color)
+- `Mono-Light BW`: `THEME_B_ON_W` (on monochrome)
+- `Mono-Dark BW`: `THEME_W_ON_B` (on monochrome)
+- `Mono-Light C`: `THEME_B_ON_W` (on color)
+- `Mono-Dark C`: `THEME_W_ON_B` (on color)
+- `Clear as Celeste`: `THEME_CELESTE` (on color)
+- `Night in Oxford`: `THEME_OXFORD` (on color)
 
 | Color role | Mono-Light BW | Mono-Dark BW | Mono-Light C | Mono-Dark C | Clear as Celeste | Night in Oxford |
 | :-- | :-: | :-: | :-: | :-: | :-: | :-: |

@@ -25,8 +25,8 @@ cd at-a-glance
 ## Features
 
 - Dominant time in 12H/24H format
-- Themes for monochrome and color devices
-- Weather, temperature, and location from Pebble’s weather source
+- Fixed and Sunrise / Sunset themes for monochrome and color devices
+- Weather, temperature, and location from the phone
 - Date shown beside weather and temperature
 - Battery progress bar with plugged-in bolt
 - Bluetooth discconnection status with a haptic nudge
@@ -37,9 +37,9 @@ cd at-a-glance
 
 ## Personalization Options
 
-To configure the watch face, open `Settings` for `At A Glance` from the Pebble mobile app. The watch saves display mode and battery orientation. Health-capable watches also save the step goal.
+To configure the watch face, open `Settings` for `At A Glance` from the Pebble mobile app. The watch saves your theme choice and battery orientation. Health-capable watches also save the step goal. See [User Interface](docs/UserInterface.md#supported-display-modes) for the theme choices.
 
-Pebble platform settings are honored when displaying information for consistency and precision. Additionally, `weather and location` use the Pebble companion’s Plugins API and any preferences changes are relayed to the watch face.
+The Pebble companion supplies weather, location, and temperature unit through its Plugins API. When the Plugins API is not available for any reason, weather and location are fetched by the phone from Open-Mateo's and OpenStreetMap's endpoints, respectively.
 
 <img src="docs/assets/screenshots/at-a-glance-settings.png" alt="At A Glance settings page" width="320"/>
 

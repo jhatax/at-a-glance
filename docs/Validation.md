@@ -80,16 +80,26 @@ pebble send-app-message --emulator gabbro --int 10011=0
 
 Check that the bar moves without restarting the watch face. Change the charge level in both orientations. Restart and confirm the last placement returns.
 
-#### Weather and Display Mode
+#### Weather and Theme
 
 ```sh
 pebble send-app-message --emulator emery --int 10002=700 10003=95 10004=0
 pebble send-app-message --emulator emery --int 10002=700 10003=95 10004=1
-pebble send-app-message --emulator emery --int 10005=0
-pebble send-app-message --emulator emery --int 10005=2
+pebble send-app-message --emulator emery --int 10005=8
+pebble send-app-message --emulator emery --int 10005=1
 ```
 
-Check the climate glyph at each input and confirm the palette change preserves the reading. Direct input also lets you exercise glyphs outside the current plugin mapping.
+Check the climate glyph at each input and confirm that switching from Night in Oxford to Black on White preserves the reading. Direct input also lets you exercise glyphs outside the current plugin mapping.
+
+To check Sunrise / Sunset, run these commands in order. The watch should show Black on White, then White on Black, then Black on White. Repeat on Flint for monochrome coverage.
+
+```sh
+pebble send-app-message --emulator emery --int 10005=5 10002=265 10003=0 10004=1
+pebble send-app-message --emulator emery --int 10002=265 10003=0 10004=0
+pebble send-app-message --emulator emery --int 10002=280 10003=0 10004=1
+```
+
+The [smoke-theme plan](../qa/plans/smoke-theme.scenario) runs the same sequence on both emulators and captures each state.
 
 #### Weather and Location State
 
@@ -121,7 +131,7 @@ Each override applies to one health refresh. BPM accepts 1 through 220 and steps
 pebble emu-app-config
 ```
 
-Check that the form shows display theme and battery placement. On a Health-capable watch, save a custom goal of one step. On a watch without Health, confirm the goal controls are absent. Close the form without saving and confirm the watch keeps its settings.
+Check that the form shows the fixed theme picker and battery placement. Turn on **Sunrise / Sunset** and confirm that the fixed picker hides. On a color watch, choose a light and a dark theme. On a monochrome watch, confirm the schedule has no pair pickers. On a Health-capable watch, save a custom goal of one step. On a watch without Health, confirm the goal controls are absent. Close the form without saving and confirm the watch keeps its settings.
 
 #### System Time Format
 
@@ -129,7 +139,7 @@ Select each time format in the watch's system settings. Check it at startup and 
 
 ### Check the phone companion
 
-Install on a watch and connect through the Pebble app. Check that weather arrives after startup sync and that changing the companion's temperature unit reformats the current reading. Save a display theme or battery placement in Clay, restart the watch face, and check that the saved choice returns.
+Install on a watch and connect through the Pebble app. Check that weather arrives after startup sync and that changing the companion's temperature unit reformats the current reading. Save a fixed theme, a scheduled pair, or a battery placement in Clay and check the choice after restart. For a scheduled pair, check that the light theme appears at startup and that a subsequent weather update applies the active day or night theme.
 
 For startup recovery, disconnect before C replies to `SYNC`. Confirm disconnected attempts count toward the retry limit without sending. Reconnect during the retry window to check that the reply can send. If the retries run out, use the Pebble app's resync action.
 

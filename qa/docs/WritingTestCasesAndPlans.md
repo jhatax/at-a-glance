@@ -81,7 +81,7 @@ Use a member's filename without its extension. `INCLUDE SUITE` can reference ano
 
 Use `aplite`, `basalt`, `chalk`, `diorite`, `emery`, `flint`, or `gabbro`. All support the fixed displays `white` and `black` and the scheduled pair `white-black`. Basalt, Chalk, Emery, and Gabbro also support the fixed displays `celeste` and `oxford` and the pairs `white-oxford`, `celeste-black`, and `celeste-oxford`. Scheduled pairs list the day theme first. Steps inherit their display from the plan.
 
-Use [smoke-theme](../plans/smoke-theme.scenario) to check the white → black → white palette sequence on Emery and Flint. Run `./aag-build-qa.sh --exec smoke-theme` and inspect the three screenshots per emulator.
+Use [smoke-theme](../plans/smoke-theme.scenario) to check the white → black → white sequence on Emery and Flint. Run `./aag-build-qa.sh --exec smoke-theme` and inspect the three screenshots per emulator.
 
 ## Steps and arguments
 

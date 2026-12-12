@@ -2,6 +2,44 @@
 
 This log records the decisions, risks, assumptions, and issues that shaped _At A Glance_. Read the newest entries first, then follow their links to see what changed and why.
 
+## December 11, 2026
+
+### Theme payload and QA grammar
+
+Keep AppMessage ID `10005` and rename the key to `THEME`. Give each fixed theme one bit so a scheduled pair can carry its light and dark themes in one value. Use `THEMES` in QA plan preambles and list the day theme first in pair names. [Theme values](SettingsandConfiguration.md#theme-values) · [QA plan grammar](../qa/docs/WritingTestCasesAndPlans.md)
+
+### Theme upgrade from key 4
+
+Key `4` has only been used in local testing. Accept theme resets or changes in those test records and keep the migration for released keys `2` and `3`. [Persistence](SettingsandConfiguration.md#persistence)
+
+## December 10, 2026
+
+### Weather-based theme schedule
+
+Offer **Sunrise / Sunset** on every supported watch. Color watches offer separate light and dark choices. Black-and-white watches use black on white by day and white on black by night. The schedule is off by default. [Clay controls](../src/pkjs/config.json) · [PKJS settings](../src/pkjs/index.js)
+
+### The watchface chooses the palette
+
+Start with the configured light theme when a schedule is enabled. The watchface applies this startup palette before creating the climate module, when local sunrise and sunset are unknown. As weather arrives, the watchface owns theme selection and repaint. The stylist maps a concrete theme to a palette, and one refresh passes that palette to the feature modules. [Watchface](../src/modules/watchface.c) · [Layout stylist](../src/modules/layout_stylist.c)
+
+### Weather source and solar times
+
+Use Pebble's default weather source when the Plugins API is available. Request all available properties for the first location. For each solar time, prefer the scalar timestamp and fall back to the first daily forecast entry. Use the resulting day/night value in the complete climate update. Revise the [December 7 cadence decision](#december-7-2026) for phones without the Plugins API. Start one 30-minute polling loop and use Open-Meteo's day/night value on those phones. [PKJS weather integration](../src/pkjs/index.js) · [Polling and plugin weather](SettingsandConfiguration.md#weather-location-and-temperature-unit)
+
+### Preserve legacy display themes
+
+Map each old fixed theme to the same palette when migrating settings keys `2` and `3`. The existing save-before-delete rule still applies. [Persistence](SettingsandConfiguration.md#persistence) · [Native settings tests](../tests/native/suites/settings.c)
+
+## December 9, 2026
+
+### Follow Pebble Dark Mode proposal withdrawn
+
+The [Sunrise / Sunset decision](#weather-based-theme-schedule) supersedes the plan to wait for Pebble's Dark Mode service. Weather supplies the schedule's day/night state. SDK availability no longer blocks this feature.
+
+### Clear unavailable location
+
+Revise the [December 7 location text decision](#december-7-2026). A plugin reading without a place name or a polling lookup that yields no name sends an empty location. The watch displays `---`. Weather and location can update independently. [Weather delivery](SettingsandConfiguration.md#weather-location-and-temperature-unit)
+
 ## December 7, 2026
 
 These decisions record the transition to PebbleKit plugins and the settings, validation, and tooling work that followed. The earlier entries retain the contracts in effect when they were written.
@@ -19,6 +57,14 @@ These decisions record the transition to PebbleKit plugins and the settings, val
 | QA build compiler | Extend the earlier Build access decision for the harness. `PebbleAdapter` puts the active SDK's compiler directory first on `PATH` for both Waf calls. Scope the change to those calls. | `9f15c4b`, [Build and install](BuildandInstall.md), [Pebble adapter](../tools/harness_py/pebbleadapter.py) |
 
 ## Open Risks
+
+### Scheduled palette after a weather failure
+
+Type: Issue Status: Open
+
+An unavailable weather update resets the climate module to daytime without necessarily changing the palette. If the watch is dark when the update arrives, the next valid daytime reading can leave the screen dark because the repaint check sees daytime in both readings. The older phone polling path sends this unavailable update when a weather request fails. [Polling clear](../src/pkjs/weather_location.js) · [Climate state](../src/modules/climate.c) · [Repaint decision](../src/modules/watchface.c)
+
+Reproduced on Emery with `white-black`. Send valid night weather, then the polling failure values `temp=0 code=-1 is_day=0`, then valid day weather. The sun and temperature return while the background stays black.
 
 ### Plugin weather-condition coverage
 

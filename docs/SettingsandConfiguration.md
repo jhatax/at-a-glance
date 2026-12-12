@@ -20,11 +20,11 @@ Run `npm run test:js` to check how PKJS opens the Clay page, handles a save, and
 
 ## Settings Catalog
 
-Every supported watch offers a display theme and battery placement. Only Health-capable watches offer a step goal. The watch's time format follows its system preference, and Pebble controls weather refresh and heart-rate sampling.
+Every supported watch offers a display theme and battery placement. Only Health-capable watches offer a step goal. The watch's time format follows its system preference. Pebble controls heart-rate sampling.
 
 | Setting | Source | Watch field | Default | Accepted values | Saved on watch |
 | --- | --- | --- | --- | --- | --- |
-| Display mode | Clay | `display_mode` | Black on White | `0` and `1` on monochrome, `0` through `3` on color | Yes |
+| Display theme | Clay | `theme` | Black on White, schedule off | See [Theme values](#theme-values) | Yes |
 | Battery orientation | Clay | `battery_orientation` | Horizontal on rectangular watches, vertical on round watches | `0` horizontal, `1` vertical | Yes |
 | Daily step goal | Clay | `steps_goal` | 10,000 | 1 through 32,000 | Yes on Health builds |
 | Temperature unit | Pebble companion | `temp_unit` | Fahrenheit | `0` Fahrenheit, `1` Celsius | Runtime only |
@@ -34,6 +34,25 @@ Weather, location, and one-shot Health overrides are also runtime data.
 ## From Clay to the watch
 
 When the user opens settings, PKJS passes Clay's URL to Pebble. When the user saves, `clay.getSettings()` stores the form values on the phone. PKJS normalizes the returned values and queues the AppMessage. Closing the form without saving sends nothing.
+
+### Theme values
+
+With **Sunrise / Sunset** off, Clay shows the fixed theme picker. Turning it on hides that picker and shows separate light and dark choices on color watches. Monochrome watches use the built-in pair. PKJS offers scheduling when it has active watch information and all three Clay schedule keys are available.
+
+PKJS sends one `THEME` value. A scheduled pair combines one light value and one dark value with bitwise OR. The schedule toggle and pair pickers stay on the phone.
+
+| Fixed theme or scheduled pair (day / night) | Value | Watch support |
+| ------------------------------------------- | ----- | ------------- |
+| Black on White                              | `1`   | All           |
+| Clear as Celeste                            | `2`   | Color         |
+| White on Black                              | `4`   | All           |
+| Night in Oxford                             | `8`   | Color         |
+| Black on White / White on Black             | `5`   | All           |
+| Clear as Celeste / White on Black           | `6`   | Color         |
+| Black on White / Night in Oxford            | `9`   | Color         |
+| Clear as Celeste / Night in Oxford          | `10`  | Color         |
+
+### Battery placement and step goal
 
 Clay calls the battery placements **Down the Middle** and **Along the Right Margin**. Screen shape determines the initial choice. A saved preference takes precedence. See the [settings screenshot](UserInterface.md#settings).
 
@@ -49,44 +68,47 @@ PKJS remembers the climate, location, and unit values it delivered successfully.
 
 ### Startup synchronization
 
-PKJS sends `SYNC=1` when it becomes ready. C checks the phone connection before each reply attempt and stops on success or when the retry limit is reached. After the reply, PKJS subscribes to `weather/location` and `preferences/units` if the Plugins API is available. A repeated reply leaves the subscriptions in place. Use the Pebble app's resync action if startup retries run out.
+PKJS sends `SYNC=1` when it becomes ready. C checks the phone connection before each reply attempt and stops on success or when the retry limit is reached. After the reply, PKJS subscribes to `weather/location` and `preferences/units` on phones with the Plugins API. On older phone apps, PKJS checks phone location, fetches weather from Open-Meteo and a place name from OpenStreetMap, and schedules the next check in 30 minutes. A repeated reply keeps the active subscriptions or polling loop in place. Use the Pebble app's resync action if startup retries run out.
 
 ### Weather, location, and temperature unit
 
-- **Climate.** PKJS uses the first location from the default weather source. It sends temperature, mapped condition, and day/night together when all three are valid and any one changes. Day begins at sunrise and ends at sunset. The wire value is integer Celsius tenths from `-1600` through `1600`. C converts it to the display unit and rounds to the nearest whole degree.
-- **Location.** PKJS trims and uppercases supplied text before comparing it with the last acknowledged value. Missing text keeps the current label. An empty string clears it, and the watch displays `---`. Location can change independently of climate.
-- **Temperature unit.** A separate companion subscription supplies the preference. Before a unit has been acknowledged, PKJS adds Fahrenheit to a weather or location send. Once acknowledged, that fallback carries forward until a companion preference changes it. A unit update can reformat the current reading on its own.
+- **Climate.** PKJS sends changed readings as a complete set of temperature, condition, and day/night. The plugin path uses the first location from the default weather source. For each solar time, PKJS prefers the scalar timestamp and falls back to the first daily forecast entry. Day starts at sunrise and ends at sunset. A plugin update with missing or invalid solar times omits climate. The polling path reads daylight from Open-Meteo. A failed climate poll clears the reading and still attempts the location lookup. Temperature travels as integer Celsius tenths from `-1600` through `1600`. The watch converts it to the display unit and rounds to the nearest whole degree.
+- **Location.** PKJS trims and uppercases place names. A plugin reading without a name, a blank name, or a polling lookup that yields no name clears the label. PKJS sends an empty string and the watch displays `---`. Location can change independently of climate.
+- **Temperature unit.** A separate companion subscription supplies the preference. Before a unit has been acknowledged, PKJS adds Fahrenheit to a plugin weather or location send. A later preference update can reformat the current reading on its own. Polling uses the watchface's Fahrenheit default.
 
 ## AppMessage and Message-Key Contract
 
 [`package.json`](../package.json) owns the explicit IDs under `messageKeys`. The [December 7 decisions](RAID_LOG.md#december-7-2026) explain the renumbering when the two cadence settings retired.
 
-| Key | ID | Role |
-| --- | --- | --- |
-| `PING` | `10000` | Retained manifest key |
-| `TEMP_UNIT` | `10001` | Display unit |
-| `TEMPERATURE` | `10002` | Temperature in Celsius tenths |
-| `WEATHER_CONDITION` | `10003` | Climate condition |
-| `IS_DAY` | `10004` | Day/night flag |
-| `DISPLAY_MODE` | `10005` | Display theme |
-| `STEPS_GOAL` | `10006` | Daily goal on Health builds |
-| `STEPS_GOAL_PRESET` | `10007` | Clay-only input |
-| `STEPS_GOAL_CUSTOM` | `10008` | Clay-only input |
-| `MAYBE_CURRENT_LOCATION` | `10009` | Optional location text |
-| `SYNC` | `10010` | Startup handshake |
-| `BATTERY_ORIENTATION` | `10011` | Battery placement |
+| Key                      | ID      | Role                                             |
+| ------------------------ | ------- | ------------------------------------------------ |
+| `PING`                   | `10000` | Checks watch reachability before a polling cycle |
+| `TEMP_UNIT`              | `10001` | Display unit                                     |
+| `TEMPERATURE`            | `10002` | Temperature in Celsius tenths                    |
+| `WEATHER_CONDITION`      | `10003` | Climate condition                                |
+| `IS_DAY`                 | `10004` | Day/night flag                                   |
+| `THEME`                  | `10005` | Fixed theme or scheduled pair                    |
+| `STEPS_GOAL`             | `10006` | Daily goal on Health builds                      |
+| `STEPS_GOAL_PRESET`      | `10007` | _Clay-only input_                                |
+| `STEPS_GOAL_CUSTOM`      | `10008` | _Clay-only input_                                |
+| `MAYBE_CURRENT_LOCATION` | `10009` | Optional location text                           |
+| `SYNC`                   | `10010` | Startup handshake                                |
+| `BATTERY_ORIENTATION`    | `10011` | Battery placement                                |
+| `LIGHT_THEME`            | `10012` | _Clay-only daytime choice_                       |
+| `DARK_THEME`             | `10013` | _Clay-only nighttime choice_                     |
+| `THEME_SCHEDULE`         | `10014` | _Clay-only Sunrise / Sunset toggle_              |
 
 QA also uses two C-only keys for one-shot Health overrides. `WATCHFACE_ONESHOT_MESSAGE_KEY_BPM` is `10020` and `WATCHFACE_ONESHOT_MESSAGE_KEY_STEPS` is `10021`. See [One-Shot Health](Validation.md#one-shot-health) for the commands and value ranges.
 
 ## Runtime mutation
 
-C loads saved settings before creating the watch face. The runtime applies valid live changes before the inbox handler attempts to save them. Temperature unit reformats the climate reading. Display theme repaints the watch face. Battery orientation changes the affected frames. A new step goal refreshes the Health display.
+C loads saved settings before creating the watch face. The runtime applies valid live changes before the inbox handler attempts to save them. Temperature unit reformats the climate reading. A theme change repaints the watch face. A day/night change can also repaint when a scheduled pair is active. Battery orientation changes the affected frames. A new step goal refreshes the Health display.
 
 ## Persistence
 
-Key `4` stores display mode, battery orientation, and the step goal on Health builds. A fresh install uses defaults without writing them to flash. An accepted change to a persisted value triggers a save attempt, including when the user changes back to the default. A failed save leaves the live values in effect.
+Key `4` stores the fixed theme or scheduled pair, battery orientation, and the step goal on Health builds. A fresh install uses defaults without writing them to flash. An accepted change to a persisted value triggers a save attempt, including when the user changes back to the default. A failed save leaves the live values in effect.
 
-The loader prefers the current record and sanitizes loaded values before saving corrections. It can migrate readable key `2` or `3` records to key `4` and removes legacy keys after a successful replacement.
+The loader prefers the current record and sanitizes loaded values before saving corrections. When it migrates key `2` or `3`, it maps old values `0, 1, 2, 3` to `1, 4, 2, 8` respectively, subject to color support. It removes the legacy keys after a successful replacement. Older key `4` records go through current-value validation directly. See [Theme upgrade from key 4](RAID_LOG.md#theme-upgrade-from-key-4).
 
 - A read failure on a correctly sized current record uses defaults for that launch and preserves the record.
 - A nonempty current record of the wrong size is discarded. The loader attempts to save defaults.

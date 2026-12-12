@@ -48,7 +48,7 @@ Each run writes its files under `qa/qa-runs/<run-id>/`.
 
 A passing step confirms that it completed and produced the expected number of images. Open the images to check what the watch face actually showed. Screenshot-enabled weather, battery, health, and location steps expect one image. Bluetooth and `all` steps expect one before and one after the connection change.
 
-`./aag-build-qa.sh --compare <run-a> <run-b>` opens a saved comparison under `qa/comparisons/`. It accepts up to five runs. Creating a new comparison currently fails before writing the report. Use `--view` on each run to review its results.
+Use `./aag-build-qa.sh --compare <run-a> <run-b>` to compare saved runs side by side. You can compare up to five runs. The command prints the path to the comparison under `qa/comparisons/`, where it saves the Markdown and JSON reports.
 
 ## Execution and ownership
 
