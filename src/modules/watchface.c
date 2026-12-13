@@ -55,7 +55,8 @@ static bool s_watchface_initialized = false;
 static const WatchfaceUpdateMask WATCHFACE_UPDATE_ALL_STRATA =
     WATCHFACE_UPDATE_TIME | WATCHFACE_UPDATE_DATE | WATCHFACE_UPDATE_BATTERY |
     WATCHFACE_UPDATE_HORIZ_RULE | WATCHFACE_UPDATE_CLIMATE | WATCHFACE_UPDATE_LOCATION |
-    WATCHFACE_UPDATE_BT_LAYOUT | PBL_IF_HEALTH_ELSE(WATCHFACE_UPDATE_HEALTH, WATCHFACE_UPDATE_NONE);
+    WATCHFACE_UPDATE_TEMP_UNIT | WATCHFACE_UPDATE_BT_LAYOUT |
+    PBL_IF_HEALTH_ELSE(WATCHFACE_UPDATE_HEALTH, WATCHFACE_UPDATE_NONE);
 
 typedef enum {
   NO_STRATA_MASK = 0,
@@ -395,7 +396,7 @@ static void watchface_refresh(
     battery_module_refresh(s_surface.style.palette, &s_surface.battery, data->event_context);
   }
   if (s_strata_created_mask & CLIMATE_STRATUM_MASK) {
-    if (updates & WATCHFACE_UPDATE_CLIMATE) {
+    if (updates & WATCHFACE_UPDATE_CLIMATE || updates & WATCHFACE_UPDATE_TEMP_UNIT) {
       climate_module_refresh_climate(s_surface.style.palette, s_wf_settings->temp_unit);
     }
 
@@ -479,14 +480,19 @@ void watchface_action_updates(
 
   if (refresh & WATCHFACE_UPDATE_CLIMATE) {
     climate_module_update_climate(&data->current_climate);
-    if (is_theme_mixed(theme)) {
-      // Check if `is_day` has changed
-      if (is_day != climate_module_get_is_day()) {
-        refresh |= WATCHFACE_REPAINT;
-        is_day = !is_day;
-      }
-      theme = (is_day) ? theme & LIGHT_THEME_MASK : theme & DARK_THEME_MASK;
+  }
+
+  // New theme has been captured; now, is it a mixed theme?
+  if (is_theme_mixed(theme)) {
+    // Check if `is_day` has changed
+    if (is_day != climate_module_get_is_day()) {
+      // We need to repaint => switch is needed
+      refresh |= WATCHFACE_REPAINT;
+      is_day = !is_day;
     }
+    // If theme has changed, WATCHFACE_REPAINT has already been set in `apply_settings_data`
+    // Figure out the theme to display based on whether it is day or night
+    theme = (is_day) ? theme & LIGHT_THEME_MASK : theme & DARK_THEME_MASK;
   }
 
   if (refresh & WATCHFACE_UPDATE_BATTERY_ORIENTATION) {

@@ -191,7 +191,8 @@ void test_comms__coalesced_inbox(
   cl_assert(test_pebble.sends == 1 && settings.temp_unit == TEMP_UNIT_C);
   cl_assert_equal_i(0, test_storage_write_calls);
   cl_assert_equal_i(1, test_watchface.dispatches);
-  WatchfaceUpdateMask expected = WATCHFACE_UPDATE_CLIMATE | WATCHFACE_UPDATE_LOCATION;
+  WatchfaceUpdateMask expected =
+      WATCHFACE_UPDATE_CLIMATE | WATCHFACE_UPDATE_LOCATION | WATCHFACE_UPDATE_TEMP_UNIT;
 #ifdef PBL_HEALTH
   expected |= WATCHFACE_UPDATE_HEALTH;
   cl_assert(test_watchface.bpm == 72 && test_watchface.steps == 12345);

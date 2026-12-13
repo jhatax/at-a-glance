@@ -36,7 +36,7 @@ static void apply_settings_data(
   if (data->parsed & WATCHFACE_DATA_TEMP_UNIT) {
     previous = settings->temp_unit;
     if (settings_set_temp_unit(settings, data->temp_unit) && (settings->temp_unit != previous)) {
-      *refresh |= WATCHFACE_UPDATE_CLIMATE;
+      *refresh |= WATCHFACE_UPDATE_TEMP_UNIT;
     }
   }
 

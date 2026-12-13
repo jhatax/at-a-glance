@@ -24,7 +24,7 @@ void test_runtime__settings_dispatch(
     WatchfaceDataMask field;
     WatchfaceUpdateMask updates;
   } cases[] = {
-      {WATCHFACE_DATA_TEMP_UNIT, WATCHFACE_UPDATE_CLIMATE},
+      {WATCHFACE_DATA_TEMP_UNIT, WATCHFACE_UPDATE_TEMP_UNIT},
       {WATCHFACE_DATA_BATTERY_ORIENTATION, WATCHFACE_UPDATE_BATTERY_ORIENTATION},
 #ifdef PBL_HEALTH
       {WATCHFACE_DATA_STEPS_GOAL, WATCHFACE_UPDATE_HEALTH},
@@ -73,7 +73,7 @@ void test_runtime__combined_repaint_dispatch(
   cl_assert(data.settings_changed && settings.theme == THEME_W_ON_B);
   cl_assert_equal_i(1, test_watchface.dispatches);
   cl_assert_equal_i(
-      WATCHFACE_REPAINT | WATCHFACE_UPDATE_CLIMATE | WATCHFACE_UPDATE_TIME |
+      WATCHFACE_REPAINT | WATCHFACE_UPDATE_TEMP_UNIT | WATCHFACE_UPDATE_TIME |
           WATCHFACE_UPDATE_BATTERY_ORIENTATION,
       test_watchface.updates);
   test_watchface_reset();

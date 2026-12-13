@@ -146,7 +146,9 @@ fi
 for suite in $selected_suites; do
   case "$suite" in
     climate)
-      printf '%s\n' src/modules/climate.c
+      printf '%s\n' src/modules/climate.c src/modules/watchface_runtime_boundary.c \
+        src/modules/settings.c src/modules/layout_architect.c src/modules/layout_stylist.c \
+        src/modules/substratum_computations.c
       ;;
     comms)
       printf '%s\n' src/c/ataglance_comms_handler.c src/c/ataglance_message_parser.c \
