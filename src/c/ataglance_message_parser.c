@@ -137,7 +137,7 @@ void parse_weather_and_location_data(
 bool tuple_to_int(
     Tuple* tuple,
     int* value) {
-  if (!tuple || !value) {
+  if (!tuple || !tuple->length || !value) {
     return false;
   }
 
@@ -159,15 +159,16 @@ bool tuple_to_int(
     case TUPLE_CSTRING: {
       const char* text = tuple->value->cstring;
       int parsed = 0;
-      if (!text || text[0] == '\0') {
+      if (text[0] == '\0') {
         return false;
       }
-      for (const char* p = text; *p; ++p) {
-        if (*p < '0' || *p > '9') {
+      const size_t len = tuple->length;
+      for (size_t i = 0; i < len && text[i] != '\0'; ++i) {
+        if (text[i] < '0' || text[i] > '9') {
           return false;
         }
-        int digit = *p - '0';
-        if (parsed > (INT16_MAX - digit) / 10) {
+        int digit = text[i] - '0';
+        if (parsed > (INT32_MAX - digit) / 10) {
           return false;
         }
         parsed = (parsed * 10) + digit;
@@ -185,18 +186,13 @@ bool tuple_to_string(
     Tuple* tuple,
     char* value,
     uint8_t max_len) {
-  if (!tuple || !value || !max_len) {
+  if (!tuple || !tuple->length || !value || !max_len || (TUPLE_CSTRING != tuple->type)) {
     return false;
   }
 
-  if (TUPLE_CSTRING == tuple->type) {
-    memset(value, 0, max_len * sizeof(*value));
-    const char* text = tuple->value->cstring;
-    if (text) {
-      // If the empty string is sent, that means location couldn't be found
-      snprintf(value, max_len, "%s", text);
-      return true;
-    }
-  }
-  return false;
+  size_t to_convert = HELPER_MIN(tuple->length, max_len);
+
+  // If the empty string is sent, that means location couldn't be found
+  snprintf(value, to_convert, "%s", tuple->value->cstring);
+  return true;
 }

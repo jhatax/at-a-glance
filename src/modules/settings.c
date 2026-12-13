@@ -8,7 +8,7 @@ enum {
   SETTINGS_CURR,
 };
 
-static SupportedTheme legacy_to_new_theme_map[] = {
+static const SupportedTheme c_legacy_to_new_theme_map[] = {
     THEME_B_ON_W,
     THEME_W_ON_B,
 #ifdef PBL_COLOR
@@ -16,6 +16,8 @@ static SupportedTheme legacy_to_new_theme_map[] = {
     THEME_OXFORD,
 #endif
 };
+
+static const size_t c_legacy_themes_count = ARRAY_LENGTH(c_legacy_to_new_theme_map);
 
 // Version 4 Persisted keys:
 // 1. Display Mode
@@ -109,8 +111,12 @@ static bool read_og_key(
     }
     return false;
   } else {
+    size_t cached = (size_t)legacy.theme;
     *settings = (WatchfaceSettings){
-        .theme = legacy_to_new_theme_map[legacy.theme],
+        .theme = HELPER_IF_ELSE(
+            (cached < c_legacy_themes_count),
+            c_legacy_to_new_theme_map[cached],
+            THEME_DEFAULT),
         .battery_orientation = legacy.battery_orientation,
 #ifdef PBL_HEALTH
         .steps_goal = legacy.steps_goal,
@@ -154,8 +160,12 @@ static bool read_18_key(
     }
     return false;
   } else {
+    size_t cached = (size_t)legacy.theme;
     *settings = (WatchfaceSettings){
-        .theme = legacy_to_new_theme_map[legacy.theme],
+        .theme = HELPER_IF_ELSE(
+            (cached < c_legacy_themes_count),
+            c_legacy_to_new_theme_map[cached],
+            THEME_DEFAULT),
         .battery_orientation = legacy.battery_orientation,
 #ifdef PBL_HEALTH
         .steps_goal = legacy.steps_goal,

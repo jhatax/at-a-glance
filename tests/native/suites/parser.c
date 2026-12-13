@@ -120,6 +120,30 @@ void test_parser__string_boundaries(
   cl_assert(bounded[0] == 'L' && bounded[1] == '\0' && bounded[2] == 'R');
 }
 
+void test_parser__cstring_respects_declared_length(
+    void) {
+  DictionaryIterator iter = {0};
+  TestTuple storage;
+  test_dict_string(&iter, &storage, MESSAGE_KEY_MAYBE_CURRENT_LOCATION, "427");
+  Tuple* tuple = (Tuple*)storage.bytes;
+  int number = -1;
+  char text[] = "old";
+
+  tuple->length = 0;
+  cl_assert(!tuple_to_int(tuple, &number));
+  cl_assert_equal_i(-1, number);
+  cl_assert(!tuple_to_string(tuple, text, sizeof(text)));
+  cl_assert_equal_s("old", text);
+
+  tuple->length = 2;
+  cl_assert(tuple_to_int(tuple, &number));
+  cl_assert_equal_i(42, number);
+
+  tuple->length = sizeof("427");
+  cl_assert(tuple_to_string(tuple, text, sizeof(text)));
+  cl_assert_equal_s("427", text);
+}
+
 void test_parser__missing_and_null(
     void) {
   DictionaryIterator iter = {0};

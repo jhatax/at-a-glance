@@ -63,7 +63,7 @@ void test_helpers__colors(
 
 void test_helpers__tuple_parsing(
     void) {
-  uint8_t storage[sizeof(Tuple) + 8] = {0};
+  uint8_t storage[sizeof(Tuple) + sizeof("2147483648")] = {0};
   Tuple* tuple = (Tuple*)storage;
   int parsed = 0;
 
@@ -108,14 +108,14 @@ void test_helpers__tuple_parsing(
     cl_assert_equal_i(1234, parsed);
   }
 
-  const char* text = "32767";
+  const char* text = "2147483647";
   tuple->type = TUPLE_CSTRING;
   tuple->length = strlen(text) + 1;
   memcpy(tuple->value->cstring, text, tuple->length);
   cl_assert(tuple_to_int(tuple, &parsed));
-  cl_assert_equal_i(32767, parsed);
+  cl_assert_equal_i(INT32_MAX, parsed);
 
-  const char* invalid_texts[] = {"", "-1", "12x", "32768"};
+  const char* invalid_texts[] = {"", "-1", "12x", "2147483648"};
   for (size_t i = 0; i < ARRAY_LENGTH(invalid_texts); ++i) {
     test_context("invalid_texts row=%zu", i);
     tuple->length = strlen(invalid_texts[i]) + 1;

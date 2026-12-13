@@ -121,6 +121,38 @@ void test_settings__legacy_migration(
   }
 }
 
+void test_settings__legacy_theme_bounds(
+    void) {
+  const SupportedTheme expected_themes[] = {
+      THEME_B_ON_W,
+      THEME_W_ON_B,
+#ifdef PBL_COLOR
+      THEME_CELESTE,
+      THEME_OXFORD,
+#endif
+  };
+  for (size_t i = 0; i < ARRAY_LENGTH(legacy_cases); ++i) {
+    const uint32_t key = legacy_cases[i].key;
+    // Key 2 stores an extra time-format byte before the theme.
+    const size_t theme_offset = key == LEGACY_KEY ? 2 : 1;
+    uint8_t record[sizeof(legacy_record)];
+    memcpy(record, legacy_cases[i].record, legacy_cases[i].size);
+    for (unsigned raw = 0; raw <= UINT8_MAX; ++raw) {
+      test_context("legacy key=%u raw theme=%u", (unsigned)key, raw);
+      test_storage_reset();
+      record[theme_offset] = (uint8_t)raw;
+      test_storage_seed(key, record, legacy_cases[i].size);
+
+      WatchfaceSettings settings = {0};
+      settings_load(&settings);
+      SupportedTheme expected =
+          raw < ARRAY_LENGTH(expected_themes) ? expected_themes[raw] : THEME_DEFAULT;
+      cl_assert_equal_i(expected, settings.theme);
+      cl_assert_equal_i(BATTERY_ORIENTATION_VERTICAL, settings.battery_orientation);
+    }
+  }
+}
+
 void test_settings__current_takes_precedence(
     void) {
   test_storage_reset();
