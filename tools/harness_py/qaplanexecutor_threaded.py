@@ -40,17 +40,17 @@ class PlanExecutionState:
     self.pebble = PebbleAdapter(lambda msg: self.log_adapter_message(msg))
 
   def log_adapter_message(
-      self,
-      message: str,
-      text_color: str = ANSI_CYAN,
+    self,
+    message: str,
+    text_color: str = ANSI_CYAN,
   ) -> None:
     from textwrap import fill
     self.results_q.put(QAHarnessUpdate(fill(f"{message}\n", width=80, subsequent_indent=" ")))
 
   def inform_operator(
-      self,
-      message: str,
-      text_color: str = "",
+    self,
+    message: str,
+    text_color: str = "",
   ) -> None:
     from textwrap import fill
     formatted = fill(f"{message}\n", width=80, subsequent_indent=" ")
@@ -83,25 +83,25 @@ class PlanExecutionState:
       result = results_by_identity.get(step_id, None)
       if result is None:
         result = RawStepResult(
-            step_result_id=step_id,
-            status="failed",
-            screenshot_paths=[],
+          step_result_id=step_id,
+          status="failed",
+          screenshot_paths=[],
         )
       step_fields: dict[str, Any] = step.as_dict()
       row: QAStepOutput = QAStepOutput(
-          step_id=step_id,
-          capability=step.capability,
-          status=result["status"],
-          emulator=step.emulator,
-          step_args={
-              key: value
-              for key, value in step_fields.items() if key.strip() not in {"emulator"}
-          },
-          screenshot_ctx=ScreenshotsContext(
-              expected=step.expected_screenshots,
-              captured=step.captured_screenshots,
-              paths=result["screenshot_paths"],
-          ),
+        step_id=step_id,
+        capability=step.capability,
+        status=result["status"],
+        emulator=step.emulator,
+        step_args={
+          key: value
+          for key, value in step_fields.items() if key.strip() not in {"emulator"}
+        },
+        screenshot_ctx=ScreenshotsContext(
+          expected=step.expected_screenshots,
+          captured=step.captured_screenshots,
+          paths=result["screenshot_paths"],
+        ),
       )
       passed += (row.status == "passed")
       self.step_outputs.append(row)
@@ -115,7 +115,7 @@ class PlanExecutionState:
     passed_steps = self.build_step_outputs()
 
     _passed = (
-        (passed_steps == self.plan.step_count) and (self.plan.step_count == len(self.step_outputs))
+      (passed_steps == self.plan.step_count) and (self.plan.step_count == len(self.step_outputs))
     )
 
     if _passed:
@@ -123,23 +123,23 @@ class PlanExecutionState:
         (self.plan.expected_screenshots == self.plan.captured_screenshots)
 
     outputs = ConsolidatedQARunOutputs(
-        plan=self.plan.name,
-        output_folder=self.runtime.output_root,
-        step_count=self.plan.step_count,
-        step_outputs=self.step_outputs,
-        status="passed" if _passed else "failed",
-        started_at=self.runtime.started_at,
-        run_outputs=self.runtime.as_dict(),
-        resolved={
-            "expected_screenshots": self.plan.expected_screenshots,
-            "captured_screenshots": self.plan.captured_screenshots,
-        },
-        inform_operator=lambda msg: self.inform_operator(message=msg)
+      plan=self.plan.name,
+      output_folder=self.runtime.output_root,
+      step_count=self.plan.step_count,
+      step_outputs=self.step_outputs,
+      status="passed" if _passed else "failed",
+      started_at=self.runtime.started_at,
+      run_outputs=self.runtime.as_dict(),
+      resolved={
+        "expected_screenshots": self.plan.expected_screenshots,
+        "captured_screenshots": self.plan.captured_screenshots,
+      },
+      inform_operator=lambda msg: self.inform_operator(message=msg)
     )
     outputs.emit_reports(
-        self.runtime.commands_log_path,
-        self.runtime.report_json_path,
-        self.runtime.report_md_path,
+      self.runtime.commands_log_path,
+      self.runtime.report_json_path,
+      self.runtime.report_md_path,
     )
     return int(not _passed) # exit_status is the inverse of True False in zsh
 
@@ -147,6 +147,7 @@ class PlanExecutionState:
 @dataclass(slots=True)
 class ToProcess(ABC):
   pass
+
 
 @dataclass(slots=True)
 class ConcurrentStepResult(ToProcess):
@@ -176,9 +177,9 @@ class EmulatorExecutionState:
 
 
 def capture_screenshot(
-    emu_state: EmulatorExecutionState,
-    connection: PebbleEmulatorConnection,
-    step_output: RawStepResult,
+  emu_state: EmulatorExecutionState,
+  connection: PebbleEmulatorConnection,
+  step_output: RawStepResult,
 ) -> None:
   step_result_id = step_output["step_result_id"]
   screenshot_number = len(step_output["screenshot_paths"]) + 1
@@ -190,15 +191,15 @@ def capture_screenshot(
 
 
 def _execute_emulator_step(
-    emu_state: EmulatorExecutionState,
-    step: PlanStep,
+  emu_state: EmulatorExecutionState,
+  step: PlanStep,
 ) -> ConcurrentStepResult:
   logs: list[str] = []
   step_result: RawStepResult = {
-      "step_result_id": step.step_id,
-      "status": "running",
-      "screenshot_paths": [],
-      "step_number": step.step_number,
+    "step_result_id": step.step_id,
+    "status": "running",
+    "screenshot_paths": [],
+    "step_number": step.step_number,
   }
   logs.append(OUTPUT_SEPARATOR)
   logs.append(f"Attempting: {step.step_number}/'{step.step_id}'")
@@ -207,19 +208,18 @@ def _execute_emulator_step(
   )
   logs.append(OUTPUT_SEPARATOR)
 
-
   restart_required = False
   try:
     if emu_state.emulator != step.emulator:
       raise ValueError(
-          f"Step: '{step.step_id}' targeting emulator: '{step.emulator}' "
-          f"routed to emulator: {emu_state.emulator}"
+        f"Step: '{step.step_id}' targeting emulator: '{step.emulator}' "
+        f"routed to emulator: {emu_state.emulator}"
       )
 
     with emu_state.pebble.create_connection(step.emulator, logs) as connection:
       restart_required = step.run(
-          connection,
-          lambda: capture_screenshot(emu_state, connection, step_result),
+        connection,
+        lambda: capture_screenshot(emu_state, connection, step_result),
       )
     if restart_required:
       emu_state.pebble.restart_emulator(step.emulator)
@@ -241,8 +241,8 @@ def _execute_emulator_step(
 
   # Output result during processing to associate colors with status
   return ConcurrentStepResult(
-      result=step_result,
-      logs=logs,
+    result=step_result,
+    logs=logs,
   )
 
 
@@ -260,7 +260,7 @@ def process_step_results(plan_state: PlanExecutionState, results_q: Queue[ToProc
           break
         case QAHarnessUpdate():
           plan_state.inform_operator(
-              fill(cast(QAHarnessUpdate, result).message, width=80, subsequent_indent=" ")
+            fill(cast(QAHarnessUpdate, result).message, width=80, subsequent_indent=" ")
           )
         case ConcurrentStepResult():
           # Process the result
@@ -269,18 +269,18 @@ def process_step_results(plan_state: PlanExecutionState, results_q: Queue[ToProc
           plan_state.plan.captured_screenshots += len(csresult.result["screenshot_paths"])
           # 2. Output logs
           plan_state.inform_operator(
-              "\n".join(fill(log, width=80, subsequent_indent=" ") for log in csresult.logs),
+            "\n".join(fill(log, width=80, subsequent_indent=" ") for log in csresult.logs),
           )
           # 3. Output result
           result = csresult.result
           color = ANSI_GREEN if result["status"] == "passed" else ANSI_RED
           plan_state.inform_operator(
-              message=fill(
-                  f"Outcome: '{result["status"]}'",
-                  width=80,
-                  subsequent_indent=" ",
-              ),
-              text_color=color
+            message=fill(
+              f"Outcome: '{result["status"]}'",
+              width=80,
+              subsequent_indent=" ",
+            ),
+            text_color=color
           )
           # 4. Save the step's result to be processed during finalize
           plan_state.step_results.append(result)
@@ -313,16 +313,16 @@ def execute_plan_concurrently(plan: PlanDefinition) -> int:
 
   runtime = create_harness_runtime(plan.expected_screenshots > 0)
   plan_state = PlanExecutionState(
-      runtime=runtime,
-      plan=plan,
-      results_q=results_q,
+    runtime=runtime,
+    plan=plan,
+    results_q=results_q,
   )
 
   # Create thread that processes results queued to the results_q
   results_thread = Thread(
-      target=process_step_results,
-      args=(plan_state, results_q),
-      name="results-processor",
+    target=process_step_results,
+    args=(plan_state, results_q),
+    name="results-processor",
   )
   results_thread.start()
 
@@ -334,18 +334,18 @@ def execute_plan_concurrently(plan: PlanDefinition) -> int:
     for emulator, steps in emulator_queues.items():
       plan_state.pebble.install_emulator(emulator, pbw_path)
       emu_state = EmulatorExecutionState(
-          emulator=emulator,
-          pbw_path=pbw_path,
-          output_root=runtime.output_root,
-          screenshots_dir=runtime.screenshots_dir,
-          steps=steps,
-          results_q=results_q,
-          pebble=plan_state.pebble,
+        emulator=emulator,
+        pbw_path=pbw_path,
+        output_root=runtime.output_root,
+        screenshots_dir=runtime.screenshots_dir,
+        steps=steps,
+        results_q=results_q,
+        pebble=plan_state.pebble,
       )
       thread = Thread(
-          target=execute_emulator_steps,
-          args=(emu_state, ),
-          name=f"{emulator}-executor",
+        target=execute_emulator_steps,
+        args=(emu_state, ),
+        name=f"{emulator}-executor",
       )
       if thread:
         threads.append(thread)
@@ -374,9 +374,7 @@ def execute_plan_concurrently(plan: PlanDefinition) -> int:
   start = datetime.strptime(plan_state.runtime.started_at, "%Y%m%dT%H%M%S").astimezone()
   minutes, seconds = divmod(int((end - start).total_seconds()), 60)
   plan_state.inform_operator(
-    message=(
-      f"Ended at: {end.strftime('%Y%m%dT%H%M%S')}, Time elapsed: {minutes}:{seconds:02d}"
-    ),
+    message=(f"Ended at: {end.strftime('%Y%m%dT%H%M%S')}, Time elapsed: {minutes}:{seconds:02d}"),
     text_color=ANSI_CYAN,
   )
   plan_state.inform_operator(
@@ -398,7 +396,12 @@ def resolve_and_execute_plan_concurrently(action: str, plan_name: str) -> int:
       if reply in {"n", "no"}:
         print("Plan execution cancelled.")
         return 1
-
+    # need to pebble wipe and kill all emulators
+    from ataglanceharness import handle_build, handle_kill
+    print('Killing all active emulators... ')
+    handle_kill({k for k, _ in plan.execution_configs})
+    print('Running a build before executing plan.')
+    handle_build(verbose=False, log_path=None)
     return execute_plan_concurrently(plan)
   else:
     print("Plan validation failed.")

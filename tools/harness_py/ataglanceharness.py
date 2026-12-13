@@ -9,7 +9,7 @@ from pathlib import Path
 from qaresultinspector import handle_compare_runs, handle_view_run
 
 
-def _handle_build(verbose: bool, log_path: str | None) -> int:
+def handle_build(verbose: bool, log_path: str | None) -> int:
   from pebbleadapter import PebbleAdapter
   from qaharnessconfig import REPO_ROOT
   os.chdir(REPO_ROOT)
@@ -26,7 +26,7 @@ def _handle_install(emulators: list[str]) -> int:
   return 0
 
 
-def _handle_kill(emulators: list[str]) -> int:
+def handle_kill(emulators: list[str]) -> int:
   from pebbleadapter import PebbleAdapter
   PebbleAdapter.kill_emulators(emulators)
   return 0
@@ -40,7 +40,7 @@ def handle_plan_exec(action: str, plan_name: str) -> int:
   if action in {"run-scenario", "force-scenario"}:
     return resolve_and_execute_plan_concurrently(action, plan_name)
   else:
-    raise ValueError(f"Unsupported scenario-exec action '{action}'")
+    raise ValueError(f"Unsupported plan-exec action '{action}'")
 
 
 def handle_validate_plan(target: str) -> int:
@@ -78,7 +78,7 @@ def main(argv: list[str]) -> int:
     dryrun_inspection = qa_inspection_subparsers.add_parser("dryrun")
     dryrun_inspection.add_argument("plan_name")
 
-    scenario_exec = subparsers.add_parser("scenario-exec")
+    scenario_exec = subparsers.add_parser("plan-exec")
     scenario_exec.add_argument("action", choices=("run-scenario", "force-scenario"))
     scenario_exec.add_argument("--qaplan-name", dest="plan_name", required=True)
 
@@ -97,14 +97,14 @@ def main(argv: list[str]) -> int:
     match args.command:
       case "qa-inspection":
         return handle_qa_inspection(args)
-      case "scenario-exec":
+      case "plan-exec":
         return handle_plan_exec(args.action, args.plan_name)
       case "build":
-        return _handle_build(args.verbose, args.log_path)
+        return handle_build(args.verbose, args.log_path)
       case "install":
         return _handle_install(args.emulators)
       case "kill":
-        return _handle_kill(args.emulators)
+        return handle_kill(args.emulators)
       case _:
         return 1 # Standard fallback if command is unrecognized
 

@@ -4,7 +4,7 @@ typeset -g QA_VALIDATION_ERROR_MESSAGE=""
 
 command_is_qa_inspection() [[ "${COMMAND_TYPE}" == "qa-inspection" ]]
 
-command_is_scenario_exec() [[ "${COMMAND_TYPE}" == "scenario-exec" ]]
+command_is_scenario_exec() [[ "${COMMAND_TYPE}" == "plan-exec" ]]
 
 command_is_env_prep() [[ "${COMMAND_TYPE}" == "env-prep" ]]
 
@@ -80,7 +80,7 @@ validate_scenario_exec() {
 
 validate_config() {
   # one of the supported command types
-  [[ "$COMMAND_TYPE" == (scenario-exec|env-prep|qa-inspection) ]] || {
+  [[ "$COMMAND_TYPE" == (plan-exec|env-prep|qa-inspection) ]] || {
     validate_fail "unsupported command requested"
     return 1
   }
@@ -103,7 +103,7 @@ validate_config() {
   if command_is_scenario_exec; then
     validate_scenario_exec || return $?
   elif [[ "$COMMAND_ACTION" == (run|force)-scenario ]]; then
-    # Scenario-actions are only valid for scenario-exec
+    # Plan-actions are only valid for plan-exec
     validate_fail "--force was specified without --qaplan and name"
     return 1
   fi

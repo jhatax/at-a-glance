@@ -88,8 +88,7 @@ main() {
     env-prep)
       handle_env_prep
       ;;
-    scenario-exec)
-      prepare_reset_actions
+    plan-exec)
       handle_qa_plan_execution
       ;;
     qa-inspection)

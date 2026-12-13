@@ -60,7 +60,6 @@ install_on_phone() {
 # Get ready for QA plan execution
 prepare_reset_actions() {
   printf "Resetting Pebble emulator state for this run.\n"
-  pebble_kill || return $?
   pebble_wipe || return $?
 }
 

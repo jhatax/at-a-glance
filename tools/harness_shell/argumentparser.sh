@@ -1,6 +1,6 @@
 #!/usr/bin/env zsh
 
-# three types of commands: 1. env-prep | 2. qa-inspection | 3. scenario-exec
+# three types of commands: 1. env-prep | 2. qa-inspection | 3. plan-exec
 parse_args() {
   DRY_RUN=false
   FORCE=false
@@ -99,7 +99,7 @@ parse_args() {
           PARSE_ERROR_MESSAGE="$1 requires a plan name to execute"
           return 1
         fi
-        COMMAND_TYPE="scenario-exec"
+        COMMAND_TYPE="plan-exec"
         COMMAND_ACTION="run-scenario"
         COMMAND_ARGS=("$2")
         shift 2

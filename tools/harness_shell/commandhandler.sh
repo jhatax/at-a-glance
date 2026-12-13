@@ -53,5 +53,6 @@ handle_qa_inspections() {
 # Execute the selected QA plan
 handle_qa_plan_execution() {
   command_is_scenario_exec || return 0
-  python3 "$PYTHON_HARNESS" scenario-exec "$COMMAND_ACTION" --qaplan-name "$COMMAND_ARGS[1]"
+  prepare_reset_actions || return 1
+  python3 "$PYTHON_HARNESS" plan-exec "$COMMAND_ACTION" --qaplan-name "$COMMAND_ARGS[1]"
 }
