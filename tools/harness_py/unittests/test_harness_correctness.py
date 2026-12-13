@@ -5,9 +5,10 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Final
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from ataglanceharness import handle_validate_plan
+from pebbleadapter import PebbleAdapter
 from qaharnessconfig import THEME_VALUES
 from qaharnessruntime import (
   REPORT_STEP_SCHEMA,
@@ -26,6 +27,27 @@ FIXTURES_ROOT: Final = Path(__file__).resolve().parent / "fixtures"
 
 
 class HarnessCorrectnessTests(unittest.TestCase):
+
+  def test_connection_startup_keeps_the_original_error(self) -> None:
+    for socket_open in (False, True):
+      with self.subTest(socket_open=socket_open):
+        socket = Mock() if socket_open else None
+        error = PermissionError("Emulator startup failed")
+        connection = Mock()
+        connection.transport.ws = socket
+        connection.connect.side_effect = error
+
+        with (
+            patch("pebbleadapter.ManagedEmulatorTransport"),
+            patch("pebbleadapter.PebbleEmulatorConnection", return_value=connection),
+            self.assertRaises(PermissionError) as caught,
+            PebbleAdapter(print).create_connection("emery", []),
+        ):
+          self.fail("Startup failure should prevent the connection from being yielded")
+
+        self.assertIs(caught.exception, error)
+        if socket is not None:
+          socket.close.assert_called_once_with()
 
   def test_parser_returns_parsed_scenario_without_expanding(self) -> None:
     screenshots, emulators, displays, steps, _ = parse_scenario(PLANS_ROOT / "canary.scenario")

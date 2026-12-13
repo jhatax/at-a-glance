@@ -34,19 +34,18 @@ def _load_pebble_tool() -> Path:
     interpreter = f.readline().removeprefix("#!").strip()
   interpreter_path = shutil.which(interpreter.split()[0]) or interpreter.split()[0]
   site_packages = next(
-      (
-          path
-          for path in (Path(interpreter_path).parent.parent / "lib").glob("python*/site-packages")
-          if path.is_dir()
-      ),
-      None,
+    (
+      path for path in (Path(interpreter_path).parent.parent / "lib").glob("python*/site-packages")
+      if path.is_dir()
+    ),
+    None,
   )
   if site_packages is None:
     raise ImportError("Pebble Tool site-packages directory is not available")
   if str(site_packages) not in sys.path:
     sys.path.insert(0, str(site_packages))
   os.environ["PYTHONPATH"] = os.pathsep.join(
-      filter(None, [str(site_packages), os.environ.get("PYTHONPATH", "")])
+    filter(None, [str(site_packages), os.environ.get("PYTHONPATH", "")])
   )
   from pebble_tool.sdk import sdk_manager
 
@@ -69,8 +68,8 @@ try:
   from compilerdbgenerator import generate_compile_database
   from libpebble2.communication import PebbleConnection
   from libpebble2.communication.transports.qemu.protocol import (
-      QemuBattery,
-      QemuBluetoothConnection,
+    QemuBattery,
+    QemuBluetoothConnection,
   )
   from libpebble2.services.appmessage import AppMessageService, CString, Int32
   from pebble_tool.commands.base import PebbleTransportEmulator
@@ -79,9 +78,9 @@ try:
   from pebble_tool.commands.sdk.project import SDKProjectCommand
   from pebble_tool.sdk import sdk_manager
   from pebble_tool.sdk.emulator import (
-      ManagedEmulatorTransport,
-      get_emulator_info,
-      update_emulator_info,
+    ManagedEmulatorTransport,
+    get_emulator_info,
+    update_emulator_info,
   )
   from pebble_tool.sdk.project import PebbleProject
 except ImportError as exc:
@@ -99,11 +98,11 @@ class PebbleAdapter:
 
   @contextmanager
   def create_connection(
-      self,
-      emulator: str,
-      logs: list[str],
+    self,
+    emulator: str,
+    logs: list[str],
   ) -> Generator[PebbleEmulatorConnection]:
-    connection: PebbleEmulatorConnection = None
+    connection: PebbleEmulatorConnection | None = None
     try:
       with _EMULATOR_REGISTRY_LOCK:
         connection = PebbleEmulatorConnection(ManagedEmulatorTransport(emulator), emulator, logs)
@@ -115,15 +114,15 @@ class PebbleAdapter:
       yield connection
     finally:
       with _EMULATOR_REGISTRY_LOCK:
-        if connection:
+        if connection is not None and connection.transport.ws is not None:
           connection.transport.ws.close()
 
   @classmethod
   def kill_emulator(cls, emulator: str) -> None:
     from qaharnessruntime import (
-        ANSI_BOLD,
-        ANSI_RESET,
-        ANSI_YELLOW,
+      ANSI_BOLD,
+      ANSI_RESET,
+      ANSI_YELLOW,
     )
 
     info = {}
@@ -179,9 +178,9 @@ class PebbleAdapter:
 
   def install_emulator(self, emulator: str, pbw_path: Path) -> None:
     from qaharnessruntime import (
-        ANSI_BOLD,
-        ANSI_GREEN,
-        ANSI_RESET,
+      ANSI_BOLD,
+      ANSI_GREEN,
+      ANSI_RESET,
     )
 
     print(f"{ANSI_GREEN}{ANSI_BOLD}Installing emulator: {emulator}{ANSI_RESET}")
@@ -209,7 +208,7 @@ class PebbleAdapter:
     command.sdk = None
     command._verbosity = 1 if verbose else 0
     waf_env = {
-        "PATH": os.pathsep.join((str(_PEBBLE_COMPILER_PATH), os.environ.get("PATH", os.defpath)))
+      "PATH": os.pathsep.join((str(_PEBBLE_COMPILER_PATH), os.environ.get("PATH", os.defpath)))
     }
     build_log_path = output_path or Path("build.log")
     capture_output = verbose or output_path is not None
@@ -258,9 +257,9 @@ class PebbleAdapter:
       try:
         compile_database_path = build_log_path.parent / "compile_commands.json"
         generate_compile_database(
-            log_path=build_log_path,
-            output_path=compile_database_path,
-            platform="emery",
+          log_path=build_log_path,
+          output_path=compile_database_path,
+          platform="emery",
         )
         print(f"Compile database generated: {compile_database_path}")
       except Exception as exc: # noqa: BLE001
@@ -307,15 +306,15 @@ class PebbleEmulatorConnection(PebbleConnection):
       ack_handle = service.register_handler("ack", lambda *args: handle_result("ack", *args))
       nack_handle = service.register_handler("nack", lambda *args: handle_result("nack", *args))
       transaction_id = service.send_message(
-          PebbleProject(str(REPO_ROOT)).uuid,
-          {
-              key: CString(value) if isinstance(value, str) else Int32(value)
-              for key, value in values.items()
-          },
+        PebbleProject(str(REPO_ROOT)).uuid,
+        {
+          key: CString(value) if isinstance(value, str) else Int32(value)
+          for key, value in values.items()
+        },
       )
       if not completed.wait(APP_MESSAGE_TIMEOUT_SECONDS):
         raise TimeoutError(
-            f"AppMessage timed out waiting for emulator '{self.emulator}' acknowledgement"
+          f"AppMessage timed out waiting for emulator '{self.emulator}' acknowledgement"
         )
       if "nack" in outcome:
         nack_args = outcome["nack"]
@@ -336,12 +335,12 @@ class PebbleEmulatorConnection(PebbleConnection):
   def set_battery(self, percent: int, charging: int) -> None:
     try:
       send_data_to_qemu(
-          self.transport,
-          QemuBattery(percent=percent, charging=charging),
+        self.transport,
+        QemuBattery(percent=percent, charging=charging),
       )
     except Exception as exc:
       self.logs.append(
-          f"Failure: Battery {self.emulator}: {percent}% charging={charging}, Error: {exc}"
+        f"Failure: Battery {self.emulator}: {percent}% charging={charging}, Error: {exc}"
       )
       raise
     finally:
@@ -351,8 +350,8 @@ class PebbleEmulatorConnection(PebbleConnection):
   def set_bluetooth(self, connected: int) -> bool:
     try:
       send_data_to_qemu(
-          self.transport,
-          QemuBluetoothConnection(connected=(connected == 1)),
+        self.transport,
+        QemuBluetoothConnection(connected=(connected == 1)),
       )
     except Exception as exc:
       self.logs.append(f"Failure: Bluetooth {self.emulator}: connected={connected}, Error: {exc}")
@@ -376,7 +375,7 @@ class PebbleEmulatorConnection(PebbleConnection):
       with tempfile.TemporaryDirectory(prefix=f"qa-screenshot-{self.emulator}-") as temp_dir:
         ppm_path = Path(temp_dir) / "screen.ppm"
         with socket.create_connection(
-            ("127.0.0.1", int(self.monitor_port)),
+          ("127.0.0.1", int(self.monitor_port)),
             timeout=1.5,
         ) as monitor:
           monitor.settimeout(1.5)
