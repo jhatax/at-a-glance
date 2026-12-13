@@ -1,12 +1,13 @@
 from __future__ import annotations
 
-from abc import ABC
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from queue import Queue
+from queue import Queue, ShutDown
 from textwrap import fill
-from threading import Thread
-from typing import Any, Final, cast
+from threading import Event, Thread
+from time import sleep
+from typing import Any, Final
 
 from pebbleadapter import PebbleAdapter, PebbleEmulatorConnection
 from qaharnessruntime import (
@@ -24,6 +25,8 @@ from qaharnessruntime import (
 from qaplanresolver import PlanDefinition, PlanStep
 
 OUTPUT_SEPARATOR: Final[str] = "=" * 80
+COMMAND_LOG_RETRIES: Final[int] = 3
+COMMAND_LOG_RETRY_DELAY_SECONDS: Final[int] = 2
 
 
 @dataclass
@@ -33,31 +36,58 @@ class PlanExecutionState:
   results_q: Queue[ToProcess]
   step_results: list[RawStepResult] = field(default_factory=list)
   step_outputs: list[QAStepOutput] = field(default_factory=list)
+  stop: Event = field(default_factory=Event)
   pebble: PebbleAdapter = field(init=False)
 
   def __post_init__(self) -> None:
     # Create a singleton PebbleAdapter
-    self.pebble = PebbleAdapter(lambda msg: self.log_adapter_message(msg))
+    self.pebble = PebbleAdapter(self.log_adapter_message, stop=self.stop)
 
   def log_adapter_message(
     self,
     message: str,
-    text_color: str = ANSI_CYAN,
   ) -> None:
-    from textwrap import fill
-    self.results_q.put(QAHarnessUpdate(fill(f"{message}\n", width=80, subsequent_indent=" ")))
+    try:
+      self.results_q.put(QAHarnessUpdate(message))
+    except ShutDown:
+      if not self.stop.is_set():
+        raise
+
+  def abort(self, message: str) -> None:
+    self.stop.set()
+    self.results_q.shutdown(immediate=True)
+    print(message, file=sys.stderr)
+
+  def write_commands_log(self, message: str) -> None:
+    if self.stop.is_set():
+      return
+    remaining = memoryview(message.encode("utf-8"))
+    for attempt in range(COMMAND_LOG_RETRIES + 1):
+      try:
+        with self.runtime.commands_log_path.open("ab", buffering=0) as handle:
+          while remaining:
+            count = handle.write(remaining)
+            if not count:
+              raise OSError("No bytes written")
+            remaining = remaining[count:]
+        return
+      except OSError as err:
+        if attempt == COMMAND_LOG_RETRIES:
+          self.abort(
+            f"QA stopped: could not write {self.runtime.commands_log_path} "
+            f"after {COMMAND_LOG_RETRIES} retries: {err}"
+          )
+          return
+        sleep(COMMAND_LOG_RETRY_DELAY_SECONDS)
 
   def inform_operator(
     self,
     message: str,
     text_color: str = "",
   ) -> None:
-    from textwrap import fill
     formatted = fill(f"{message}\n", width=80, subsequent_indent=" ")
     print(f"{text_color}{formatted}{ANSI_RESET}" if text_color else message)
-    with self.runtime.commands_log_path.open("a", encoding="utf-8") as handle:
-      handle.write(message)
-      handle.flush()
+    self.write_commands_log(f"{message}\n")
 
   def _missing_outputs(self) -> list[str]:
     required = ["root", "commands_log"]
@@ -86,6 +116,7 @@ class PlanExecutionState:
           step_result_id=step_id,
           status="failed",
           screenshot_paths=[],
+          step_number=step.step_number,
         )
       step_fields: dict[str, Any] = step.as_dict()
       row: QAStepOutput = QAStepOutput(
@@ -99,7 +130,7 @@ class PlanExecutionState:
         },
         screenshot_ctx=ScreenshotsContext(
           expected=step.expected_screenshots,
-          captured=step.captured_screenshots,
+          captured=len(result["screenshot_paths"]),
           paths=result["screenshot_paths"],
         ),
       )
@@ -113,9 +144,11 @@ class PlanExecutionState:
     self.step_results.sort(key=lambda step_result: step_result["step_number"])
     # Create outputs
     passed_steps = self.build_step_outputs()
+    self.plan.captured_screenshots = sum(row.screenshot_ctx.captured for row in self.step_outputs)
 
     _passed = (
-      (passed_steps == self.plan.step_count) and (self.plan.step_count == len(self.step_outputs))
+      not self.stop.is_set() and (passed_steps == self.plan.step_count)
+      and (self.plan.step_count == len(self.step_outputs))
     )
 
     if _passed:
@@ -134,7 +167,7 @@ class PlanExecutionState:
         "expected_screenshots": self.plan.expected_screenshots,
         "captured_screenshots": self.plan.captured_screenshots,
       },
-      inform_operator=lambda msg: self.inform_operator(message=msg)
+      inform_operator=print,
     )
     outputs.emit_reports(
       self.runtime.commands_log_path,
@@ -145,24 +178,17 @@ class PlanExecutionState:
 
 
 @dataclass(slots=True)
-class ToProcess(ABC):
-  pass
-
-
-@dataclass(slots=True)
-class ConcurrentStepResult(ToProcess):
+class ConcurrentStepResult:
   result: RawStepResult
   logs: list[str] = field(default_factory=list)
 
 
 @dataclass(slots=True)
-class QAHarnessUpdate(ToProcess):
+class QAHarnessUpdate:
   message: str
 
 
-@dataclass(slots=True)
-class NoMoreResults(ToProcess):
-  message: str = field(default="Done", init=False)
+type ToProcess = ConcurrentStepResult | QAHarnessUpdate
 
 
 @dataclass
@@ -174,6 +200,7 @@ class EmulatorExecutionState:
   steps: list[PlanStep]
   results_q: Queue[ToProcess]
   pebble: PebbleAdapter
+  stop: Event
 
 
 def capture_screenshot(
@@ -221,7 +248,7 @@ def _execute_emulator_step(
         connection,
         lambda: capture_screenshot(emu_state, connection, step_result),
       )
-    if restart_required:
+    if restart_required and not emu_state.stop.is_set():
       emu_state.pebble.restart_emulator(step.emulator)
   except Exception as err: # noqa: BLE001
     # Mark this step as failed but don't propagate the error.
@@ -247,45 +274,38 @@ def _execute_emulator_step(
 
 
 def execute_emulator_steps(emu_state: EmulatorExecutionState) -> None:
-  for step in emu_state.steps:
-    emu_state.results_q.put(_execute_emulator_step(emu_state, step))
+  try:
+    for step in emu_state.steps:
+      if emu_state.stop.is_set():
+        return
+      emu_state.results_q.put(_execute_emulator_step(emu_state, step))
+  except ShutDown:
+    return
 
 
 def process_step_results(plan_state: PlanExecutionState, results_q: Queue[ToProcess]) -> None:
-  while True:
-    result = results_q.get()
-    try:
-      match result:
-        case NoMoreResults():
-          break
-        case QAHarnessUpdate():
+  try:
+    while not plan_state.stop.is_set():
+      result = results_q.get()
+      try:
+        if isinstance(result, QAHarnessUpdate):
+          plan_state.inform_operator(result.message)
+        else:
+          plan_state.step_results.append(result.result)
           plan_state.inform_operator(
-            fill(cast(QAHarnessUpdate, result).message, width=80, subsequent_indent=" ")
+            "\n".join(fill(log, width=80, subsequent_indent=" ") for log in result.logs),
           )
-        case ConcurrentStepResult():
-          # Process the result
-          # 1. Increment captured_screenshots
-          csresult = cast(ConcurrentStepResult, result)
-          plan_state.plan.captured_screenshots += len(csresult.result["screenshot_paths"])
-          # 2. Output logs
-          plan_state.inform_operator(
-            "\n".join(fill(log, width=80, subsequent_indent=" ") for log in csresult.logs),
-          )
-          # 3. Output result
-          result = csresult.result
-          color = ANSI_GREEN if result["status"] == "passed" else ANSI_RED
-          plan_state.inform_operator(
-            message=fill(
-              f"Outcome: '{result["status"]}'",
-              width=80,
-              subsequent_indent=" ",
-            ),
-            text_color=color
-          )
-          # 4. Save the step's result to be processed during finalize
-          plan_state.step_results.append(result)
-    finally:
-      results_q.task_done()
+          if not plan_state.stop.is_set():
+            status = result.result["status"]
+            plan_state.inform_operator(
+              f"Outcome: '{status}'", ANSI_GREEN if status == "passed" else ANSI_RED
+            )
+      finally:
+        results_q.task_done()
+  except ShutDown:
+    return
+  except Exception as err: # noqa: BLE001
+    plan_state.abort(f"QA stopped: result processing failed: {err}")
 
 
 def stratify_steps_by_emulator(steps: dict[str, PlanStep]) -> dict[str, list[PlanStep]]:
@@ -309,7 +329,6 @@ def execute_plan_concurrently(plan: PlanDefinition) -> int:
   from qaharnessconfig import REPO_ROOT
   # Create Queue to receive ConcurrentResult objects from steps
   results_q: Queue[ToProcess] = Queue()
-  TERMINUS = NoMoreResults()
 
   runtime = create_harness_runtime(plan.expected_screenshots > 0)
   plan_state = PlanExecutionState(
@@ -317,22 +336,32 @@ def execute_plan_concurrently(plan: PlanDefinition) -> int:
     plan=plan,
     results_q=results_q,
   )
+  plan_state.write_commands_log("")
+  if plan_state.stop.is_set():
+    return plan_state.finalize()
 
-  # Create thread that processes results queued to the results_q
   results_thread = Thread(
     target=process_step_results,
     args=(plan_state, results_q),
     name="results-processor",
   )
   results_thread.start()
-
-  # Create Threads
-  # Pass each thread the right context and execution function
   threads: list[Thread] = []
+  attempted_installs: list[str] = []
   pbw_path = REPO_ROOT / "build" / "at-a-glance.pbw"
   try:
     for emulator, steps in emulator_queues.items():
-      plan_state.pebble.install_emulator(emulator, pbw_path)
+      if plan_state.stop.is_set():
+        break
+      attempted_installs.append(emulator)
+      try:
+        plan_state.pebble.install_emulator(emulator, pbw_path)
+      except Exception as err: # noqa: BLE001
+        if not plan_state.stop.is_set():
+          plan_state.log_adapter_message(f"Skipping '{emulator}': emulator install failed: {err}")
+        continue
+      if plan_state.stop.is_set():
+        break
       emu_state = EmulatorExecutionState(
         emulator=emulator,
         pbw_path=pbw_path,
@@ -341,35 +370,30 @@ def execute_plan_concurrently(plan: PlanDefinition) -> int:
         steps=steps,
         results_q=results_q,
         pebble=plan_state.pebble,
+        stop=plan_state.stop,
       )
       thread = Thread(
         target=execute_emulator_steps,
         args=(emu_state, ),
         name=f"{emulator}-executor",
       )
-      if thread:
-        threads.append(thread)
-        thread.start()
-      else:
-        raise RuntimeError(f"Thread couldn't be created to execute steps for '{emulator}'")
+      thread.start()
+      threads.append(thread)
 
   finally:
     # Join all threads before you exit / return; also wait for all logs to be written
     for thread in threads:
       thread.join()
 
-    # Inform the results processor that there are no more results to process
-    results_q.put(TERMINUS)
-
-    # Wait for the results queue and thread to terminate gracefully
-    results_q.join()
+    if not plan_state.stop.is_set():
+      results_q.shutdown()
     results_thread.join()
+    PebbleAdapter.kill_emulators(attempted_installs)
 
   plan_state.inform_operator(
     message=OUTPUT_SEPARATOR,
     text_color=ANSI_CYAN,
   )
-  plan.captured_screenshots = sum(step.captured_screenshots for step in plan.steps.values())
   end = datetime.now().astimezone()
   start = datetime.strptime(plan_state.runtime.started_at, "%Y%m%dT%H%M%S").astimezone()
   minutes, seconds = divmod(int((end - start).total_seconds()), 60)
@@ -381,7 +405,6 @@ def execute_plan_concurrently(plan: PlanDefinition) -> int:
     message=OUTPUT_SEPARATOR,
     text_color=ANSI_CYAN,
   )
-  PebbleAdapter.kill_emulators(emulator_queues)
   return plan_state.finalize()
 
 

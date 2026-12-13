@@ -19,44 +19,44 @@ ANSI_YELLOW: Final = "\033[33m"
 ANSI_CYAN: Final = "\033[36m"
 
 REPORT_STEP_SCHEMA: Final = {
-    "weather": {
-        "display": str,
-        "temp": int,
-        "code": int,
-        "is_day": int
-    },
-    "location": {
-        "display": str,
-        "location": str
-    },
-    "bluetooth": {
-        "display": str,
-        "connected": int
-    },
-    "battery": {
-        "display": str,
-        "level": int,
-        "charging": int,
-        "orientation": int,
-    },
-    "health": {
-        "display": str,
-        "bpm": int,
-        "steps": int
-    },
-    "all": {
-        "display": str,
-        "temp": int,
-        "code": int,
-        "is_day": int,
-        "level": int,
-        "charging": int,
-        "orientation": int,
-        "bpm": int,
-        "steps": int,
-        "location": str,
-        "connected": int,
-    },
+  "weather": {
+    "display": str,
+    "temp": int,
+    "code": int,
+    "is_day": int
+  },
+  "location": {
+    "display": str,
+    "location": str
+  },
+  "bluetooth": {
+    "display": str,
+    "connected": int
+  },
+  "battery": {
+    "display": str,
+    "level": int,
+    "charging": int,
+    "orientation": int,
+  },
+  "health": {
+    "display": str,
+    "bpm": int,
+    "steps": int
+  },
+  "all": {
+    "display": str,
+    "temp": int,
+    "code": int,
+    "is_day": int,
+    "level": int,
+    "charging": int,
+    "orientation": int,
+    "bpm": int,
+    "steps": int,
+    "location": str,
+    "connected": int,
+  },
 }
 
 
@@ -71,11 +71,11 @@ class HarnessRuntime:
 
   def as_dict(self) -> dict[str, str]:
     return {
-        "root": str(self.output_root),
-        "commands_log": str(self.commands_log_path),
-        "report_json": str(self.report_json_path),
-        "summary_md": str(self.report_md_path),
-        "screenshots_dir": str(self.screenshots_dir),
+      "root": str(self.output_root),
+      "commands_log": str(self.commands_log_path),
+      "report_json": str(self.report_json_path),
+      "summary_md": str(self.report_md_path),
+      "screenshots_dir": str(self.screenshots_dir),
     }
 
 
@@ -94,9 +94,9 @@ class ScreenshotsContext:
 
   def as_dict(self) -> dict[str, Any]:
     return {
-        "expected": self.expected,
-        "captured": self.captured,
-        "paths": list(self.paths),
+      "expected": self.expected,
+      "captured": self.captured,
+      "paths": list(self.paths),
     }
 
   @classmethod
@@ -109,7 +109,7 @@ class ScreenshotsContext:
       raise ValueError("Invalid screenshot paths in report")
 
     if (not isinstance(paths, list)) or (not all(
-        (isinstance(path, str)) and (path) for path in paths)):
+      (isinstance(path, str)) and (path) for path in paths)):
       raise ValueError("Invalid screenshot paths in report")
 
     required = ("captured", "expected")
@@ -123,9 +123,9 @@ class ScreenshotsContext:
 
     if (data["captured"] == len(paths)) and (data["captured"] <= data["expected"]):
       return cls(
-          expected=data["expected"],
-          captured=data["captured"],
-          paths=paths,
+        expected=data["expected"],
+        captured=data["captured"],
+        paths=paths,
       )
     else:
       raise ValueError("Captured screenshots mismatch with screenshots paths in report")
@@ -142,12 +142,12 @@ class QAStepOutput:
 
   def as_dict(self) -> dict[str, Any]:
     return {
-        "step_id": self.step_id,
-        "capability": self.capability,
-        "status": self.status,
-        "emulator": self.emulator,
-        "step_args": dict(self.step_args),
-        "screenshot_ctx": self.screenshot_ctx.as_dict(),
+      "step_id": self.step_id,
+      "capability": self.capability,
+      "status": self.status,
+      "emulator": self.emulator,
+      "step_args": dict(self.step_args),
+      "screenshot_ctx": self.screenshot_ctx.as_dict(),
     }
 
   @classmethod
@@ -169,24 +169,24 @@ class QAStepOutput:
     screenshot_ctx = ScreenshotsContext.from_dict(data["screenshot_ctx"])
     if validate_report_step(_capability, _emulator, _step_args, _step_id, _status, screenshot_ctx):
       return cls(
-          step_id=_step_id,
-          capability=_capability,
-          status=_status,
-          emulator=_emulator,
-          step_args=_step_args,
-          screenshot_ctx=screenshot_ctx,
+        step_id=_step_id,
+        capability=_capability,
+        status=_status,
+        emulator=_emulator,
+        step_args=_step_args,
+        screenshot_ctx=screenshot_ctx,
       )
     else:
       return None
 
 
 def validate_report_step(
-    capability: str,
-    emulator: str,
-    step_args: dict[str, Any],
-    step_id: str,
-    status: str,
-    screenshot_ctx: ScreenshotsContext,
+  capability: str,
+  emulator: str,
+  step_args: dict[str, Any],
+  step_id: str,
+  status: str,
+  screenshot_ctx: ScreenshotsContext,
 ) -> bool:
   schema = REPORT_STEP_SCHEMA.get(capability)
   if schema is None or not QAPlanGrammar.is_valid_capability(capability):
@@ -195,7 +195,7 @@ def validate_report_step(
     raise ValueError(f"Invalid emulator: '{emulator}' in report")
   if set(step_args) != set(schema):
     raise ValueError(
-        f"Invalid report fields for '{capability}': expected {set(schema)}, received {set(step_args)}"
+      f"Invalid report fields for '{capability}': expected {set(schema)}, received {set(step_args)}"
     )
   for name, expected_type in schema.items():
     value = step_args[name]
@@ -207,10 +207,10 @@ def validate_report_step(
     raise ValueError(f"Invalid step-status: '{status}' for '{step_id}' in report")
   expected_capture = screenshot_ctx.expected > 0
   step = create_step_for_capability(
-      capability,
-      expected_capture,
-      emulator=emulator,
-      **step_args,
+    capability,
+    expected_capture,
+    emulator=emulator,
+    **step_args,
   )
   if screenshot_ctx.expected != step.expected_screenshots or step.step_id != step_id:
     raise ValueError(f"Step identity or screenshot contract mismatch for '{step_id}'")
@@ -265,15 +265,15 @@ class ConsolidatedQARunOutputs:
 
   def as_dict(self) -> dict[str, Any]:
     return {
-        "plan": self.plan,
-        "started_at": self.started_at,
-        "output_folder": str(self.output_folder),
-        "run_id": self.run_id,
-        "status": self.status,
-        "resolved": dict(self.resolved),
-        "run_outputs": dict(self.run_outputs),
-        "step_count": self.step_count,
-        "step_outputs": [step.as_dict() for step in self.step_outputs],
+      "plan": self.plan,
+      "started_at": self.started_at,
+      "output_folder": str(self.output_folder),
+      "run_id": self.run_id,
+      "status": self.status,
+      "resolved": dict(self.resolved),
+      "run_outputs": dict(self.run_outputs),
+      "step_count": self.step_count,
+      "step_outputs": [step.as_dict() for step in self.step_outputs],
     }
 
   @classmethod
@@ -330,15 +330,15 @@ class ConsolidatedQARunOutputs:
       raise ValueError("Resolved screenshot totals do not match report steps")
 
     return cls(
-        plan=data["plan"],
-        started_at=_started_at,
-        output_folder=_output,
-        status=data["status"],
-        resolved=resolved,
-        run_outputs=cast(dict[str, str], run_outputs_data),
-        step_count=data["step_count"],
-        step_outputs=reconstructed_steps,
-        inform_operator=None,
+      plan=data["plan"],
+      started_at=_started_at,
+      output_folder=_output,
+      status=data["status"],
+      resolved=resolved,
+      run_outputs=cast(dict[str, str], run_outputs_data),
+      step_count=data["step_count"],
+      step_outputs=reconstructed_steps,
+      inform_operator=None,
     )
 
   def print_closeout(self, log_path: Path, summary_path: Path) -> None:
@@ -355,13 +355,13 @@ class ConsolidatedQARunOutputs:
       _screenshot_color = ANSI_YELLOW
 
     output: str = (
-        f"{ANSI_BOLD}QA RUN SUMMARY{ANSI_RESET}\n"
-        f"Run status: {_status_color}{ANSI_BOLD}{self.status.upper()}{ANSI_RESET}\n"
-        f"Plan: {ANSI_CYAN}{self.plan}{ANSI_RESET}\n"
-        f"Steps: {ANSI_GREEN}{_passed} passed{ANSI_RESET}, "
-        f"{_failure_color}{_failed} failed{ANSI_RESET}\n"
-        f"Screenshots: {_screenshot_color}'{self.resolved['expected_screenshots']}' expected, "
-        f"captured '{self.resolved['captured_screenshots']}'{ANSI_RESET}"
+      f"{ANSI_BOLD}QA RUN SUMMARY{ANSI_RESET}\n"
+      f"Run status: {_status_color}{ANSI_BOLD}{self.status.upper()}{ANSI_RESET}\n"
+      f"Plan: {ANSI_CYAN}{self.plan}{ANSI_RESET}\n"
+      f"Steps: {ANSI_GREEN}{_passed} passed{ANSI_RESET}, "
+      f"{_failure_color}{_failed} failed{ANSI_RESET}\n"
+      f"Screenshots: {_screenshot_color}'{self.resolved['expected_screenshots']}' expected, "
+      f"captured '{self.resolved['captured_screenshots']}'{ANSI_RESET}"
     )
 
     self.inform_operator(output)
@@ -369,9 +369,9 @@ class ConsolidatedQARunOutputs:
       _summary = f"Summary report: {summary_path}"
       _divider = "=" * len(_summary)
       output = (
-          f"{ANSI_CYAN}{_divider}{ANSI_RESET}\n"
-          f"{ANSI_BOLD}{ANSI_CYAN}{_summary}{ANSI_RESET}\n"
-          f"{ANSI_CYAN}{_divider}{ANSI_RESET}"
+        f"{ANSI_CYAN}{_divider}{ANSI_RESET}\n"
+        f"{ANSI_BOLD}{ANSI_CYAN}{_summary}{ANSI_RESET}\n"
+        f"{ANSI_CYAN}{_divider}{ANSI_RESET}"
       )
     self.inform_operator(output)
 
@@ -405,17 +405,15 @@ def create_harness_runtime(capture_screenshots: bool) -> HarnessRuntime:
   report_md_path = output_root / "summary.md"
 
   output_root.mkdir(parents=True, exist_ok=True)
-  with commands_log_path.open("w", encoding="utf-8") as handle:
-    handle.write("")
   screenshots_dir = output_root / "screenshots"
   if capture_screenshots:
     screenshots_dir.mkdir(parents=True, exist_ok=True)
 
   return HarnessRuntime(
-      output_root=output_root,
-      commands_log_path=commands_log_path,
-      report_json_path=report_json_path,
-      report_md_path=report_md_path,
-      screenshots_dir=screenshots_dir,
-      started_at=started_at,
+    output_root=output_root,
+    commands_log_path=commands_log_path,
+    report_json_path=report_json_path,
+    report_md_path=report_md_path,
+    screenshots_dir=screenshots_dir,
+    started_at=started_at,
   )

@@ -17,11 +17,17 @@ from pathlib import Path
 from typing import Final
 
 APP_MESSAGE_TIMEOUT_SECONDS: Final[int] = 2
+CANCEL_POLL_SECONDS: Final[float] = 0.05
 PEBBLE_SETTLE_DELAY: Final[int] = 1
 PEBBLE_SCREENSHOT_DELAY: Final[int] = 1
 APP_READY_DELAY_SECONDS: Final[int] = 3
 _EMULATOR_REGISTRY_LOCK = threading.RLock()
 PEBBLE_BLUETOOTH_DISCONNECT_TIMEOUT: Final[int] = 29
+
+
+def _wait_or_stop(stop: threading.Event, seconds: float = 0) -> None:
+  if stop.wait(seconds):
+    raise InterruptedError("QA execution stopped")
 
 
 def _load_pebble_tool() -> Path:
@@ -66,11 +72,12 @@ def _load_pebble_tool() -> Path:
 try:
   _PEBBLE_COMPILER_PATH = _load_pebble_tool()
   from compilerdbgenerator import generate_compile_database
-  from libpebble2.communication import PebbleConnection
+  from libpebble2.communication import PebbleConnection, _EventType
   from libpebble2.communication.transports.qemu.protocol import (
     QemuBattery,
     QemuBluetoothConnection,
   )
+  from libpebble2.exceptions import TimeoutError as PebbleTimeoutError
   from libpebble2.services.appmessage import AppMessageService, CString, Int32
   from pebble_tool.commands.base import PebbleTransportEmulator
   from pebble_tool.commands.emucontrol import send_data_to_qemu
@@ -90,8 +97,9 @@ except ImportError as exc:
 class PebbleAdapter:
   _log: Callable[[str], None]
 
-  def __init__(self, log: Callable[[str], None]) -> None:
+  def __init__(self, log: Callable[[str], None], *, stop: threading.Event | None = None) -> None:
     self._log = log
+    self._stop = stop if stop is not None else threading.Event()
 
   def log_message(self, log: str) -> None:
     self._log(f"{log}")
@@ -105,10 +113,14 @@ class PebbleAdapter:
     connection: PebbleEmulatorConnection | None = None
     try:
       with _EMULATOR_REGISTRY_LOCK:
-        connection = PebbleEmulatorConnection(ManagedEmulatorTransport(emulator), emulator, logs)
+        _wait_or_stop(self._stop)
+        connection = PebbleEmulatorConnection(
+          ManagedEmulatorTransport(emulator), emulator, logs, stop=self._stop
+        )
         connection.connect()
         connection.run_async()
         PebbleTransportEmulator.post_connect(connection)
+      _wait_or_stop(self._stop)
       if not connection.connected or connection.watch_info is None:
         raise ConnectionError(f"Emulator '{emulator}' connection is not ready")
       yield connection
@@ -164,15 +176,15 @@ class PebbleAdapter:
   # Best effort emulator termination
   @classmethod
   def kill_emulators(cls, emulators: Iterable[str]) -> None:
-    if emulators:
+    for emulator in emulators:
       try:
-        for emulator in emulators:
-          PebbleAdapter.kill_emulator(emulator)
-      except Exception: # noqa: BLE001, S110
-        pass
+        cls.kill_emulator(emulator)
+      except Exception as err: # noqa: BLE001
+        print(f"Could not stop emulator '{emulator}': {err}", file=sys.stderr)
 
   def restart_emulator(self, emulator: str) -> None:
     from qaharnessconfig import REPO_ROOT
+    _wait_or_stop(self._stop)
     PebbleAdapter.kill_emulator(emulator)
     self.install_emulator(emulator, REPO_ROOT / "build" / "at-a-glance.pbw")
 
@@ -189,7 +201,7 @@ class PebbleAdapter:
       installer = ToolAppInstaller(connection, str(pbw_path), quiet=True)
       try:
         installer.install()
-        time.sleep(APP_READY_DELAY_SECONDS)
+        _wait_or_stop(self._stop, APP_READY_DELAY_SECONDS)
         logs.append(f"Success: Install {emulator}: {pbw_path}")
       except Exception as exc:
         logs.append(f"Failure: Install {emulator}: {pbw_path}, Error: {exc}")
@@ -273,12 +285,20 @@ class PebbleEmulatorConnection(PebbleConnection):
   emulator: str
   logs: list[str]
 
-  def __init__(self, transport: ManagedEmulatorTransport, emu: str, logs: list[str]) -> None:
+  def __init__(
+    self,
+    transport: ManagedEmulatorTransport,
+    emu: str,
+    logs: list[str],
+    *,
+    stop: threading.Event | None = None,
+  ) -> None:
     super().__init__(transport)
     self.transport = transport
     self.monitor_port = getattr(transport, "qemu_monitor_port", None)
     self.emulator = emu
     self.logs = logs
+    self._stop = stop if stop is not None else threading.Event()
 
   def run_sync(self) -> None:
     try:
@@ -287,7 +307,39 @@ class PebbleEmulatorConnection(PebbleConnection):
       if self.transport.connected and not isinstance(exc, OSError):
         raise
 
+  def _read_response(self, events, timeout):
+    deadline = time.monotonic() + timeout
+    while True:
+      _wait_or_stop(self._stop)
+      remaining = deadline - time.monotonic()
+      if remaining <= 0:
+        raise PebbleTimeoutError()
+      try:
+        return events.get(timeout=min(CANCEL_POLL_SECONDS, remaining))
+      except PebbleTimeoutError:
+        continue
+
+  def read_transport_message(self, origin, message_type, timeout=15):
+    # The SDK installer waits up to five minutes. Keep its response subscription
+    # open while polling for cancellation.
+    events = self.event_handler.queue_events((_EventType.Transport, origin, message_type))
+    try:
+      return self._read_response(events, timeout)
+    finally:
+      events.close()
+
+  def send_and_read(self, packet, endpoint, timeout=15):
+    # The SDK uses this for the initial watch-info handshake.
+    events = self.get_endpoint_queue(endpoint)
+    try:
+      _wait_or_stop(self._stop)
+      self.send_packet(packet)
+      return self._read_response(events, timeout)
+    finally:
+      events.close()
+
   def send_app_message(self, values: dict[int, int | str]) -> None:
+    _wait_or_stop(self._stop)
     service = None
     ack_handle = None
     nack_handle = None
@@ -312,10 +364,13 @@ class PebbleEmulatorConnection(PebbleConnection):
           for key, value in values.items()
         },
       )
-      if not completed.wait(APP_MESSAGE_TIMEOUT_SECONDS):
-        raise TimeoutError(
-          f"AppMessage timed out waiting for emulator '{self.emulator}' acknowledgement"
-        )
+      deadline = time.monotonic() + APP_MESSAGE_TIMEOUT_SECONDS
+      while not completed.wait(min(CANCEL_POLL_SECONDS, max(0, deadline - time.monotonic()))):
+        _wait_or_stop(self._stop)
+        if time.monotonic() >= deadline:
+          raise TimeoutError(
+            f"AppMessage timed out waiting for emulator '{self.emulator}' acknowledgement"
+          )
       if "nack" in outcome:
         nack_args = outcome["nack"]
         raise RuntimeError(f"AppMessage rejected by emulator '{self.emulator}': {nack_args}")
@@ -329,10 +384,12 @@ class PebbleEmulatorConnection(PebbleConnection):
         if nack_handle is not None:
           service.unregister_handler(nack_handle)
         service.shutdown()
-      time.sleep(PEBBLE_SETTLE_DELAY)
+      self._stop.wait(PEBBLE_SETTLE_DELAY)
+    _wait_or_stop(self._stop)
     self.logs.append(f"Success: AppMessage {self.emulator}: {values}")
 
   def set_battery(self, percent: int, charging: int) -> None:
+    _wait_or_stop(self._stop)
     try:
       send_data_to_qemu(
         self.transport,
@@ -344,10 +401,12 @@ class PebbleEmulatorConnection(PebbleConnection):
       )
       raise
     finally:
-      time.sleep(PEBBLE_SETTLE_DELAY)
+      self._stop.wait(PEBBLE_SETTLE_DELAY)
+    _wait_or_stop(self._stop)
     self.logs.append(f"Success: Battery {self.emulator}: {percent}% charging={charging}")
 
   def set_bluetooth(self, connected: int) -> bool:
+    _wait_or_stop(self._stop)
     try:
       send_data_to_qemu(
         self.transport,
@@ -358,19 +417,34 @@ class PebbleEmulatorConnection(PebbleConnection):
       raise
     finally:
       if not connected:
-        time.sleep(PEBBLE_BLUETOOTH_DISCONNECT_TIMEOUT) # bluetooth delay is long
+        self._stop.wait(PEBBLE_BLUETOOTH_DISCONNECT_TIMEOUT)
       else:
-        time.sleep(PEBBLE_SETTLE_DELAY)
+        self._stop.wait(PEBBLE_SETTLE_DELAY)
 
+    _wait_or_stop(self._stop)
     self.logs.append(f"Success: Bluetooth {self.emulator}: connected={connected}")
     return connected == 0
+
+  def _read_monitor_response(self, monitor: socket.socket) -> None:
+    deadline = time.monotonic() + 1.5
+    while True:
+      _wait_or_stop(self._stop)
+      remaining = deadline - time.monotonic()
+      if remaining <= 0:
+        return
+      monitor.settimeout(min(CANCEL_POLL_SECONDS, remaining))
+      try:
+        monitor.recv(4096)
+      except TimeoutError:
+        continue
+      return
 
   def screenshot(self, output_path: Path) -> None:
     try:
       if not output_path.parent.exists():
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
-      time.sleep(PEBBLE_SETTLE_DELAY)
+      _wait_or_stop(self._stop, PEBBLE_SETTLE_DELAY)
       from PIL import Image
       with tempfile.TemporaryDirectory(prefix=f"qa-screenshot-{self.emulator}-") as temp_dir:
         ppm_path = Path(temp_dir) / "screen.ppm"
@@ -378,20 +452,14 @@ class PebbleEmulatorConnection(PebbleConnection):
           ("127.0.0.1", int(self.monitor_port)),
             timeout=1.5,
         ) as monitor:
+          self._read_monitor_response(monitor)
           monitor.settimeout(1.5)
-          try:
-            monitor.recv(4096)
-          except TimeoutError:
-            pass
           monitor.sendall(f"screendump {ppm_path}\n".encode())
-          try:
-            monitor.recv(4096)
-          except TimeoutError:
-            pass
+          self._read_monitor_response(monitor)
 
         deadline = time.time() + 0.80
         while time.time() < deadline and not ppm_path.exists():
-          time.sleep(0.1)
+          _wait_or_stop(self._stop, 0.1)
         if not ppm_path.exists() or ppm_path.stat().st_size == 0:
           raise TimeoutError(f"Timed out waiting for emulator screendump: {ppm_path}")
         with Image.open(ppm_path) as image:
