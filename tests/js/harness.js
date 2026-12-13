@@ -67,7 +67,11 @@ function createHarness({
     Pebble,
     navigator,
     XMLHttpRequest,
-    Date: { now: () => now },
+    Date: class extends Date {
+      static now() {
+        return now;
+      }
+    },
     console: { log() {} },
     require(name) {
       switch (name) {

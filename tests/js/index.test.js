@@ -129,7 +129,7 @@ test('a phone without the Plugins API polls after SYNC and again after 30 minute
 
   assert.deepEqual(harness.messages.slice(7), [
     { PING: 1 },
-    { TEMPERATURE: 0, WEATHER_CONDITION: -1, IS_DAY: 0 },
+    { TEMPERATURE: 0, WEATHER_CONDITION: -1, IS_DAY: 1 },
     { MAYBE_CURRENT_LOCATION: 'SALEM' },
   ]);
 

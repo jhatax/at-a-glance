@@ -53,9 +53,9 @@ for (const [text, expected] of conditionCodes) {
               TEMPERATURE: 200,
               WEATHER_CONDITION: expected,
               IS_DAY: 1,
-              MAYBE_CURRENT_LOCATION: '',
               TEMP_UNIT: 0,
             },
+            { MAYBE_CURRENT_LOCATION: '' },
           ],
           field
         );
@@ -74,7 +74,8 @@ test('weather sends the long-text condition when both shapes are present', async
   await settlePromises();
 
   assert.deepEqual(harness.messages, [
-    { TEMPERATURE: 200, WEATHER_CONDITION: 2, IS_DAY: 1, MAYBE_CURRENT_LOCATION: '', TEMP_UNIT: 0 },
+    { TEMPERATURE: 200, WEATHER_CONDITION: 2, IS_DAY: 1, TEMP_UNIT: 0 },
+    { MAYBE_CURRENT_LOCATION: '' },
   ]);
 });
 
@@ -99,9 +100,9 @@ for (const [label, now, expected] of [
         TEMPERATURE: 200,
         WEATHER_CONDITION: 0,
         IS_DAY: expected,
-        MAYBE_CURRENT_LOCATION: '',
         TEMP_UNIT: 0,
       },
+      { MAYBE_CURRENT_LOCATION: '' },
     ]);
   });
 }
@@ -131,9 +132,9 @@ test('weather derives IS_DAY from daily sunrise and sunset series', async () => 
         TEMPERATURE: 200,
         WEATHER_CONDITION: 0,
         IS_DAY: isDay,
-        MAYBE_CURRENT_LOCATION: '',
         TEMP_UNIT: 0,
       },
+      { MAYBE_CURRENT_LOCATION: '' },
     ]);
   }
 });
@@ -187,8 +188,11 @@ for (const [description, scalars, expectedSunrise, expectedSunset] of [
       await settlePromises();
 
       assert.deepEqual(
-        harness.messages.map((message) => message.IS_DAY),
-        [isDay],
+        harness.messages,
+        [
+          { TEMPERATURE: 200, WEATHER_CONDITION: 0, IS_DAY: isDay, TEMP_UNIT: 0 },
+          { MAYBE_CURRENT_LOCATION: '' },
+        ],
         label
       );
     }
@@ -231,9 +235,9 @@ test('weather uses only the first location when a packet has multiple instances'
       TEMPERATURE: 200,
       WEATHER_CONDITION: 0,
       IS_DAY: 1,
-      MAYBE_CURRENT_LOCATION: 'PALO ALTO',
       TEMP_UNIT: 0,
     },
+    { MAYBE_CURRENT_LOCATION: 'PALO ALTO' },
   ]);
 });
 
@@ -268,14 +272,14 @@ for (const [value, unit, expected] of [
         TEMPERATURE: expected,
         WEATHER_CONDITION: 0,
         IS_DAY: 1,
-        MAYBE_CURRENT_LOCATION: '',
         TEMP_UNIT: 0,
       },
+      { MAYBE_CURRENT_LOCATION: '' },
     ]);
   });
 }
 
-test('out-of-range weather sends only location and the startup temperature unit', async () => {
+test('out-of-range weather sends only location', async () => {
   const harness = createHarness({ now: sunriseSeconds * 1000 });
   await harness.sync();
   const weather = harness.subscriptions.find(({ category }) => category === 'weather');
@@ -290,7 +294,7 @@ test('out-of-range weather sends only location and the startup temperature unit'
   weather.onData({ instances: [{ properties }] });
   await settlePromises();
 
-  assert.deepEqual(harness.messages, [{ MAYBE_CURRENT_LOCATION: 'OAKLAND', TEMP_UNIT: 0 }]);
+  assert.deepEqual(harness.messages, [{ MAYBE_CURRENT_LOCATION: 'OAKLAND' }]);
 });
 
 test('missing weather temperature sends only location when the unit is known', async () => {
@@ -314,6 +318,29 @@ test('missing weather temperature sends only location when the unit is known', a
 for (const [label, invalidProperties] of [
   ['missing temperature', { temperature: undefined }],
   ['unsupported temperature unit', { temperature: { numericValue: { value: 20, unit: 'K' } } }],
+  ['missing condition', { condition_code: undefined }],
+  ['empty condition', { condition_code: {} }],
+  ['missing condition text', { condition_code: { longText: {} } }],
+  ['unrecognized condition', { condition_code: { longText: { text: 'unsupported' } } }],
+]) {
+  test('weather with ' + label + ' sends only the location payload', async () => {
+    const harness = createHarness({ now: sunriseSeconds * 1000 });
+    await harness.sync();
+    const weather = harness.subscriptions.find(({ category }) => category === 'weather');
+    const properties = {
+      ...weatherProperties,
+      ...invalidProperties,
+      name: { shortText: { text: 'Oakland' } },
+    };
+    weather.onData({ instances: [{ properties }] });
+    await settlePromises();
+
+    assert.deepEqual(harness.messages, [{ MAYBE_CURRENT_LOCATION: 'OAKLAND' }]);
+  });
+}
+
+for (const [label, invalidTimes] of [
+  ['no sunrise or sunset', { sunrise: undefined, sunset: undefined }],
   ['missing sunrise', { sunrise: undefined }],
   ['missing sunset timestamp', { sunset: {} }],
   ['non-numeric sunrise', { sunrise: timestamp(String(sunriseSeconds)) }],
@@ -343,32 +370,35 @@ for (const [label, invalidProperties] of [
   ],
   ['equal sunrise and sunset', { sunset: sunrise }],
   ['sunset before sunrise', { sunrise: sunset, sunset: sunrise }],
-  ['missing condition', { condition_code: undefined }],
-  ['empty condition', { condition_code: {} }],
-  ['missing condition text', { condition_code: { longText: {} } }],
-  ['unrecognized condition', { condition_code: { longText: { text: 'unsupported' } } }],
 ]) {
-  test('weather with ' + label + ' sends only changed location data', async () => {
-    const harness = createHarness({ now: sunriseSeconds * 1000 });
-    await harness.sync();
-    const weather = harness.subscriptions.find(({ category }) => category === 'weather');
-    const properties = {
-      ...weatherProperties,
-      ...invalidProperties,
-      name: { shortText: { text: 'Oakland' } },
-    };
-    const packet = { instances: [{ properties }] };
+  test('weather with ' + label + ' uses local hours for IS_DAY', async () => {
+    for (const [hour, minute, isDay] of [
+      [6, 59, 0],
+      [7, 0, 1],
+      [18, 59, 1],
+      [19, 0, 0],
+    ]) {
+      const now = new Date(2026, 11, 6, hour, minute).getTime();
+      const harness = createHarness({ now });
+      await harness.sync();
+      const weather = harness.subscriptions.find(({ category }) => category === 'weather');
 
-    weather.onData(packet);
-    await settlePromises();
-    weather.onData(packet);
-    await settlePromises();
+      weather.onData({ instances: [{ properties: { ...weatherProperties, ...invalidTimes } }] });
+      await settlePromises();
 
-    assert.deepEqual(harness.messages, [{ MAYBE_CURRENT_LOCATION: 'OAKLAND', TEMP_UNIT: 0 }]);
+      assert.deepEqual(
+        harness.messages,
+        [
+          { TEMPERATURE: 200, WEATHER_CONDITION: 0, IS_DAY: isDay, TEMP_UNIT: 0 },
+          { MAYBE_CURRENT_LOCATION: '' },
+        ],
+        'Local time ' + hour + ':' + String(minute).padStart(2, '0')
+      );
+    }
   });
 }
 
-test('weather trims location text and clears the label when the name is missing or blank', async () => {
+test('weather normalizes location text and sends it only when it changes', async () => {
   const harness = createHarness({ now: sunriseSeconds * 1000 });
   await harness.sync();
   const weather = harness.subscriptions.find(({ category }) => category === 'weather');
@@ -396,47 +426,87 @@ test('weather trims location text and clears the label when the name is missing 
 
   assert.deepEqual(harness.messages, [
     { TEMP_UNIT: 1 },
-    {
-      MAYBE_CURRENT_LOCATION: 'OAKLAND',
-      TEMPERATURE: 200,
-      WEATHER_CONDITION: 0,
-      IS_DAY: 1,
-    },
-    { TEMPERATURE: 210, WEATHER_CONDITION: 0, IS_DAY: 1, MAYBE_CURRENT_LOCATION: '' },
+    { TEMPERATURE: 200, WEATHER_CONDITION: 0, IS_DAY: 1 },
+    { MAYBE_CURRENT_LOCATION: 'OAKLAND' },
+    { TEMPERATURE: 210, WEATHER_CONDITION: 0, IS_DAY: 1 },
+    { MAYBE_CURRENT_LOCATION: '' },
     { MAYBE_CURRENT_LOCATION: 'OAKLAND' },
     { MAYBE_CURRENT_LOCATION: '' },
   ]);
 });
 
-test('the first weather send includes the Fahrenheit fallback and an identical update sends nothing', async () => {
+test('an undelivered location can be sent again and is suppressed after acknowledgment', async () => {
+  const harness = createHarness({ autoAcknowledge: false });
+  await harness.sync();
+  const weather = harness.subscriptions.find(({ category }) => category === 'weather');
+  const packet = { instances: [{ properties: { name: { shortText: { text: 'Oakland' } } } }] };
+  const location = { MAYBE_CURRENT_LOCATION: 'OAKLAND' };
+
+  weather.onData(packet);
+  await settlePromises();
+  for (const delay of [1000, 2000, 3000]) {
+    await harness.settleMessage(false);
+    await harness.fireTimer(delay);
+  }
+  await harness.settleMessage(false);
+  assert.deepEqual(harness.messages, [location, location, location, location]);
+
+  weather.onData(packet);
+  await settlePromises();
+  await harness.settleMessage();
+  weather.onData(packet);
+  await settlePromises();
+
+  assert.deepEqual(harness.messages, [location, location, location, location, location]);
+  assert.equal(harness.pendingSends.length, 0);
+  assert.equal(harness.timers.size, 0);
+});
+
+test('the first climate payload includes the Fahrenheit fallback and identical climate data is suppressed', async () => {
   const harness = createHarness({ now: sunriseSeconds * 1000 });
   await harness.sync();
   const weather = harness.subscriptions.find(({ category }) => category === 'weather');
 
-  const packet = { instances: [{ properties: weatherProperties }] };
-  weather.onData(packet);
-  await settlePromises();
-  weather.onData(packet);
-  await settlePromises();
+  for (const text of ['Oakland', 'Portland']) {
+    const properties = { ...weatherProperties, name: { shortText: { text } } };
+    weather.onData({ instances: [{ properties }] });
+    await settlePromises();
+  }
 
   assert.deepEqual(harness.messages, [
-    { TEMPERATURE: 200, WEATHER_CONDITION: 0, IS_DAY: 1, MAYBE_CURRENT_LOCATION: '', TEMP_UNIT: 0 },
+    { TEMPERATURE: 200, WEATHER_CONDITION: 0, IS_DAY: 1, TEMP_UNIT: 0 },
+    { MAYBE_CURRENT_LOCATION: 'OAKLAND' },
+    { MAYBE_CURRENT_LOCATION: 'PORTLAND' },
   ]);
 });
 
 test('weather retries reuse their payload and new plugin updates get fresh objects', async () => {
-  const harness = createHarness({ autoAcknowledge: false });
+  const harness = createHarness({ autoAcknowledge: false, now: sunriseSeconds * 1000 });
   await harness.sync();
   const weather = harness.subscriptions.find(({ category }) => category === 'weather');
   const preference = harness.subscriptions.find(({ category }) => category === 'preferences');
   const temperature = { numericValue: { value: 20, unit: '°C' } };
-  const packet = { instances: [{ properties: { ...weatherProperties, temperature } }] };
-
-  weather.onData(packet);
+  weather.onData({
+    instances: [
+      {
+        properties: { ...weatherProperties, temperature, name: { shortText: { text: 'Oakland' } } },
+      },
+    ],
+  });
   await settlePromises();
   const firstWeatherPayload = harness.pendingSends[0].payload;
   temperature.numericValue.value = 21;
-  weather.onData(packet);
+  weather.onData({
+    instances: [
+      {
+        properties: {
+          ...weatherProperties,
+          temperature,
+          name: { shortText: { text: 'Portland' } },
+        },
+      },
+    ],
+  });
   for (const text of ['°C', '°F']) {
     preference.onData({ instances: [{ properties: { temperature: { shortText: { text } } } }] });
   }
@@ -445,7 +515,9 @@ test('weather retries reuse their payload and new plugin updates get fresh objec
   await harness.fireTimer(1000);
   assert.strictEqual(harness.pendingSends[0].payload, firstWeatherPayload);
   await harness.settleMessage();
+  await harness.settleMessage();
   const secondWeatherPayload = harness.pendingSends[0].payload;
+  await harness.settleMessage();
   await harness.settleMessage();
   const celsiusPayload = harness.pendingSends[0].payload;
   await harness.settleMessage();
@@ -456,16 +528,15 @@ test('weather retries reuse their payload and new plugin updates get fresh objec
     new Set([firstWeatherPayload, secondWeatherPayload, celsiusPayload, fahrenheitPayload]).size,
     4
   );
-  assert.deepEqual(
-    harness.messages.map(({ TEMPERATURE, TEMP_UNIT }) => [TEMPERATURE, TEMP_UNIT]),
-    [
-      [200, 0],
-      [200, 0],
-      [210, undefined],
-      [undefined, 1],
-      [undefined, 0],
-    ]
-  );
+  assert.deepEqual(harness.messages, [
+    { TEMPERATURE: 200, WEATHER_CONDITION: 0, IS_DAY: 1, TEMP_UNIT: 0 },
+    { TEMPERATURE: 200, WEATHER_CONDITION: 0, IS_DAY: 1, TEMP_UNIT: 0 },
+    { MAYBE_CURRENT_LOCATION: 'OAKLAND' },
+    { TEMPERATURE: 210, WEATHER_CONDITION: 0, IS_DAY: 1 },
+    { MAYBE_CURRENT_LOCATION: 'PORTLAND' },
+    { TEMP_UNIT: 1 },
+    { TEMP_UNIT: 0 },
+  ]);
 });
 
 test('temperature preference sends the first valid unit and each change in order', async () => {
@@ -485,14 +556,13 @@ test('temperature preference sends the first valid unit and each change in order
 
 for (const { label, category, properties, expected } of [
   {
-    label: 'weather reading',
+    label: 'climate reading',
     category: 'weather',
     properties: weatherProperties,
     expected: {
       IS_DAY: 1,
       WEATHER_CONDITION: 0,
       TEMPERATURE: 200,
-      MAYBE_CURRENT_LOCATION: '',
       TEMP_UNIT: 0,
     },
   },
@@ -507,25 +577,46 @@ for (const { label, category, properties, expected } of [
     const harness = createHarness({ autoAcknowledge: false, now: sunriseSeconds * 1000 });
     await harness.sync();
     const subscription = harness.subscriptions.find((source) => source.category === category);
+    const update = (location) => {
+      const reading =
+        category === 'weather'
+          ? { ...properties, name: { shortText: { text: location } } }
+          : properties;
+      subscription.onData({ instances: [{ properties: reading }] });
+    };
 
-    subscription.onData({ instances: [{ properties }] });
+    update('Oakland');
     await settlePromises();
     for (const delay of [1000, 2000, 3000]) {
       await harness.settleMessage(false);
       await harness.fireTimer(delay);
     }
     await harness.settleMessage(false);
-    assert.deepEqual(harness.messages, [expected, expected, expected, expected]);
+    const messages = [expected, expected, expected, expected];
+    if (category === 'weather') {
+      messages.push({ MAYBE_CURRENT_LOCATION: 'OAKLAND' });
+      await harness.settleMessage();
+    }
+    assert.deepEqual(harness.messages, messages);
     assert.equal(harness.timers.size, 0);
 
-    subscription.onData({ instances: [{ properties }] });
+    update('Portland');
     await settlePromises();
-    assert.equal(harness.messages.length, 5, 'The repeated update should get a fresh send');
-    assert.deepEqual(harness.messages[4], expected);
+    messages.push(expected);
+    assert.deepEqual(harness.messages, messages, 'The repeated reading should get a fresh send');
     await harness.settleMessage();
+    if (category === 'weather') {
+      messages.push({ MAYBE_CURRENT_LOCATION: 'PORTLAND' });
+      await harness.settleMessage();
+    }
 
-    subscription.onData({ instances: [{ properties }] });
+    update('Salem');
     await settlePromises();
-    assert.equal(harness.messages.length, 5, 'An acknowledged update should be suppressed');
+    if (category === 'weather') {
+      messages.push({ MAYBE_CURRENT_LOCATION: 'SALEM' });
+      await harness.settleMessage();
+    }
+    assert.deepEqual(harness.messages, messages, 'An acknowledged reading should be suppressed');
+    assert.equal(harness.pendingSends.length, 0);
   });
 }

@@ -257,7 +257,10 @@ function createRefreshController(requestQ, sendPayload) {
         payload: {
           TEMPERATURE: 0,
           WEATHER_CONDITION: -1,
-          IS_DAY: 0,
+          // Synchronize with product decision made in `watchface.c` to switch to the 'Light' theme
+          // when climate cannot be received if the user has theme switching enabled. This serves as
+          // a visual indicator that data could not be retrieved.
+          IS_DAY: 1,
         },
         success: resolve,
         failure: resolve,
