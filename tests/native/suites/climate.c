@@ -98,10 +98,12 @@ void test_climate__celsius_display_rounding(
       .celsius_tenths = 194,
       .weather_condition = 3,
       .is_day = 1};
-  climate_module_refresh_climate(&palette, TEMP_UNIT_C, &weather);
+  climate_module_update_climate(&weather);
+  climate_module_refresh_climate(&palette, TEMP_UNIT_C);
   cl_assert_equal_s("19°C", temperature_layer.text);
 
   weather.celsius_tenths = 196;
-  climate_module_refresh_climate(&palette, TEMP_UNIT_C, &weather);
+  climate_module_update_climate(&weather);
+  climate_module_refresh_climate(&palette, TEMP_UNIT_C);
   cl_assert_equal_s("20°C", temperature_layer.text);
 }

@@ -260,14 +260,6 @@ void climate_module_refresh_climate(
   s_climate_is_available =
       is_temperature_available && (s_weather_condition != CLIMATE_CONDITION_OUTOFRANGE);
 
-  APP_LOG(
-      APP_LOG_LEVEL_INFO,
-      "Set {tenths, cond, day, cond_avail}: %d,%d,%d,%d",
-      s_temp_celsius_tenths,
-      s_weather_condition,
-      s_is_day,
-      s_climate_is_available);
-
   if (s_climate_icon_layer) {
     layer_mark_dirty(s_climate_icon_layer);
   }
