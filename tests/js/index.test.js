@@ -274,14 +274,37 @@ for (const platform of ['aplite', 'diorite', 'flint']) {
 
     for (const enabled of [true, false]) {
       harness.emit('webviewclosed', {
-        response: JSON.stringify({ THEME_SCHEDULE: enabled, THEME: '2' }),
+        response: JSON.stringify({ THEME_SCHEDULE: enabled, THEME: '4' }),
       });
       await settlePromises();
     }
 
     assert.deepEqual(harness.messages, [
       { [THEME]: 5, ...healthSettings },
-      { [THEME]: '2', ...healthSettings },
+      { [THEME]: 4, ...healthSettings },
+    ]);
+  });
+}
+
+for (const [label, platform, theme, orientation, expectedTheme, expectedOrientation] of [
+  ['integer selections', undefined, 4, 1, 4, 1],
+  ['numeric strings', undefined, '4', '1', 4, 1],
+  ['blank selections without watch info', undefined, '', '', 1, 0],
+  ['non-numeric selections on Emery', 'emery', 'dark', 'vertical', 1, 0],
+  ['non-numeric selections on Chalk', 'chalk', 'dark', 'vertical', 1, 1],
+  ['non-numeric selections on Gabbro', 'gabbro', 'dark', 'vertical', 1, 1],
+]) {
+  test('saving ' + label + ' sends integer theme and battery orientation', async () => {
+    const harness = createHarness({ watchInfo: platform ? { platform } : undefined });
+    const { THEME, BATTERY_ORIENTATION } = harness.messageKeys;
+
+    harness.emit('webviewclosed', {
+      response: JSON.stringify({ THEME: theme, BATTERY_ORIENTATION: orientation }),
+    });
+    await settlePromises();
+
+    assert.deepEqual(harness.messages, [
+      { [THEME]: expectedTheme, [BATTERY_ORIENTATION]: expectedOrientation },
     ]);
   });
 }

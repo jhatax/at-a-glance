@@ -4,7 +4,15 @@ var clayConfig = require('./config.json');
 var messageKeys = require('message_keys');
 var createRefreshController = require('./weather_location').createRefreshController;
 var areEqualObjects = require('./weather_location').areEqualObjects;
-const watch = typeof Pebble.getActiveWatchInfo === 'function' ? Pebble.getActiveWatchInfo() : null;
+const watch_aplite = {
+  platform: 'aplite',
+  model: '',
+  language: '',
+  firmware: { major: 0, minor: 0, patch: 0, suffix: '' },
+};
+var watch =
+  typeof Pebble.getActiveWatchInfo === 'function' ? Pebble.getActiveWatchInfo() : watch_aplite;
+watch = watch ? watch : watch_aplite;
 
 const STEPS_GOAL_MIN = 1;
 const STEPS_GOAL_DEFAULT = 10000;
@@ -16,6 +24,7 @@ const APP_MESSAGE_MAX_ATTEMPTS = 4;
 
 // THEME constants, kept in sync with layout_style.h
 const THEME_MIXED_BW_WB = 5;
+const THEME_DEFAULT = 1;
 
 var clay = new Clay(clayConfig, configureClayThemes, { autoHandleEvents: false });
 
@@ -58,7 +67,7 @@ function sendPayload(message) {
 }
 
 function supportsHealth() {
-  if (!watch || !watch.firmware) {
+  if (!watch.firmware) {
     return false;
   }
 
@@ -97,21 +106,11 @@ function calculateStepsGoal(settings) {
 }
 
 Pebble.addEventListener('showConfiguration', () => {
-  clay.meta.activeWatchInfo =
-    watch && watch.firmware
-      ? watch
-      : {
-          platform: 'aplite',
-          model: '',
-          language: '',
-          firmware: { major: 0, minor: 0, patch: 0, suffix: '' },
-        };
+  clay.meta.activeWatchInfo = watch;
   // The watch must be able to save and apply these settings before Clay offers them.
-  clay.meta.userData.followPebbleAvailable =
-    watch &&
-    ['THEME_SCHEDULE', 'LIGHT_THEME', 'DARK_THEME'].every((key) =>
-      Number.isInteger(messageKeys[key])
-    );
+  clay.meta.userData.followPebbleAvailable = ['THEME_SCHEDULE', 'LIGHT_THEME', 'DARK_THEME'].every(
+    (key) => Number.isInteger(messageKeys[key])
+  );
   Pebble.openURL(clay.generateUrl());
 });
 
@@ -161,6 +160,20 @@ Pebble.addEventListener('webviewclosed', (env) => {
   delete dict[messageKeys.THEME_SCHEDULE];
   delete dict[messageKeys.DARK_THEME];
   delete dict[messageKeys.LIGHT_THEME];
+
+  if (dict[messageKeys.THEME] !== undefined) {
+    const theme = Number.parseInt(String(dict[messageKeys.THEME]));
+    dict[messageKeys.THEME] = Number.isInteger(theme) ? theme : THEME_DEFAULT;
+  }
+
+  if (dict[messageKeys.BATTERY_ORIENTATION] !== undefined) {
+    const batt_or = Number.parseInt(String(dict[messageKeys.BATTERY_ORIENTATION]));
+    dict[messageKeys.BATTERY_ORIENTATION] = Number.isInteger(batt_or)
+      ? batt_or
+      : ['chalk', 'gabbro'].includes(watch.platform)
+        ? 1
+        : 0;
+  }
 
   requestQ.enqueue(() => {
     return new Promise((resolve) =>
