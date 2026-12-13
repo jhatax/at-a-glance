@@ -48,7 +48,6 @@ function sendPayload(message) {
     message.maxAttempts = APP_MESSAGE_MAX_ATTEMPTS;
   }
   ++message.attempts;
-  console.log('Sending payload: ' + JSON.stringify(message.payload));
   Pebble.sendAppMessage(message.payload, message.success, (e) => {
     if (message.attempts < message.maxAttempts) {
       setTimeout(() => sendPayload(message), APP_MESSAGE_RETRY_DELAY_MS * message.attempts);

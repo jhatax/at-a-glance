@@ -2,6 +2,18 @@
 
 This log records the decisions, risks, assumptions, and issues that shaped _At A Glance_. Read the newest entries first, then follow their links to see what changed and why.
 
+## December 13, 2026
+
+### Climate completeness and theme fallback
+
+Carry temperature, condition, and day/night in one climate message. Send location separately so location can still update when climate is skipped or delivery fails. Keep the last acknowledged value for each message. [Companion delivery](SettingsandConfiguration.md#weather-location-and-temperature-unit) · [JS weather tests](../tests/js/weather_location.test.js)
+
+Use local hours when the weather plugin cannot supply usable solar times. Reserve the light-theme default for startup and for a climate reading the watch clears. Apply climate state before the watchface compares day/night, so a clear can repaint an already-dark watch. [Palette resolution](RuntimeArchitecture.md#stylist) · [Climate handling](RuntimeArchitecture.md#climate-specific-transport-behavior)
+
+### Scheduled palette after a settings-only update
+
+The watchface now uses stored day/night to select the palette on a theme-only repaint. A temperature-unit change redraws the stored reading and preserves day/night. On Emery, saving a scheduled pair after dark switched to Night in Oxford. Changing units then displayed `27°C` in place of `80°F` and kept the dark palette. Both cases have native regression tests. [Runtime dispatch](RuntimeArchitecture.md#2-runtime-event-flow) · [Native climate tests](../tests/native/suites/climate.c)
+
 ## December 11, 2026
 
 ### Theme payload and QA grammar
@@ -60,11 +72,9 @@ These decisions record the transition to PebbleKit plugins and the settings, val
 
 ### Scheduled palette after a weather failure
 
-Type: Issue Status: Open
+Type: Issue Status: Fix in source, emulator confirmation pending
 
-An unavailable weather update resets the climate module to daytime without necessarily changing the palette. If the watch is dark when the update arrives, the next valid daytime reading can leave the screen dark because the repaint check sees daytime in both readings. The older phone polling path sends this unavailable update when a weather request fails. [Polling clear](../src/pkjs/weather_location.js) · [Climate state](../src/modules/climate.c) · [Repaint decision](../src/modules/watchface.c)
-
-Reproduced on Emery with `white-black`. Send valid night weather, then the polling failure values `temp=0 code=-1 is_day=0`, then valid day weather. The sun and temperature return while the background stays black.
+Emery previously stayed dark with `white-black` after an unavailable reading followed by a valid daytime reading. The current dispatch applies the clear before comparing day/night and requests repaint on the resulting transition. Recheck by sending valid night weather, the current polling clear (`temp=0 code=-1 is_day=1`), then valid daytime weather. The clear should switch to the light palette, which should stay active when the climate text returns. [Polling clear](../src/pkjs/weather_location.js) · [Repaint decision](../src/modules/watchface.c)
 
 ### Plugin weather-condition coverage
 

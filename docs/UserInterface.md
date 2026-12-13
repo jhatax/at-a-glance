@@ -22,8 +22,6 @@ Checked-in screenshots are under `docs/assets/screenshots/`. The tables below de
 
 ### Settings
 
-This Emery Settings capture predates the Sunrise / Sunset controls.
-
 <img src="assets/screenshots/at-a-glance-settings.png" alt="At A Glance settings page" width="320"/>
 
 - Choose a fixed theme or turn on **Sunrise / Sunset**.

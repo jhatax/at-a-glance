@@ -87,6 +87,7 @@ AppMessage inbox handler in ataglance_comms_handler.c
        -> apply_settings_data(...)
             -> apply temperature unit, theme, battery orientation, and step goal
             -> accumulate targeted refresh mask
+            -> request climate text reformat when the temperature unit changes
             -> request repaint when the accepted theme changes
        -> apply_weather_data(...)
             -> mark current_climate.received when any weather tuple arrives
@@ -98,9 +99,9 @@ AppMessage inbox handler in ataglance_comms_handler.c
             -> queue one-shot BPM/steps overrides
             -> request health refresh
        -> watchface_action_updates(refresh, &data)
-            -> select the active theme
-                 -> for a schedule, compare complete incoming day/night with stored climate state
-                 -> request repaint on a day/night change
+            -> if climate arrived, update stored climate and day/night
+            -> for a schedule, select the theme from stored day/night
+            -> request repaint if a schedule is active and day/night changed
             -> if battery orientation changed, recalculate affected frames and request updates
             -> if repaint requested, apply the palette and select all strata for refresh
             -> if any updates are pending, call watchface_refresh() once
@@ -128,12 +129,11 @@ PKJS ready
   -> PKJS subscribes to weather/location and preferences/units when the Plugins API exists
   -> otherwise PKJS starts a single 30-minute polling loop
 
-Weather update or Clay settings callback
-  -> build an update
-  -> enqueue payload for delivery
-  -> send changed fields through AppMessage
-     -> on success => resolve promises, save settings, capture known good state, etc.
-  -> advance the queue after acknowledgment or exhausted retries
+Plugin weather callback
+  -> enqueue the reading
+  -> compare climate with the last acknowledged reading and send changes
+  -> after climate is skipped, acknowledged, or out of retries, do the same for location
+  -> advance the queue
 ```
 
 ### 4. Settings application and persistence
@@ -197,7 +197,8 @@ The surface is prepared as follows:
 **Runtime resolution of palettes and icon colors**
 
 - The watchface applies the startup palette before creating the climate module. A scheduled pair starts in its light theme.
-- During updates, the watchface uses the climate module's stored day/night state. A complete incoming climate update supplies the day/night value for that dispatch.
+- On a climate update, the watchface compares day/night before and after the module applies the reading. A scheduled theme repaints on a day/night change, including a return to day when climate becomes unavailable.
+- A theme setting can also request a repaint. The watchface uses stored day/night to select the palette for a scheduled pair on a theme-only repaint.
 - A repaint sets the window background and sends the active palette to all created strata in one refresh.
 - Bitmap recoloring requires palettized PNG resources.
 
@@ -211,7 +212,7 @@ The surface is prepared as follows:
 
 ### Climate-specific transport behavior
 
-C applies climate and location independently. The runtime marks climate complete when all three tuples parse. The climate module validates their values and renders the reading. An incomplete or invalid weather packet sent directly to C clears the prior climate reading. A refresh without new climate data preserves it.
+C applies climate and location independently. The runtime marks a climate packet complete when temperature, condition, and day/night all parse. The climate module checks their values before storing the reading. An incomplete or invalid climate packet clears the previous reading and resets day/night to day. A refresh without a climate packet preserves both the reading and day/night state. [Companion delivery](SettingsandConfiguration.md#weather-location-and-temperature-unit)
 
 The climate module owns the location buffer and text layer. PKJS sends an empty location when a plugin reading has no name or polling cannot resolve one. An empty or malformed location tuple displays `---`. A repaint without a new location tuple preserves the label.
 
@@ -285,7 +286,7 @@ watchface_destroy()
 
 ### Current module variants
 
-- Each refresh applies received data to module-owned source state. The update is subsequently rendered by each module independently.
+- Climate applies incoming data to module-owned source state before palette selection. Climate refresh renders the stored reading using the active palette and temperature unit.
   - Repaints and unit changes preserve source state when no new data arrived.
 - Text-only modules such as date and time own a text layer and refresh text from time/date state plus the active palette.
   - Time follows the watch’s system preference through `clock_is_24h_style()` on each time refresh.
