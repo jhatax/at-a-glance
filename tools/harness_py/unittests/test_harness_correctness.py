@@ -150,7 +150,7 @@ class HarnessCorrectnessTests(unittest.TestCase):
       self.assertEqual(screenshot.call_count, 3)
 
   def test_location_scenario_loads_and_expands(self) -> None:
-    location_plan = PLANS_ROOT / "emery-location.scenario"
+    location_plan = FIXTURES_ROOT / "scenarios" / "emery-location.scenario"
     plan = load_and_validate_plan(str(location_plan))
     self.assertEqual(len(plan.steps), 6)
     locations: list[str] = []
