@@ -1,6 +1,6 @@
 # Collaboration retrospective
 
-Retain established context and passing evidence. Repeat work only when changes or new evidence warrant it. Judge edge cases against normal use, likely consequences, and accepted recovery.
+Retain established context and passing evidence. Repeat work only when changes or new evidence warrant it. Raise an edge case when evidence ties it to normal use or an agreed contract.
 
 Teamwork. Agreed November 25, 2026, after reviewing the November 23–25 watchface work.
 
@@ -10,7 +10,7 @@ The native suite passed functional checks while unnecessary boundaries, repeated
 
 1. **Comprehension is a design invariant:** Manoj must understand, maintain, and explain the whole system six months later. Delegation preserves this requirement.
 2. Start tooling design with the operator's normal workflow and required output. Before coding, confirm the intended change, tests, expected output, interaction model, defaults, and integration with existing tooling. Settle ownership and terminology.
-3. Justify every abstraction, file, dependency, and configuration with a current need.
+3. Justify every abstraction, file, dependency, and configuration with a current need. Keep declarations and mocks local when only one fixture uses them.
 4. Show one complete execution path before generalizing or adding extension points.
 5. Repeated confusion triggers design review before more explanation or documentation.
 6. Trace actual callers before declaring a convention necessary.
@@ -26,7 +26,8 @@ The native suite passed functional checks while unnecessary boundaries, repeated
 - Inspect existing architecture and reuse before introducing machinery; carry principles across code, tooling, QA, and documentation.
 - Explain unfamiliar tools through one complete example. Remember declared knowledge gaps without repeated reminders.
 - Learn by typing: contract → flow → small executable example → predict and test deliberate failures → production → regression coverage. The collaborator introduces suitable tools.
-- Design verification for maintained suites. Controlled mocks need meaningful expectations. Decide what temporary investigations retain.
+- Design verification for maintained suites. Controlled mocks need meaningful expectations. Get explicit agreement before creating a temporary test or artifact.
+- Check the staged diff before judging commit readiness and lead with the verdict. Give new regression tests their own commit-message bullet.
 - Complete only after reviewing correctness, comprehensibility, verification, documentation, and final diffs. State remaining evidence limits.
 - Keep prose concise and connected. Value productive learning and refinement; elapsed time alone is insufficient.
 

@@ -58,14 +58,14 @@ Suites can contain suites, matrices, and plans. [`qaplanresolver.py`](../../tool
 
 [`qaplanexecutor_threaded.py`](../../tools/harness_py/qaplanexecutor_threaded.py) numbers steps in plan order.
 
-- It installs the watch face and starts one worker per emulator.
+- It installs the watch face and starts a worker for each successful install. A failed install is logged and reported to the operator. The other emulators finish their steps, and the run still produces a summary.
 - A worker opens a connection for the step and calls `PlanStep.run()`.
   - The step owns the operation order and decides when to ask for screenshots.
   - [`pebbleadapter.py`](../../tools/harness_py/pebbleadapter.py) owns the connection and talks to the emulator through libpebble2.
   - The `all` step sets battery and AppMessage values, takes a screenshot, changes Bluetooth state, and takes another screenshot.
   - If the disconnect requires a restart, the worker closes the connection before restarting that emulator.
 
-A single result processor takes each step's status, screenshot paths, and logs from the workers. It writes each step's log as a block in `commands.log`. Step errors and missing expected screenshots can fail the step while later steps still run.
+A single result processor takes each step's status, screenshot paths, and logs from the workers. It writes each step's log as a block in `commands.log`. Step errors and missing expected screenshots can fail the step while later steps still run. A failed log write gets three retries with a two-second wait before each retry. If all retries fail, the processor reports the error, shuts down the results queue, and signals workers to stop. The executor joins the workers and stops the attempted emulators before writing the failure report.
 
 Use the [AppMessage key contract](../../docs/SettingsandConfiguration.md#appmessage-and-message-key-contract) when tracing which values the harness sends to the watch.
 
