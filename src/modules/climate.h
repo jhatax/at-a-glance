@@ -27,10 +27,11 @@ bool climate_module_create(
     GFont location_font);
 void climate_module_destroy();
 
+void climate_module_update_climate(const ClimateUpdate* update);
+
 void climate_module_refresh_climate(
     const ColorPalette* palette,
-    uint8_t temp_unit,
-    const ClimateUpdate* update);
+    uint8_t temp_unit);
 
 void climate_module_refresh_location(
     const ColorPalette* palette,

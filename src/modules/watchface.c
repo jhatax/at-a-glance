@@ -396,10 +396,7 @@ static void watchface_refresh(
   }
   if (s_strata_created_mask & CLIMATE_STRATUM_MASK) {
     if (updates & WATCHFACE_UPDATE_CLIMATE) {
-      climate_module_refresh_climate(
-          s_surface.style.palette,
-          s_wf_settings->temp_unit,
-          &data->current_climate);
+      climate_module_refresh_climate(s_surface.style.palette, s_wf_settings->temp_unit);
     }
 
     if (updates & WATCHFACE_UPDATE_LOCATION) {
@@ -474,18 +471,22 @@ void watchface_action_updates(
   }
 
   // All data has been applied, Two things to do if we have a mixed_mode theme:
-  // 1. Confirm whether a switch event has occurred
-  // 2. Select theme to be loaded
+  // 1. As an interim fix, update climate to check whether a switch event has occurred
+  // 2. If switched, update the theme to be loaded
   SupportedTheme theme = s_wf_settings->theme;
-  if (is_theme_mixed(theme)) {
-    bool key = climate_module_get_is_day();
-    if (data->current_climate.complete) {
-      if ((1 == data->current_climate.is_day) != key) {
+  // Cache the is_day value
+  bool is_day = climate_module_get_is_day();
+
+  if (refresh & WATCHFACE_UPDATE_CLIMATE) {
+    climate_module_update_climate(&data->current_climate);
+    if (is_theme_mixed(theme)) {
+      // Check if `is_day` has changed
+      if (is_day != climate_module_get_is_day()) {
         refresh |= WATCHFACE_REPAINT;
-        key = !key;
+        is_day = !is_day;
       }
+      theme = (is_day) ? theme & LIGHT_THEME_MASK : theme & DARK_THEME_MASK;
     }
-    theme = (key) ? theme & LIGHT_THEME_MASK : theme & DARK_THEME_MASK;
   }
 
   if (refresh & WATCHFACE_UPDATE_BATTERY_ORIENTATION) {

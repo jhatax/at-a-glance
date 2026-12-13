@@ -110,30 +110,6 @@ static bool format_temperature(
   return true;
 }
 
-static void climate_module_refresh_watchface(
-    uint8_t temp_unit) {
-  if (!s_temperature_layer || !MODULE_PALETTE_LOADED(s_climate_palette)) {
-    return;
-  }
-
-  bool is_temperature_available =
-      format_temperature(s_temperature_buffer, MAX_TEMPERATURE_STR_LEN, temp_unit);
-
-  // Use formatting output to determine the color of text displayed
-  GColor text_color =
-      is_temperature_available ? s_climate_palette.normal : s_climate_palette.outofrange;
-
-  substratum_renderer_update_text_layer(s_temperature_layer, s_temperature_buffer, text_color);
-
-  // Weather is available if there is a temperature and condition is known
-  s_climate_is_available =
-      is_temperature_available && (s_weather_condition != CLIMATE_CONDITION_OUTOFRANGE);
-
-  if (s_climate_icon_layer) {
-    layer_mark_dirty(s_climate_icon_layer);
-  }
-}
-
 static void climate_icon_update_proc(
     Layer* layer,
     GContext* ctx) {
@@ -157,49 +133,6 @@ static void climate_icon_update_proc(
       s_weather_condition,
       s_is_day,
       &s_climate_palette);
-}
-
-static void climate_module_update_weather(
-    const ClimateUpdate* update) {
-  if (update == NULL) {
-    APP_LOG(APP_LOG_LEVEL_WARNING, "Null weather data");
-    return;
-  }
-
-  int celsius_tenths = update->celsius_tenths;
-  int weather_condition = update->weather_condition;
-  int is_day = update->is_day;
-  if (!update->complete || !(TEMPERATURE_IS_VALID(celsius_tenths)) ||
-      !(CLIMATE_CONDITION_IS_VALID(weather_condition)) || !(VALID_IS_DAY(is_day))) {
-    APP_LOG(
-        APP_LOG_LEVEL_WARNING,
-        "Weather data invalid: temp=%d condition=%d is_day=%d",
-        celsius_tenths,
-        weather_condition,
-        is_day);
-    // Invalidate previous weather data
-    s_temp_celsius_tenths = WEATHER_TEMP_OUTOFRANGE;
-    s_weather_condition = CLIMATE_CONDITION_OUTOFRANGE;
-    s_is_day = true;
-  } else {
-    // Set temperature
-    if (!(TEMPERATURE_IS_VALID(celsius_tenths))) {
-      APP_LOG(APP_LOG_LEVEL_WARNING, "Weather temperature invalid: value=%d", celsius_tenths);
-      celsius_tenths = WEATHER_TEMP_OUTOFRANGE;
-    }
-
-    s_temp_celsius_tenths = celsius_tenths;
-
-    // Set condition
-    if (!(CLIMATE_CONDITION_IS_VALID(weather_condition))) {
-      APP_LOG(APP_LOG_LEVEL_WARNING, "Weather condition invalid: value=%d", weather_condition);
-      weather_condition = CLIMATE_CONDITION_OUTOFRANGE;
-    }
-    s_weather_condition = weather_condition;
-
-    // Is it day or night?
-    s_is_day = (is_day == 1);
-  }
 }
 
 // APIs called by other components of the watchface
@@ -264,19 +197,82 @@ void climate_module_destroy() {
   s_climate_palette = (ClimatePalette){0};
 }
 
-void climate_module_refresh_climate(
-    const ColorPalette* palette,
-    uint8_t temp_unit,
+void climate_module_update_climate(
     const ClimateUpdate* update) {
-  if (!palette) {
+  if (update == NULL) {
+    APP_LOG(APP_LOG_LEVEL_WARNING, "Null weather data");
     return;
   }
 
-  climate_module_update_palette(palette);
-  if (update->received) {
-    climate_module_update_weather(update);
+  int celsius_tenths = update->celsius_tenths;
+  int weather_condition = update->weather_condition;
+  int is_day = update->is_day;
+  if (!update->complete || !(TEMPERATURE_IS_VALID(celsius_tenths)) ||
+      !(CLIMATE_CONDITION_IS_VALID(weather_condition)) || !(VALID_IS_DAY(is_day))) {
+    // Invalidate previous weather data
+    s_temp_celsius_tenths = WEATHER_TEMP_OUTOFRANGE;
+    s_weather_condition = CLIMATE_CONDITION_OUTOFRANGE;
+    // Synchronize this with the default value -> which is true.
+    // Decision captured in `watchface.c` and applied wherever there is an invalid
+    // climate `packet` check or where a packet to invalidate climate originates.
+    s_is_day = true;
+  } else {
+    // Set temperature
+    if (!(TEMPERATURE_IS_VALID(celsius_tenths))) {
+      APP_LOG(APP_LOG_LEVEL_WARNING, "Weather temperature invalid: value=%d", celsius_tenths);
+      celsius_tenths = WEATHER_TEMP_OUTOFRANGE;
+    }
+
+    s_temp_celsius_tenths = celsius_tenths;
+
+    // Set condition
+    if (!(CLIMATE_CONDITION_IS_VALID(weather_condition))) {
+      APP_LOG(APP_LOG_LEVEL_WARNING, "Weather condition invalid: value=%d", weather_condition);
+      weather_condition = CLIMATE_CONDITION_OUTOFRANGE;
+    }
+    s_weather_condition = weather_condition;
+
+    // Is it day or night?
+    s_is_day = (is_day == 1);
   }
-  climate_module_refresh_watchface(temp_unit);
+}
+
+void climate_module_refresh_climate(
+    const ColorPalette* palette,
+    uint8_t temp_unit) {
+  if (!palette) {
+    return;
+  }
+  climate_module_update_palette(palette);
+
+  if (!s_temperature_layer || !MODULE_PALETTE_LOADED(s_climate_palette)) {
+    return;
+  }
+
+  bool is_temperature_available =
+      format_temperature(s_temperature_buffer, MAX_TEMPERATURE_STR_LEN, temp_unit);
+
+  // Use formatting output to determine the color of text displayed
+  GColor text_color =
+      is_temperature_available ? s_climate_palette.normal : s_climate_palette.outofrange;
+
+  substratum_renderer_update_text_layer(s_temperature_layer, s_temperature_buffer, text_color);
+
+  // Weather is available if there is a temperature and condition is known
+  s_climate_is_available =
+      is_temperature_available && (s_weather_condition != CLIMATE_CONDITION_OUTOFRANGE);
+
+  APP_LOG(
+      APP_LOG_LEVEL_INFO,
+      "Set {tenths, cond, day, cond_avail}: %d,%d,%d,%d",
+      s_temp_celsius_tenths,
+      s_weather_condition,
+      s_is_day,
+      s_climate_is_available);
+
+  if (s_climate_icon_layer) {
+    layer_mark_dirty(s_climate_icon_layer);
+  }
 }
 
 void climate_module_refresh_location(
