@@ -47,8 +47,6 @@ static bool format_temperature(
     char* buf,
     size_t buflen,
     uint8_t temp_unit);
-static void climate_module_refresh_watchface(uint8_t temp_unit);
-
 static const ClimatePalette c_dark_climate_palette = {
     .sun = PBL_IF_COLOR_ELSE(GColorChromeYellow, GColorWhite),
     .cold = GColorWhite,
