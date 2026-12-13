@@ -4,10 +4,8 @@ set -e
 repo_root="$(git rev-parse --show-toplevel)"
 cd "${repo_root}"
 
-echo "Running unit tests before push."
-npm run test:harness
-npm run test:native -- --matrix commit
-npm run test:js
+echo "Running all unit and visual validation tests before push."
+npm test
 
 echo "Building the watchface before push."
 ./aag-build-qa.sh --bc
