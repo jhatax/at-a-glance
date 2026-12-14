@@ -286,7 +286,7 @@ static void watchface_maybe_relayout(
   if (s_cached_battery_orientation != s_wf_settings->battery_orientation) {
     s_cached_battery_orientation = s_wf_settings->battery_orientation;
     s_surface.battery.is_vertical = (s_cached_battery_orientation == BATTERY_ORIENTATION_VERTICAL);
-    relayout_battery_bolt_bticon(&s_surface);
+    relayout_battery(&s_surface);
     *refresh |= WATCHFACE_UPDATE_BATTERY | WATCHFACE_UPDATE_BT_LAYOUT | WATCHFACE_UPDATE_HORIZ_RULE;
     *refresh &= ~WATCHFACE_UPDATE_BATTERY_ORIENTATION;
   }

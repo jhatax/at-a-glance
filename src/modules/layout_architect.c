@@ -93,13 +93,12 @@ static int16_t place_battery_bar_vertically(
   if (!surface) {
     return 0;
   }
-  int16_t module_x = 0;
-  int16_t module_y = 0;
-  GRect* time = &(surface->time.frame);
   int16_t face_width = surface->face_width;
   int16_t face_height = surface->face_height;
 
 #ifdef PBL_RECT
+  int16_t module_x = 0;
+  int16_t module_y = 0;
   // Inset the x-coordinate by icon_text_gap which is equal to or greater than the gap
   // recommended by Pebble for x-margin
   face_width -= ICON_TEXT_GAP;
@@ -124,14 +123,6 @@ static int16_t place_battery_bar_vertically(
   surface->battery.fill =
       grect_inset(surface->battery.track, GEdgeInsets(BATTERY_TRACK_FILL_OFFSET));
 #endif
-  // All icons sit right below time to the left of the battery bar
-  module_x = face_width - (BATTERY_TRACK_HEIGHT + BATTERY_BOLT_WIDTH);
-  module_y = time->origin.y + time->size.h;
-  surface->battery.bolt = GRect(module_x, module_y, BATTERY_BOLT_WIDTH, BATTERY_BOLT_HEIGHT);
-
-  module_x -= (BT_ICON_WIDTH);
-  surface->bt_icon = GRect(module_x, module_y, BT_ICON_WIDTH, BT_ICON_HEIGHT);
-
   return HELPER_MAX(BATTERY_BOLT_HEIGHT, BT_ICON_HEIGHT);
 }
 
@@ -290,7 +281,7 @@ bool layout_watchface_prepare(
 
 // Every component that is re-layed out should be re-framed using
 // the Pebble SDK's layer_set_frame(GRect) and a layer_mark_dirty
-void relayout_battery_bolt_bticon(
+void relayout_battery(
     WatchfaceSurface* surface) {
   if (!surface) {
     return;
