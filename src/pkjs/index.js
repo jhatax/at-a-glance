@@ -322,8 +322,6 @@ function sendClimatePayload(properties) {
         // Send product default of Farhenheit until the user's preference is sent
         climate.TEMP_UNIT = 0;
       }
-      console.log('Climate packet being sent: ' + JSON.stringify(climate));
-
       sendPayload({
         payload: climate,
         success: () => {
