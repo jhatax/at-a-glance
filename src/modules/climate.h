@@ -21,10 +21,8 @@ enum {
 bool climate_module_create(
     Layer* root,
     const WatchfaceTextSubstratum* text,
-    const WatchfaceTextSubstratum* loc,
     const WatchfaceFrame* condition,
-    GFont text_font,
-    GFont location_font);
+    GFont text_font);
 void climate_module_destroy();
 
 void climate_module_update_climate(const ClimateUpdate* update);
@@ -32,9 +30,5 @@ void climate_module_update_climate(const ClimateUpdate* update);
 void climate_module_refresh_climate(
     const ColorPalette* palette,
     uint8_t temp_unit);
-
-void climate_module_refresh_location(
-    const ColorPalette* palette,
-    const LocationUpdate* location);
 
 bool climate_module_get_is_day();

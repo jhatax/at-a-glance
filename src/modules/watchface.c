@@ -3,10 +3,9 @@
 #include "battery.h"
 #include "climate.h"
 #include "date.h"
-#include "helper.h"
 #include "layout_blueprints.h"
-#include "substratum_renderer.h"
 #include "time.h"
+#include "watchface_chrome.h"
 #include "watchface_layout.h"
 
 #ifdef PBL_HEALTH
@@ -70,16 +69,14 @@ typedef enum {
   BPM_STRATUM_MASK = 1 << 6,
   STEPS_STRATUM_MASK = 1 << 7,
 #endif
+  LOCATION_STRATUM_MASK = 1 << 8,
 } WatchfaceStratumMask;
 
 static const WatchfaceStratumMask MUST_HAVE_STRATA_MASK =
     DATE_STRATUM_MASK | TIME_STRATUM_MASK | BATTERY_STRATUM_MASK | HORIZ_RULE_STRATUM_MASK |
-    CLIMATE_STRATUM_MASK;
+    CLIMATE_STRATUM_MASK | LOCATION_STRATUM_MASK;
 
 static WatchfaceStratumMask s_strata_created_mask = NO_STRATA_MASK;
-static GBitmap* s_nobt_icon = NULL;
-static Layer* s_nobt_icon_layer = NULL;
-static Layer* s_horiz_rule_layer = NULL;
 
 // Function declarations
 static void watchface_refresh(
@@ -106,75 +103,6 @@ static void watchface_load_and_apply_fonts() {
       layout_watchface_load_custom_fonts(&s_surface.style.fontbook);
     }
   }
-}
-
-static void nobt_icon_update_proc(
-    Layer* layer,
-    GContext* ctx) {
-  if (!layer || !ctx || !s_nobt_icon) {
-    return;
-  }
-
-  GRect bounds = layer_get_bounds(layer);
-  static GColor l_icon_color = GColorBlack;
-  GColor background = s_surface.style.palette->background;
-
-  // Remove any previous artifacts
-  graphics_context_set_fill_color(ctx, background);
-  graphics_fill_rect(ctx, bounds, 0, GCornerNone);
-
-  GColor maybe_color = s_surface.style.palette->outofrange_text;
-  if (!HELPER_COLOR_EQUAL(l_icon_color, maybe_color)) {
-    if (helper_replace_color_in_bitmap(s_nobt_icon, l_icon_color, maybe_color)) {
-      l_icon_color = maybe_color;
-    }
-  }
-  graphics_context_set_compositing_mode(ctx, GCompOpSet);
-  substratum_renderer_draw_bitmap_in_rect(
-      ctx,
-      s_nobt_icon,
-      &bounds,
-      s_surface.style.palette->primary_text);
-
-  substratum_renderer_mark_info_outofrange(ctx, &bounds, l_icon_color, background);
-}
-
-static void initialize_bt_icon(
-    Layer* root) {
-  s_nobt_icon = gbitmap_create_with_resource(RESOURCE_ID_BT);
-  if (s_nobt_icon) {
-    s_nobt_icon_layer =
-        substratum_renderer_create_icon_layer(root, &s_surface.bt_icon, nobt_icon_update_proc);
-    if (!s_nobt_icon_layer) {
-      APP_LOG(APP_LOG_LEVEL_DEBUG, "Failed to create No Bluetooth icon layer");
-      gbitmap_destroy(s_nobt_icon);
-      s_nobt_icon = NULL;
-      s_strata_created_mask &= ~BTICON_STRATUM_MASK;
-    } else {
-      layer_set_hidden(s_nobt_icon_layer, true);
-      s_strata_created_mask |= BTICON_STRATUM_MASK;
-    }
-  } else {
-    APP_LOG(APP_LOG_LEVEL_DEBUG, "Failed to create No Bluetooth icon bitmap");
-  }
-}
-
-static void horiz_rule_update_proc(
-    Layer* layer,
-    GContext* ctx) {
-  if (!layer || !ctx || !s_watchface_initialized) {
-    return;
-  }
-
-  GRect bounds = layer_get_bounds(layer);
-  // Re-style
-  // Draw a horizontal rule between time and weather for a vertical battery bar
-  if (s_surface.battery.is_vertical) {
-    graphics_context_set_fill_color(ctx, s_surface.style.palette->primary_text);
-  } else {
-    graphics_context_set_fill_color(ctx, s_surface.style.palette->background);
-  }
-  graphics_fill_rect(ctx, bounds, 0, GCornerNone);
 }
 
 // Lifecycle Ownership responsibility
@@ -254,17 +182,17 @@ bool watchface_create(
     created = climate_module_create(
         root,
         &s_surface.climate.text,
-        &s_surface.location,
         &s_surface.climate.icon,
-        s_surface.style.fontbook.chosen_fonts[s_surface.climate.text.font_role],
-        s_surface.style.fontbook.chosen_fonts[s_surface.location.font_role]);
+        s_surface.style.fontbook.chosen_fonts[s_surface.climate.text.font_role]);
     s_strata_created_mask |= created ? CLIMATE_STRATUM_MASK : 0;
 
-    created = (s_horiz_rule_layer = layer_create(s_surface.horiz_rule));
-    if (created) {
-      layer_set_update_proc(s_horiz_rule_layer, horiz_rule_update_proc);
-      layer_add_child(root, s_horiz_rule_layer);
-    }
+    created = watchface_chrome_create_location(
+        root,
+        &s_surface.location,
+        s_surface.style.fontbook.chosen_fonts[s_surface.location.font_role]);
+    s_strata_created_mask |= created ? LOCATION_STRATUM_MASK : 0;
+
+    created = watchface_chrome_create_horiz_rule(root, &s_surface.horiz_rule);
     s_strata_created_mask |= created ? HORIZ_RULE_STRATUM_MASK : 0;
 
     if ((s_strata_created_mask & MUST_HAVE_STRATA_MASK) != MUST_HAVE_STRATA_MASK) {
@@ -276,7 +204,8 @@ bool watchface_create(
   s_watchface_initialized = success;
 
   if (s_watchface_initialized) {
-    initialize_bt_icon(root);
+    created = watchface_chrome_create_bt(root, &s_surface.bt_icon);
+    s_strata_created_mask |= created ? BTICON_STRATUM_MASK : 0;
 #ifdef PBL_HEALTH
     created = bpm_module_create(
         root,
@@ -316,22 +245,8 @@ void watchface_destroy() {
   climate_module_destroy();
   s_strata_created_mask &= ~CLIMATE_STRATUM_MASK;
 
-  if (s_nobt_icon) {
-    gbitmap_destroy(s_nobt_icon);
-    s_nobt_icon = NULL;
-  }
-
-  if (s_nobt_icon_layer) {
-    layer_destroy(s_nobt_icon_layer);
-    s_nobt_icon_layer = NULL;
-  }
-  s_strata_created_mask &= ~BTICON_STRATUM_MASK;
-
-  if (s_horiz_rule_layer) {
-    layer_destroy(s_horiz_rule_layer);
-    s_horiz_rule_layer = NULL;
-  }
-  s_strata_created_mask &= ~HORIZ_RULE_STRATUM_MASK;
+  watchface_chrome_destroy();
+  s_strata_created_mask &= ~(LOCATION_STRATUM_MASK | HORIZ_RULE_STRATUM_MASK | BTICON_STRATUM_MASK);
 
 #ifdef PBL_HEALTH
   if (s_strata_created_mask & BPM_STRATUM_MASK) {
@@ -395,38 +310,21 @@ static void watchface_refresh(
   if ((updates & WATCHFACE_UPDATE_BATTERY) && (s_strata_created_mask & BATTERY_STRATUM_MASK)) {
     battery_module_refresh(s_surface.style.palette, &s_surface.battery, data->event_context);
   }
-  if (s_strata_created_mask & CLIMATE_STRATUM_MASK) {
-    if (updates & WATCHFACE_UPDATE_CLIMATE || updates & WATCHFACE_UPDATE_TEMP_UNIT) {
-      climate_module_refresh_climate(s_surface.style.palette, s_wf_settings->temp_unit);
-    }
-
-    if (updates & WATCHFACE_UPDATE_LOCATION) {
-      climate_module_refresh_location(s_surface.style.palette, &(data->pin));
-    }
+  if ((updates & (WATCHFACE_UPDATE_CLIMATE | WATCHFACE_UPDATE_TEMP_UNIT)) &&
+      (s_strata_created_mask & CLIMATE_STRATUM_MASK)) {
+    climate_module_refresh_climate(s_surface.style.palette, s_wf_settings->temp_unit);
+  }
+  if ((updates & WATCHFACE_UPDATE_LOCATION) && (s_strata_created_mask & LOCATION_STRATUM_MASK)) {
+    watchface_chrome_refresh_location(s_surface.style.palette);
   }
 
-  if ((updates & WATCHFACE_UPDATE_BLUETOOTH) && (s_strata_created_mask & BTICON_STRATUM_MASK)) {
-    bool bt_state = connection_service_peek_pebble_app_connection();
-    if (!bt_state) {
-      layer_set_hidden(s_nobt_icon_layer, false);
-      vibes_double_pulse();
-    } else {
-      layer_set_hidden(s_nobt_icon_layer, true);
-    }
+  if ((updates & WATCHFACE_UPDATE_HORIZ_RULE) &&
+      (s_strata_created_mask & HORIZ_RULE_STRATUM_MASK)) {
+    watchface_chrome_refresh_horiz_rule(s_surface.style.palette, s_surface.battery.is_vertical);
   }
 
-  if (updates & WATCHFACE_UPDATE_HORIZ_RULE) {
-    // Hide if battery is horizontal
-    // Show if battery is vertical
-    layer_set_hidden(
-        s_horiz_rule_layer,
-        s_cached_battery_orientation == BATTERY_ORIENTATION_HORIZONTAL);
-    layer_mark_dirty(s_horiz_rule_layer);
-  }
-
-  if (updates & WATCHFACE_UPDATE_BT_LAYOUT && (s_strata_created_mask & BTICON_STRATUM_MASK)) {
-    layer_set_frame(s_nobt_icon_layer, s_surface.bt_icon);
-    layer_mark_dirty(s_nobt_icon_layer);
+  if ((updates & WATCHFACE_UPDATE_BT_LAYOUT) && (s_strata_created_mask & BTICON_STRATUM_MASK)) {
+    watchface_chrome_refresh_bt(s_surface.style.palette, &s_surface.bt_icon);
   }
 
 #ifdef PBL_HEALTH
@@ -480,6 +378,12 @@ void watchface_action_updates(
 
   if (refresh & WATCHFACE_UPDATE_CLIMATE) {
     climate_module_update_climate(&data->current_climate);
+  }
+  if (refresh & WATCHFACE_UPDATE_LOCATION) {
+    watchface_chrome_update_location(&data->pin);
+  }
+  if ((refresh & WATCHFACE_UPDATE_BLUETOOTH) && (s_strata_created_mask & BTICON_STRATUM_MASK)) {
+    watchface_chrome_update_bt_connection();
   }
 
   // New theme has been captured; now, is it a mixed theme?

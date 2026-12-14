@@ -8,12 +8,6 @@
 #define MAX_TEMPERATURE_STR_LEN 16
 
 enum {
-  CLIMATE_LOCATION_MAX_CHARACTERS = 15,
-  CLIMATE_LOCATION_MAX_UTF8_BYTES = CLIMATE_LOCATION_MAX_CHARACTERS * 2,
-  CLIMATE_LOCATION_BUFFER_SIZE = CLIMATE_LOCATION_MAX_UTF8_BYTES + 1,
-};
-
-enum {
   WEATHER_TEMP_MIN_CELSIUS_TENTHS = -1600,
   WEATHER_TEMP_MAX_CELSIUS_TENTHS = 1600,
   WEATHER_TEMP_OUTOFRANGE = WEATHER_TEMP_MIN_CELSIUS_TENTHS - 1,
@@ -30,9 +24,7 @@ enum {
 // Initialize static variables to known starting state values
 static Layer* s_climate_icon_layer = NULL;
 static TextLayer* s_temperature_layer = NULL;
-static TextLayer* s_location_layer = NULL;
 static char s_temperature_buffer[MAX_TEMPERATURE_STR_LEN] = {0};
-static char s_location_buffer[CLIMATE_LOCATION_BUFFER_SIZE] = WATCHFACE_OUTOFRANGE_TEXT;
 static int16_t s_temp_celsius_tenths = WEATHER_TEMP_OUTOFRANGE;
 static int16_t s_weather_condition = CLIMATE_CONDITION_OUTOFRANGE;
 // In the event that is_day isn't set, we want to show day icons and the light theme
@@ -137,23 +129,15 @@ static void climate_icon_update_proc(
 bool climate_module_create(
     Layer* root,
     const WatchfaceTextSubstratum* temp,
-    const WatchfaceTextSubstratum* loc,
     const WatchfaceFrame* condition,
-    GFont text_font,
-    GFont location_font) {
-  if (!root || !temp || !text_font || !location_font) {
+    GFont text_font) {
+  if (!root || !temp || !text_font) {
     return false;
   }
 
   s_temperature_layer = substratum_renderer_create_text_layer(root, temp, text_font);
   if (!s_temperature_layer) {
     APP_LOG(APP_LOG_LEVEL_ERROR, "Failed to create climate temperature layer");
-    return false;
-  }
-
-  s_location_layer = substratum_renderer_create_text_layer(root, loc, location_font);
-  if (!s_location_layer) {
-    APP_LOG(APP_LOG_LEVEL_ERROR, "Failed to create climate location layer");
     return false;
   }
 
@@ -181,17 +165,11 @@ void climate_module_destroy() {
     text_layer_destroy(s_temperature_layer);
     s_temperature_layer = NULL;
   }
-  if (s_location_layer) {
-    text_layer_destroy(s_location_layer);
-    s_location_layer = NULL;
-  }
-
   s_temp_celsius_tenths = WEATHER_TEMP_OUTOFRANGE;
   s_climate_is_available = false;
   s_is_day = true;
   s_weather_condition = CLIMATE_CONDITION_OUTOFRANGE;
   memset(s_temperature_buffer, 0, sizeof(s_temperature_buffer));
-  memset(s_location_buffer, 0, sizeof(s_location_buffer));
   s_climate_palette = (ClimatePalette){0};
 }
 
@@ -262,30 +240,6 @@ void climate_module_refresh_climate(
 
   if (s_climate_icon_layer) {
     layer_mark_dirty(s_climate_icon_layer);
-  }
-}
-
-void climate_module_refresh_location(
-    const ColorPalette* palette,
-    const LocationUpdate* location) {
-  if (!palette || !location) {
-    return;
-  }
-
-  climate_module_update_palette(palette);
-  if (s_location_layer) {
-    if (location->received) {
-      // Location text was received and needs to be displayed
-      const char* name = location->name;
-      const char* loc = (name && name[0]) ? name : WATCHFACE_OUTOFRANGE_TEXT;
-      snprintf(s_location_buffer, ARRAY_LENGTH(s_location_buffer), "%s", loc);
-    }
-    bool no_location =
-        !(strncmp(s_location_buffer, WATCHFACE_OUTOFRANGE_TEXT, strlen(WATCHFACE_OUTOFRANGE_TEXT)));
-    substratum_renderer_update_text_layer(
-        s_location_layer,
-        s_location_buffer,
-        no_location ? s_climate_palette.outofrange : s_climate_palette.normal);
   }
 }
 

@@ -1,0 +1,12 @@
+PREAMBLE
+  SCREENSHOTS yes
+  EMULATORS emery chalk gabbro
+  THEMES white-black celeste-oxford celeste
+END
+
+EXECUTE
+  STEP all temp=265 code=0 is_day=1 level=19 charging=1 orientation=1 bpm=80 steps=8000 location=Oakland connected=1
+  STEP all temp=265 code=0 is_day=0 level=90 charging=1 orientation=0 bpm=80 steps=8000 location=SFO connected=1
+  STEP all temp=265 code=0 is_day=1 level=19 charging=1 orientation=1 bpm=80 steps=8000 location=Emeryville connected=0
+  STEP all temp=265 code=0 is_day=0 level=90 charging=1 orientation=0 bpm=80 steps=8000 location=Berkeley connected=0
+END
