@@ -1,14 +1,21 @@
 PREAMBLE
   SCREENSHOTS yes
   EMULATORS emery chalk gabbro
-  THEMES celeste oxford white black
+  THEMES celeste oxford white black white-black
 END
 
 EXECUTE
+  # Check for an 81% horizontal fill and a visible charging bolt.
   STEP battery charging=1 level=81 orientation=0
+  # In the white-black schedule, check that the fill stays at 81% and the bolt stays visible through the palette change.
   STEP weather is_day=1 temp=250 code=99
   STEP weather is_day=0 temp=250 code=99
+  # Check for an 81% vertical fill and a visible horizontal rule. The bolt should stay in place.
   STEP battery charging=1 level=81 orientation=1
-  STEP weather is_day=1 temp=250 code=99
-  STEP weather is_day=0 temp=250 code=99
+  # Use a distinct temperature so both vertical palette checks run.
+  # Check that both captures keep the vertical fill, rule, and bolt.
+  STEP weather is_day=1 temp=251 code=99
+  STEP weather is_day=0 temp=251 code=99
+  # Check that the 81% fill returns to horizontal and that the rule and bolt disappear.
+  STEP battery charging=0 level=81 orientation=0
 END
