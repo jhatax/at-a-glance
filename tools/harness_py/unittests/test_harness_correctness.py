@@ -18,7 +18,7 @@ from qaharnessruntime import (
 )
 from qaplangrammar import QAPlanGrammar
 from qaplanparser import parse_scenario, parse_suite
-from qaplanresolver import AllForOneStep, LocationStep, MemberDiscard, load_and_validate_plan
+from qaplanresolver import AllStep, LocationStep, MemberDiscard, load_and_validate_plan
 from qaresultinspector import write_summary_report
 
 QA_ROOT: Final = Path(__file__).resolve().parents[3] / "qa"
@@ -68,7 +68,7 @@ class HarnessCorrectnessTests(unittest.TestCase):
     plan = load_and_validate_plan("canary", PLANS_ROOT)
     self.assertEqual(plan.step_count, expected_steps)
     step = next(iter(plan.steps.values()))
-    self.assertIsInstance(step, AllForOneStep)
+    self.assertIsInstance(step, AllStep)
     self.assertTrue(step.capture_screenshots)
     self.assertEqual(
       plan.expected_screenshots,
@@ -109,7 +109,7 @@ class HarnessCorrectnessTests(unittest.TestCase):
     )
 
   def test_named_scenario_loads_and_expands(self) -> None:
-    expected_steps: Final[int] = 12
+    expected_steps: Final[int] = 26
     plan = load_and_validate_plan("visual-refresh", PLANS_ROOT)
     self.assertEqual(plan.name, "visual-refresh")
     self.assertEqual(len(plan.steps), expected_steps)
@@ -271,11 +271,11 @@ class HarnessCorrectnessTests(unittest.TestCase):
   def test_pre_push_gate_contains_visual_matrix(self) -> None:
     plan = load_and_validate_plan("pre-push-gate", PLANS_ROOT)
     self.assertEqual(plan.name, "pre-push-gate")
-    self.assertEqual(len(plan.execution_configs), 6)
-    self.assertEqual(plan.step_count, 13)
+    self.assertEqual(len(plan.execution_configs), 14)
+    self.assertEqual(plan.step_count, 27)
     self.assertEqual(
       plan.expected_screenshots,
-      20,
+      54,
     )
     self.assertEqual(plan.captured_screenshots, 0)
 
