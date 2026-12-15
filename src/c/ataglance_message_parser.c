@@ -23,30 +23,32 @@
  *   elsewhere.
  */
 
-void parse_int_tuple(
+bool parse_int_tuple(
     DictionaryIterator* iter,
     uint32_t key,
     WatchfaceEventData* data,
     WatchfaceDataMask mask,
     int* value) {
   if (!iter || !data || !value) {
-    return;
+    return false;
   }
 
   Tuple* tuple = dict_find(iter, key);
   if (!tuple) {
-    return;
+    return false;
   }
 
-  data->received = (WatchfaceDataMask)(data->received | mask);
+  data->received |= mask;
   if (tuple_to_int(tuple, value)) {
-    data->parsed = (WatchfaceDataMask)(data->parsed | mask);
+    data->parsed |= mask;
+    return true;
   } else {
     APP_LOG(APP_LOG_LEVEL_WARNING, "AppMessage inbox invalid int tuple: key=%lu", key);
+    return false;
   }
 }
 
-void parse_string_tuple(
+bool parse_string_tuple(
     DictionaryIterator* iter,
     uint32_t key,
     WatchfaceEventData* data,
@@ -54,19 +56,21 @@ void parse_string_tuple(
     char* value,
     uint8_t max_len) {
   if (!iter || !data || !value || !max_len) {
-    return;
+    return false;
   }
 
   Tuple* tuple = dict_find(iter, key);
   if (!tuple) {
-    return;
+    return false;
   }
 
-  data->received = (WatchfaceDataMask)(data->received | mask);
+  data->received |= mask;
   if (tuple_to_string(tuple, value, max_len)) {
-    data->parsed = (WatchfaceDataMask)(data->parsed | mask);
+    data->parsed |= mask;
+    return true;
   } else {
     APP_LOG(APP_LOG_LEVEL_WARNING, "AppMessage inbox invalid string tuple: key=%lu", key);
+    return false;
   }
 }
 
@@ -123,15 +127,17 @@ void parse_weather_and_location_data(
       WATCHFACE_DATA_WEATHER_CONDITION,
       &data->weather_condition);
   parse_int_tuple(iter, MESSAGE_KEY_IS_DAY, data, WATCHFACE_DATA_IS_DAY, &data->is_day);
-  data->pin.received = false;
-  parse_string_tuple(
-      iter,
-      MESSAGE_KEY_MAYBE_CURRENT_LOCATION,
-      data,
-      WATCHFACE_DATA_LOCATION,
-      data->pin.name,
-      ARRAY_LENGTH(data->pin.name));
-  data->pin.received = data->received & WATCHFACE_DATA_LOCATION;
+
+  // Only true when data available, parse-able, and stored.
+  if (parse_string_tuple(
+          iter,
+          MESSAGE_KEY_MAYBE_CURRENT_LOCATION,
+          data,
+          WATCHFACE_DATA_LOCATION,
+          data->pin.name,
+          ARRAY_LENGTH(data->pin.name))) {
+    data->pin.received = true;
+  }
 }
 
 bool tuple_to_int(
@@ -191,7 +197,6 @@ bool tuple_to_string(
   }
 
   size_t to_convert = HELPER_MIN(tuple->length, max_len);
-
   // If the empty string is sent, that means location couldn't be found
   snprintf(value, to_convert, "%s", tuple->value->cstring);
   return true;

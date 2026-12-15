@@ -23,13 +23,13 @@
 // Message parsing
 
 bool parse_PKJS_sync(DictionaryIterator* iter);
-void parse_int_tuple(
+bool parse_int_tuple(
     DictionaryIterator* iter,
     uint32_t key,
     WatchfaceEventData* data,
     WatchfaceDataMask mask,
     int* value);
-void parse_string_tuple(
+bool parse_string_tuple(
     DictionaryIterator* iter,
     uint32_t key,
     WatchfaceEventData* data,
