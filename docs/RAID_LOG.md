@@ -2,6 +2,30 @@
 
 This log records the decisions, risks, assumptions, and issues that shaped _At A Glance_. Read the newest entries first, then follow their links to see what changed and why.
 
+## December 15, 2026
+
+### Climate and Location clear independently
+
+A failed phone location request sends separate climate and Location clears. A failed place-name lookup can clear Location on its own. Separate messages let each reading update or clear without replacing the other. [Earlier phone-owned acquisition decision](#phone-owned-acquisition) · [Climate completeness and theme fallback](#climate-completeness-and-theme-fallback) · [Companion delivery](SettingsandConfiguration.md#weather-location-and-temperature-unit)
+
+### Location length follows the source
+
+Keep uppercase place names. The Pebble plugin path forwards the full trimmed short name after uppercasing. The polling fallback keeps the 15 UTF-16 code unit limit before uppercasing. The wider watch layout gives longer labels room to render. [Earlier uppercase Location decision](#uppercase-production-location-names) · [Companion delivery](SettingsandConfiguration.md#weather-location-and-temperature-unit) · [Location layout](UserInterface.md#watchface-chrome)
+
+### Battery band and right-edge clearance
+
+Narrow the battery span and leave room for the date beside the right-edge track. Widen the centered rule and keep both status icons anchored. Use the same band position when the horizontal track is created at launch and when it returns after an orientation change. [Earlier vertical battery geometry](#vertical-battery-geometry-follows-the-display-shape) · [Watchface chrome and dispatch](#watchface-chrome-and-dispatch) · [Current battery geometry](UserInterface.md#battery-glyphs)
+
+### System time format travels with the clock snapshot
+
+Keep the system 12/24-hour preference outside saved watchface settings. Capture it with local time at launch and on clock ticks. A palette repaint redraws the stored time text. [Earlier system time format decision](#system-time-format) · [Runtime event flow](RuntimeArchitecture.md#2-runtime-event-flow)
+
+## December 14, 2026
+
+### Watchface chrome and dispatch
+
+Group Location, the horizontal rule, and Bluetooth under one owner with separate element paths and shared teardown. Apply event data before resolving theme and layout so a repaint can redraw without replaying a disconnect pulse. Keep the charging bolt and Bluetooth icon anchored in both orientations. [Earlier horizontal-rule ownership](#the-horizontal-rule-owns-a-dedicated-layer) · [Earlier orientation relayout](#orientation-relayout-selects-three-narrow-visual-updates) · [Runtime Architecture](RuntimeArchitecture.md#element-lifecycle) · [User Interface](UserInterface.md#watchface-chrome)
+
 ## December 13, 2026
 
 ### Climate completeness and theme fallback

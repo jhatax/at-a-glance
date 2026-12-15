@@ -4,15 +4,9 @@ PREAMBLE
   THEMES white-black celeste-oxford celeste
 END
 
-# Manual cold-start check. Save vertical placement, then relaunch while charging and disconnected.
-# Before the first scheduled minute tick, check that time and date show and both status icons are in place.
 EXECUTE
-  # Check BPM 80 and 8000 steps in all captures. These are one-shot values supplied by each step.
-  # In vertical captures, check that the battery moves to the right edge and the horizontal rule shows.
-  # In horizontal captures, check that the rule disappears. The charging bolt stays in the same place.
-  STEP all temp=265 code=0 is_day=1 level=19 charging=1 orientation=1 bpm=80 steps=8000 location=Oakland connected=1
-  STEP all temp=265 code=0 is_day=0 level=90 charging=1 orientation=0 bpm=80 steps=8000 location=SFO connected=1
-  # In both disconnected captures, check that the Bluetooth icon occupies the same spot beside the battery band.
+  STEP all temp=265 code=0 is_day=1 level=19 charging=1 orientation=1 bpm=80 steps=8000 location="SAINT PETERSBURG FL" connected=1
+  STEP all temp=265 code=0 is_day=0 level=90 charging=1 orientation=0 bpm=80 steps=8000 location="NORTH LITTLE ROCK" connected=1
   STEP all temp=265 code=0 is_day=1 level=19 charging=1 orientation=1 bpm=80 steps=8000 location=Emeryville connected=0
   STEP all temp=265 code=0 is_day=0 level=90 charging=1 orientation=0 bpm=80 steps=8000 location=Berkeley connected=0
 END

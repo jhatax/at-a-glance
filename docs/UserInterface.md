@@ -13,10 +13,12 @@ This document records how _At A Glance_ implements the visual vocabulary: inform
 
 Checked-in screenshots are under `docs/assets/screenshots/`. The tables below describe live source; the images show the states captured when they were taken.
 
-|  |  |  |
-| :-: | :-: | :-: |
-| <b><img src="assets/screenshots/at-a-glance-emery-blackonwhite.png" alt="Emery Black on White" width="160"><br>Emery: Black on White</b> | <b><img src="assets/screenshots/at-a-glance-emery-whiteonblack.png" alt="Emery White on Black" width="160"><br>Emery: White on Black</b> | <b><img src="assets/screenshots/at-a-glance-chalk-celeste.png" alt="Chalk Clear as Celeste" width="160"><br>Chalk: Clear as Celeste</b> |
-| <b><img src="assets/screenshots/at-a-glance-aplite-blackonwhite.png" alt="Aplite Black on White" width="130"><br>Aplite: Black on White</b> | <b><img src="assets/screenshots/at-a-glance-flint-whiteonblack.png" alt="Flint White on Black" width="130"><br>Flint: White on Black</b> | <b><img src="assets/screenshots/at-a-glance-gabbro-nightinoxford.png" alt="Gabbro Night in Oxford" width="160"><br>Gabbro: Night in Oxford</b> |
+| Platform and theme | Vertical battery bar | Horizontal battery bar |
+| :-- | :-: | :-: |
+| Gabbro, Night in Oxford | <img src="assets/screenshots/at-a-glance-gabbro-nightinoxford.png" alt="Gabbro, Night in Oxford, vertical battery bar" width="160"> | <img src="assets/screenshots/at-a-glance-gabbro-nightinoxford-horizontal.png" alt="Gabbro, Night in Oxford, horizontal battery bar" width="160"> |
+| Emery, Black on White | <img src="assets/screenshots/at-a-glance-emery-blackonwhite.png" alt="Emery, Black on White, vertical battery bar" width="160"> | <img src="assets/screenshots/at-a-glance-emery-blackonwhite-horizontal.png" alt="Emery, Black on White, horizontal battery bar" width="160"> |
+| Chalk, Clear as Celeste | <img src="assets/screenshots/at-a-glance-chalk-celeste.png" alt="Chalk, Clear as Celeste, vertical battery bar" width="160"> | <img src="assets/screenshots/at-a-glance-chalk-celeste-horizontal.png" alt="Chalk, Clear as Celeste, horizontal battery bar" width="160"> |
+| Flint, White on Black | <img src="assets/screenshots/at-a-glance-flint-whiteonblack.png" alt="Flint, White on Black, vertical battery bar" width="130"> | <img src="assets/screenshots/at-a-glance-flint-whiteonblack-horizontal.png" alt="Flint, White on Black, horizontal battery bar" width="130"> |
 
 [Contributing](Contributing.md) describes the glyph-development workflow. [Validation](Validation.md) defines the required evidence for visual changes.
 
@@ -25,7 +27,7 @@ Checked-in screenshots are under `docs/assets/screenshots/`. The tables below de
 <img src="assets/screenshots/at-a-glance-settings.png" alt="At A Glance settings page" width="320"/>
 
 - Choose a fixed theme or turn on **Sunrise / Sunset**.
-- The battery bar creeps either lower or to the left as you use your watch.
+- Choose a horizontal battery bar between time and date or a vertical bar along the right margin.
 - Select a preset or enter your preferred daily steps goal. The watch face displays your progress towards the goal visually.
 
 Read [SettingsandConfiguration](SettingsandConfiguration.md) for more information on managing settings.
@@ -47,21 +49,15 @@ Horizontal orientation places the battery track between time and date. Vertical 
 
 ### Typography
 
-The `layout_stylist` selects fonts by display class (compact or full) and font role. The `Text` role is shared by climate, BPM, and steps; location has its own font role. System fonts are selected first and replaced by the corresponding custom font when it loads successfully.
-
-**Notes**
-
-- Sizes: Font sizes are customized for compact and full displays.
-- Custom fonts: **Cabin** for time and full-display location text; **Oswald** for date, metrics, and compact-display location text.
-- Location text: PKJS trims location text and converts it to uppercase. The watch stores received text in a bounded buffer.
-- Location fonts: Retain lowercase and Latin-1 glyphs so direct AppMessage and QA inputs render without a separate font restriction.
+The watch uses Cabin Medium for time and shares Cabin Condensed SemiBold across date, metrics, and location. The shared font includes lowercase and accented letters. Each role keeps its system font if its custom font fails to load. The system fallback uses bold Gothic for date and regular Gothic for metrics and location.
 
 | Role | Compact system font | Compact custom font | Full system font | Full custom font |
 | :-- | :-- | :-- | :-- | :-- |
-| <b>Time</b> | `FONT_KEY_BITHAM_42_MEDIUM_NUMBERS` | `RESOURCE_ID_FONT_CABIN_MEDIUM_42` | `FONT_KEY_LECO_60_NUMBERS_AM_PM` (Emery)<br>`FONT_KEY_LECO_60_BOLD_NUMBERS_AM_PM` (Gabbro) | `RESOURCE_ID_FONT_CABIN_MEDIUM_58` (Emery)<br>`RESOURCE_ID_FONT_CABIN_MEDIUM_70` (Gabbro) |
-| <b>Date</b> | `FONT_KEY_GOTHIC_18_BOLD` | `RESOURCE_ID_FONT_DATE_TEXT_15` | `FONT_KEY_GOTHIC_24_BOLD` | `RESOURCE_ID_FONT_DATE_TEXT_20` |
-| <b>Text (Steps, Temp., etc.)</b> | `FONT_KEY_GOTHIC_18_BOLD` | `RESOURCE_ID_FONT_DATE_TEXT_15` | `FONT_KEY_GOTHIC_24_BOLD` | `RESOURCE_ID_FONT_DATE_TEXT_20` |
-| <b>Location</b> | `FONT_KEY_GOTHIC_14` | `RESOURCE_ID_FONT_DATE_TEXT_15` | `FONT_KEY_GOTHIC_18` | `RESOURCE_ID_FONT_LOCATION_17` |
+| Time | `FONT_KEY_BITHAM_42_MEDIUM_NUMBERS` | `RESOURCE_ID_FONT_CABIN_MEDIUM_48` | `FONT_KEY_LECO_60_NUMBERS_AM_PM` (Emery)<br>`FONT_KEY_LECO_60_BOLD_NUMBERS_AM_PM` (Gabbro) | `RESOURCE_ID_FONT_CABIN_MEDIUM_64` (Emery)<br>`RESOURCE_ID_FONT_CABIN_MEDIUM_72` (Gabbro) |
+| Date | `FONT_KEY_GOTHIC_14_BOLD` | `RESOURCE_ID_FONT_TEXT_14` | `FONT_KEY_GOTHIC_18_BOLD` | `RESOURCE_ID_FONT_TEXT_18` |
+| Metrics and location | `FONT_KEY_GOTHIC_14` | `RESOURCE_ID_FONT_TEXT_14` | `FONT_KEY_GOTHIC_18` | `RESOURCE_ID_FONT_TEXT_18` |
+
+The date shows a two-letter weekday, the day of the month, and a three-letter month, separated by middle dots, as in `Mo·14·Dec`.
 
 ## Supported Display Modes
 
@@ -71,7 +67,7 @@ With **Sunrise / Sunset** on, the watch starts in the light theme and follows th
 
 ### Display Mode Palette Characteristics
 
-`layout_stylist.c` maps the active theme to its base palette. Battery, BPM, climate, and steps derive module palettes from it. Modules copy the base background and normal text colors, copy the unavailable color where needed, and add feature-specific state colors.
+`layout_stylist.c` maps the active theme to its base palette. Battery, BPM, climate, and steps derive feature colors from it. Location, the horizontal rule, and the Bluetooth icon use the base palette.
 
 ### Realization of Shared Visual Identity
 
@@ -94,7 +90,7 @@ With **Sunrise / Sunset** on, the watch starts in the light theme and follows th
 - `Night in Oxford`: `THEME_OXFORD` (on color)
 
 | Color role | Mono-Light BW | Mono-Dark BW | Mono-Light C | Mono-Dark C | Clear as Celeste | Night in Oxford |
-| :-- | :-: | :-: | :-: | :-: | :-: | :-: |
+| :-- | :-- | :-- | :-- | :-- | :-- | :-- |
 | **PRIMARY** |  |  |  |  |  |  |
 | Background | `GColorWhite` | `GColorBlack` | `GColorWhite` | `GColorBlack` | `GColorCeleste` | `GColorOxfordBlue` |
 | Primary text | `GColorBlack` | `GColorWhite` | `GColorBlack` | `GColorWhite` | `GColorBlack` | `GColorWhite` |
@@ -137,6 +133,13 @@ With **Sunrise / Sunset** on, the watch starts in the light theme and follows th
 - **Compact** battery bolt and Bluetooth icon size: `16x16`
 - **Full** battery bolt and Bluetooth icon size: `20x20`
 
+## Watchface Chrome
+
+- Location stays centered under weather and date in a frame that spans 92% of the face width. The layout targets 19 characters on full displays and 17 on compact displays. Fit depends on the font and the width of the characters. The label shows the place name in primary text color or `---` in the unavailable text color.
+- The centered horizontal rule spans 56% of the face width and is 4 px thick on full displays and 3 px on compact displays. It uses primary text color and appears when the battery track runs vertically.
+- The slashed Bluetooth icon appears when the phone disconnects and clears on reconnect. A disconnect also triggers a double pulse.
+- The Bluetooth icon and charging bolt sit at opposite ends of the central band. Their positions stay fixed when the battery track moves.
+
 ## Current Glyph Realization
 
 The current glyph system uses familiar heart-and-waveform, weather, walking, battery, and power marks that read at watch scale.
@@ -151,35 +154,34 @@ The current glyph system uses familiar heart-and-waveform, weather, walking, bat
 
 ### Battery Glyphs
 
-- Horizontal battery uses a centered fill rectangle inside a track rectangle.
-- Vertical battery uses a fill rectangle inside a track rectangle on rectangular displays and a fill chord inside a track chord on round displays.
-- Horizontal and vertical tracks occupy 72 percent of their available extent.
-- Horizontal fill width is proportional to charge percentage. Vertical fill drains downward as charge decreases.
+- The horizontal track spans 64% of the face width. Its fill grows from the left as charge increases.
+- The vertical track spans 64% of the face height on rectangular displays. On round displays it follows an arc along the right edge, sized from 64% of a half-circle. Vertical fill grows from the bottom as charge increases.
+- The track is 8 px thick on full displays and 6 px on compact displays. The fill is inset by 2 px and 1 px, respectively.
 - Track uses a neutral gray; fill uses the live battery state color.
 - A filled bolt appears only when the watch is plugged in.
 - On color displays, plugged-in state also shifts the battery color to the plugged-in palette color.
 
 ### Climate Glyphs
 
-Climate glyphs are procedural and drawn in the climate icon frame. The current procedural glyph reference grid is `28x28`. Weather condition codes are grouped into the current icon families:
+Climate glyphs are drawn in the climate icon frame on a `28x28` reference grid. [PKJS](../src/pkjs/index.js) maps Pebble weather plugin condition names to watch codes and skips the climate update when it cannot map the condition.
 
-| Weather code range | Current icon family |
-| ------------------ | ------------------- |
-| `<0` or `>99`      | Out-of-range        |
-| `0-1`              | Clear               |
-| `2`                | Partly cloudy       |
-| `3`                | Cloud               |
-| `4-48`             | Fog                 |
-| `49-55`            | Drizzle             |
-| `56-57`            | Sleet drizzle       |
-| `58-63`            | Rain                |
-| `64-65`            | Heavy rain          |
-| `66-67`            | Heavy sleet         |
-| `68-77`            | Snow                |
-| `78-81`            | Showers             |
-| `82`               | Heavy showers       |
-| `83-86`            | Snow showers        |
-| `87-99`            | Thunderstorm        |
+| Icon Family   | Pebble plugin                         | Fall-back OpenMeteo Engine |
+| :------------ | :------------------------------------ | :------------------------- |
+| Out-of-range  | —                                     | `<0` or `>99`              |
+| Clear         | `sun`                                 | `0-1`                      |
+| Partly cloudy | `partly_cloudy`                       | `2`                        |
+| Cloud         | `cloudy                               | `3`                        |
+| Fog           | —                                     | `4-48`                     |
+| Drizzle       | —                                     | `49-55`                    |
+| Sleet drizzle | —                                     | `56-57`                    |
+| Rain          | `light_rain`: `61`                    | `58-63`                    |
+| Heavy rain    | `heavy_rain`: `65`                    | `64-65`                    |
+| Heavy sleet   | `rain_and_snow`: `66`                 | `66-67`                    |
+| Snow          | `light_snow`:`71`, `heavy_snow`: `75` | `68-77`                    |
+| Showers       | —                                     | `78-81`                    |
+| Heavy showers | —                                     | `82`                       |
+| Snow showers  | —                                     | `83-86`                    |
+| Thunderstorm  | —                                     | `87-99`                    |
 
 **Current climate glyph realization**
 

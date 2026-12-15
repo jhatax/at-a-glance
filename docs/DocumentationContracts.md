@@ -60,7 +60,7 @@ This document defines each document's purpose, scope, and navigation contract. U
 
 **Purpose:** Records the current visual realization of the watch face. It provides the evidence layer for stack order, geometry, typography, palettes, icons, glyphs, and settings presentation.
 
-**Sub-concepts:** Captured screenshots; settings screenshot; visual stack; information placement; typography; color and palettes; progress tracks; icon frames; glyph inventory; weather glyphs; location text; out-of-range slash.
+**Sub-concepts:** Captured screenshots; settings screenshot; visual stack; information placement; typography; color and palettes; progress tracks; icon frames; glyph inventory; weather glyphs; watchface chrome; out-of-range slash.
 
 **Connections:** Adjacent: [ProductInvariants](ProductInvariants.md), [VisualVocabulary](VisualVocabulary.md). Read next: [RuntimeArchitecture](RuntimeArchitecture.md), [WatchfaceImplementationFlow](WatchfaceImplementationFlow.md), [SettingsandConfiguration](SettingsandConfiguration.md), [Validation](Validation.md).
 
@@ -68,7 +68,7 @@ This document defines each document's purpose, scope, and navigation contract. U
 
 **Purpose:** Describes the current runtime structure and ownership boundaries. It follows initialization, event, settings, module, palette, transport, capability, and lifecycle flows through the watch face.
 
-**Sub-concepts:** Runtime ownership; initialization; event flow; settings side effects; companion data flow; app teardown; prepared surface; architect; stylist; module lifecycle; required strata; module boundaries; steps example; palette resolution; capability guards; AppMessage coverage.
+**Sub-concepts:** Runtime ownership, startup and teardown, service snapshots, slot readiness, dispatch order, settings side effects, companion data, prepared surface, palette resolution, capability guards, and chrome lifecycle.
 
 **Connections:** Adjacent: [ProductInvariants](ProductInvariants.md). Read next: [WatchfaceImplementationFlow](WatchfaceImplementationFlow.md), [SettingsandConfiguration](SettingsandConfiguration.md), [Validation](Validation.md).
 
@@ -76,17 +76,17 @@ This document defines each document's purpose, scope, and navigation contract. U
 
 **Purpose:** Maps implementation files and shared headers to their responsibilities. It gives a contributor a source-level route from manifest and build inputs through runtime ownership and feature modules.
 
-**Sub-concepts:** Feature and documentation folders; feature source; documentation locations; manifest and message keys; PKJS; build script; Pebble lifecycle adapter; runtime boundary; watchface owner; layout facade; surface and style vocabulary; layout delegates; feature modules; renderer; helper; header groups; runtime relationship; debug source placement.
+**Sub-concepts:** Feature and documentation folders; feature source; documentation locations; manifest and message keys; PKJS; build script; Pebble lifecycle adapter; runtime boundary; watchface owner; per-slot dispatcher; layout facade; surface and style vocabulary; layout delegates; feature modules; renderer; helper; header groups; runtime relationship; debug source placement.
 
-**Connections:** Adjacent: [RuntimeArchitecture](RuntimeArchitecture.md), [UserInterface](UserInterface.md), [SettingsandConfiguration](SettingsandConfiguration.md). Read next: [Contributing](Contributing.md).
+**Connections:** Adjacent: [RuntimeArchitecture](RuntimeArchitecture.md), [UserInterface](UserInterface.md), [SettingsandConfiguration](SettingsandConfiguration.md). Read next: [Contributing](Contributing.md), [Native C tests](../tests/native/README.md), [JS tests](../tests/js/README.md), [QA README](../qa/README.md).
 
 ### 10. SettingsandConfiguration
 
 **Purpose:** Defines the settings contract from Clay and PKJS through AppMessage, C parsing, persistence, and runtime effects. It records defaults, valid values, message keys, companion subscriptions and delivery, and validation obligations for changes.
 
-**Sub-concepts:** Setting catalog; defaults; valid ranges; Clay mapping; messageKeys; PKJS normalization; startup synchronization; companion subscriptions; changed-field delivery; retry and acknowledgment; persisted and ephemeral values; runtime side effects; AppMessage payloads; message-key table; persistence; validation requirements; change checklist.
+**Sub-concepts:** Setting catalog; defaults; valid ranges; Clay mapping; messageKeys; PKJS normalization; startup synchronization; companion subscriptions; changed-field delivery; retry and acknowledgment; persisted and ephemeral values; runtime side effects; AppMessage payloads; message-key table; persistence; validation links.
 
-**Connections:** Adjacent: [ProductInvariants](ProductInvariants.md), [VisualVocabulary](VisualVocabulary.md). Read next: [RuntimeArchitecture](RuntimeArchitecture.md), [UserInterface](UserInterface.md), [BuildandInstall](BuildandInstall.md), [Validation](Validation.md).
+**Connections:** Adjacent: [ProductInvariants](ProductInvariants.md), [VisualVocabulary](VisualVocabulary.md). Read next: [RuntimeArchitecture](RuntimeArchitecture.md), [UserInterface](UserInterface.md), [Validation](Validation.md).
 
 ### 11. Contributing
 
@@ -126,7 +126,7 @@ This document defines each document's purpose, scope, and navigation contract. U
 
 **Sub-concepts:** Scenario example; Matrix example; suite example; reusable steps files; plan hierarchy; step construction; scenario construction; Matrix construction; suite construction; file shapes; grammar vocabulary; grammar rules; capabilities; required fields; value ranges; emulator support; unordered field arguments; weather; battery; health; Bluetooth; all; screenshot policy; identity and de-duplication; fixtures.
 
-**Connections:** Adjacent: [QA README](../qa/README.md), [Native C tests](../tests/native/README.md), [JS tests](../tests/js/README.md), [Validation](Validation.md). Read next: [QAHarnessImplementationFlow](../qa/docs/QAHarnessImplementationFlow.md).
+**Connections:** Adjacent: [QA README](../qa/README.md), [Validation](Validation.md). Read next: [QAHarnessImplementationFlow](../qa/docs/QAHarnessImplementationFlow.md).
 
 ### 16. QAHarnessImplementationFlow
 

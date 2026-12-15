@@ -11,13 +11,13 @@ Choose a check that exercises what you changed. Use local tests for behavior you
 ## Choose a validation path
 
 | If you changed… | Check… |
-| --- | --- |
+| :-- | :-- |
 | Documentation | Read the affected guides together. Check links, commands, examples, and Markdown. |
 | Build tooling | Run the build or compiler-database path you changed. |
-| Watch-face C | Run the relevant native cases, build with the Pebble SDK, and exercise the behavior in an emulator or on a watch. |
+| Watch-face C | Run the relevant native cases, build with the Pebble SDK, and exercise the behavior in an emulator (start by confirming visual placemet with `aag-build-qa.sh --exec visual-refresh`) or on a watch. |
 | PKJS or companion data | Run the JS tests. If the change affects real delivery, exercise it through the Pebble companion. |
 | Settings, AppMessage, or persistence | Run the relevant native and JS cases. On the changed path, check defaults, rejected values, applied values, and restart behavior as applicable. |
-| Layout, palette, glyphs, or visible state | Use the full native layout matrix for calculation changes. Inspect screenshots on the affected display types. |
+| Layout, palette, glyphs, or visible state | Use the full native layout matrix for calculation changes. Execute a plan using `aag-build-qa.sh` and inspect screenshots on the affected display types. |
 | QA harness code | Check the affected handoff and use a real plan for runtime changes. Follow the [harness validation checks](../qa/docs/QAHarnessImplementationFlow.md#check-a-harness-change). |
 | A release candidate | Complete [Release Validation](#release-validation). |
 
@@ -33,19 +33,21 @@ npm run test:harness
 
 The [Native C guide](../tests/native/README.md) shows how to select a platform or case and inspect calculated geometry. The [JS guide](../tests/js/README.md) shows how to test simulated companion events and outgoing messages. The [QA guide](../qa/README.md) explains the Python suite and emulator runs.
 
-`npm test` runs those three suites and then invokes `test:smoke` for `visual-refresh`. Build first and make sure the shell can find `aag-build-qa.sh` on `PATH` for the npm smoke script. You can also run the plan directly with `./aag-build-qa.sh --exec visual-refresh`.
+`npm test` runs those three suites and then invokes `test:smoke` for `visual-refresh`. Make sure the shell can find `aag-build-qa.sh` on `PATH` for the npm smoke script. You can also run the plan directly with `./aag-build-qa.sh --exec visual-refresh`. The harness builds the watch face before installing it on the emulators.
 
 ## Validation of Watch Face Functionality
 
 ### Choose an emulator plan
 
 | Plan | When to use it |
-| --- | --- |
+| :-- | :-- |
 | `canary` | Get a quick integrated check on Emery with both battery orientations and connection states. |
 | `qa-smoke` | Check integrated inputs on Emery, Chalk, and Flint in white and black modes. |
-| `visual-refresh` | Capture the same six surfaces for visual review, including charging and Bluetooth states. |
+| [`190_features`](../qa/plans/190_features.scenario) | Review location, charging, orientation, scheduled themes, and connection states together on Emery, Chalk, and Gabbro. |
+| [`visual-refresh`](../qa/plans/visual-refresh.matrix) | Review both battery orientations while charging and connected, across supported scheduled themes on Emery, Chalk, Basalt, and Flint. |
 | `pre-push-gate` | Run `visual-refresh` and `smoke-bluetooth` together. |
 | `pre-release-gate` | Run representative watch face states across the release matrix. |
+| [`release-screenshots`](../qa/plans/release-screenshots.scenario) | Capture one watch face state in every supported fixed theme on Gabbro, Emery, Chalk, and Flint. |
 
 Preview the plan and check any discards before running it. For example:
 
@@ -55,6 +57,22 @@ Preview the plan and check any discards before running it. For example:
 ```
 
 Discards still require confirmation with `--force`. Follow the [QA README](../qa/README.md#read-the-results) to find the run and open its reports, logs, and images.
+
+#### Prepare gallery captures
+
+Run `./aag-build-qa.sh --exec release-screenshots` for vertical battery captures. To capture the horizontal bar, set `orientation=0` in the same scenario and rerun it. Restore `orientation=1` after the run.
+
+Use the second capture for each gallery theme. The plan uses `oxford` for Gabbro, `white` for Emery, `celeste` for Chalk, and `black` for Flint. Copy Flint as captured. For each orientation, save working copies of the other three captures and process them with ImageMagick.
+
+```sh
+magick gabbro-raw.png -alpha on -fill none \
+  -draw 'alpha 0,0 floodfill alpha 259,0 floodfill alpha 0,259 floodfill alpha 259,259 floodfill' gabbro.png
+magick chalk-raw.png -alpha on -fill none \
+  -draw 'alpha 0,0 floodfill alpha 179,0 floodfill alpha 0,179 floodfill alpha 179,179 floodfill' chalk.png
+magick emery-raw.png -level '0%,39.2%' emery.png
+```
+
+Review the transparent corners on Gabbro and Chalk and the brighter white background on Emery. Copy the finished images over the corresponding files in the [watch face gallery](UserInterface.md#watch-face).
 
 ### Check a specific behavior
 
@@ -78,7 +96,13 @@ pebble send-app-message --emulator emery --int 10011=1
 pebble send-app-message --emulator gabbro --int 10011=0
 ```
 
-Check that the bar moves without restarting the watch face. Change the charge level in both orientations. Restart and confirm the last placement returns.
+Check that the bar moves without restarting the watch face and that the horizontal rule appears only with vertical placement. Check the charge level in both orientations. When visible, the charging bolt and Bluetooth icon should stay in place. Restart and confirm the saved placement returns.
+
+#### Bluetooth and repaint
+
+Use [smoke-bluetooth](../qa/plans/smoke-bluetooth.scenario) for connection-state screenshots. While disconnected, change the theme and confirm the icon stays visible. Reconnect and confirm it clears. Use the [native climate suite](../tests/native/README.md#execution-and-ownership) to verify repaint never calls the vibration API. Check the double pulse on a watch when validating the haptic experience.
+
+For a cold-start check, save vertical battery placement and reopen the watch face while charging and disconnected. Before the first minute tick, confirm that time, date, the charging bolt, and the disconnect icon are visible.
 
 #### Weather and Theme
 
@@ -127,15 +151,19 @@ Each override applies to one health refresh. BPM accepts 1 through 220 and steps
 
 #### Config Page
 
+Run `npm run test:js` to check how PKJS opens the Clay page, handles a save, and sends settings. On a running emulator, open the form with this command.
+
 ```sh
 pebble emu-app-config
 ```
 
-Check that the form shows the fixed theme picker and battery placement. Turn on **Sunrise / Sunset** and confirm that the fixed picker hides. On a color watch, choose a light and a dark theme. On a monochrome watch, confirm the schedule has no pair pickers. On a Health-capable watch, save a custom goal of one step. On a watch without Health, confirm the goal controls are absent. Close the form without saving and confirm the watch keeps its settings.
+Check the options and defaults against the [settings catalog](SettingsandConfiguration.md#settings-catalog). Confirm that the form shows the fixed theme picker and battery placement. Turn on **Sunrise / Sunset** and confirm that the fixed picker hides. On a color watch, choose a light and a dark theme. On a monochrome watch, confirm the schedule has no pair pickers. Save a change and check for the expected repaint or refresh.
+
+On a Health-capable watch, save a custom goal of one step. On a watch without Health, confirm the goal controls are absent. Close the form without saving and confirm the watch keeps its settings.
 
 #### System Time Format
 
-Select each time format in the watch's system settings. Check it at startup and on a time refresh. In 12-hour mode, a single-digit hour has no leading zero.
+Select each time format in the watch's system settings. Check it at startup and on the next minute tick. In 12-hour mode, a single-digit hour has no leading zero.
 
 ### Check the phone companion
 
@@ -153,7 +181,7 @@ Say what changed, which test or command you used, where the report or screenshot
 
 ## Release Validation
 
-Build the release candidate, then run the release plan:
+Run the release plan to build and install the release candidate on the plan’s emulators.
 
 ```sh
 ./aag-build-qa.sh --exec pre-release-gate

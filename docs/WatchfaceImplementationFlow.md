@@ -37,11 +37,11 @@ wscript
 src/c/ataglance.c ────────────────────────────────> watchface.h
 - Pebble app lifecycle adapter                     - public runtime ingress
 - window ownership                                 - WatchfaceEventData
-- settings load                                    - update masks
+- settings load                                    - slot IDs, update and creation flags
 - service subscriptions                            - runtime-visible transport keys
 - AppMessage callback registration
 - startup sync retry-timer lifetime
-- Service callbacks build WatchfaceEventData
+- service callbacks supply snapshots or event types
         |
         |   ataglance_comms_handler.c (registered AppMessage callbacks)
         |   - inbox/outbox callbacks and transport opening
@@ -58,24 +58,24 @@ watchface_runtime_boundary.c ─────────────────
 - settings mutation                                - runtime settings shape
 - weather and location ingress application          - validation vocabulary
 - one-shot health ingress application
-- refresh and repaint requests
+- requested slots and refresh flags
         |
-        v   watchface_action_updates()
+        v   watchface_dispatch()
 watchface.c ──────────────────────────────────────> watchface_components.h
 - WatchfaceSurface owner                           - display primitives
 - layout/style delegation                          - substrata · strata
 - module manager                                   - WatchfaceSurface vocabulary
-- root-owned Bluetooth and horizontal-rule layers
-- visual update dispatcher                        - large-display vocabulary
+- update, theme/layout, and refresh order          - large-display vocabulary
 - create/destroy order
 - fixed or scheduled theme selection
 - repaint/refresh routing
 - battery-orientation relayout dispatch
         |
+        +── watchface_dispatcher.c ───────────────> watchface_dispatcher.h
+        |   - per-slot update and refresh table     - dispatch pass interfaces
+        |
         +─────────────────────────────────────────> watchface_layout.h
         |                                           - public layout facade
-        +─────────────────────────────────────────> layout_surface.h
-        |                                           - layout metric-pair types
         +─────────────────────────────────────────> layout_blueprints.h
         |                                           - platform constants and size classes
         +─────────────────────────────────────────> layout_style.h
@@ -88,24 +88,27 @@ watchface.c ──────────────────────�
         |                                          |
         v                                          v
 layout_architect.c                         layout_stylist.c
-- placement provider                       - fixed-theme palette lookup
-- blueprint selection                      - font-role selection
-- compact/full classification              - custom-font load/unload
-- prepared-surface assembly
-- orientation-specific battery placement
+- prepares frames from layout blueprints   - fixed-theme palette lookup
+- computes the track and fixed bolt frames - font selection by role
+- relayout changes only the track frame   - shares loaded custom fonts by resource
+                                           - unloads each custom font after layer teardown
         |
         v
 feature modules ─────────────────────────────────> module headers
      1. date.c                                     date.h
      2. time.c                                     time.h
      3. battery.c                                  battery.h
-        - orientation-aware track rendering
+        - derives the fill from track layer bounds and charge level
      4. climate.c                                  climate.h
         - climate_glyphs.c                         - climate_glyphs.h
-        - location text and source buffer
         - weather and day/night source state
      5. steps.c                                    steps.h
      6. bpm.c                                      bpm.h
+     7. watchface_chrome.c                          watchface_chrome.h
+        - Location label and text layer
+        - horizontal-rule layer and visibility
+        - Bluetooth icon layer, bitmap, and pulse
+        - shared palette and teardown
         +─────────────────────────────────────────+
         |
         v
@@ -154,9 +157,10 @@ tests/js/README.md
 ### Header groups
 
 - Runtime contract: `watchface.h`, `settings.h`
-- Watchface vocabulary: `watchface_components.h`, `watchface_layout.h`, `layout_surface.h`, `layout_blueprints.h`, `layout_style.h`
+- Dispatch passes: `watchface_dispatcher.h`
+- Watchface vocabulary: `watchface_components.h`, `watchface_layout.h`, `layout_blueprints.h`, `layout_style.h`
 - Diagnostics: `watchface_debug.h`
-- Module contracts: `date.h`, `time.h`, `battery.h`, `climate.h`, `climate_glyphs.h`, `steps.h`, `bpm.h`
+- Module contracts: `date.h`, `time.h`, `battery.h`, `climate.h`, `climate_glyphs.h`, `steps.h`, `bpm.h`, `watchface_chrome.h`
 - Private message adapter: `ataglance_comms_adapter.h`, `ataglance_message_parser.h`
 - Shared helpers: `substratum_renderer.h`, `substratum_computations.h`, `helper.h`, `helper_computations.h`
 

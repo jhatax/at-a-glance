@@ -9,14 +9,16 @@ Use the QA harness to put a watch face build through a repeatable set of states 
 
 ## Run a plan
 
-[Build the watch face](../docs/BuildandInstall.md#developer-setup) first. From the repository root, preview `canary`, then run it:
+After [developer setup](../docs/BuildandInstall.md#developer-setup), preview `canary` from the repository root, then run it.
 
 ```sh
 ./aag-build-qa.sh --exec canary --dry-run
 ./aag-build-qa.sh --exec canary
 ```
 
-Canary runs two steps on Emery and expects four screenshots. The preview lists the executable steps and any discarded items. A real run resets emulator state and asks for confirmation. Use `--force` to skip the normal prompt. Discarded items still require confirmation.
+Canary runs two steps on Emery and expects four screenshots. The preview lists the executable steps and any discarded items without changing emulator state.
+
+A real run wipes emulator state before plan resolution and confirmation. Once the plan proceeds, the harness builds and installs the watch face. Use `--force` to skip the normal prompt. Discarded items still require confirmation.
 
 Find a plan or validate one you're editing:
 
@@ -62,6 +64,12 @@ Run the Python unit tests when you change the harness itself:
 
 ```sh
 npm run test:harness
+```
+
+To run one case, pass its full name to `unittest`.
+
+```sh
+PYTHONPATH=tools/harness_py uv run --python 3.13 python -m unittest unittests.test_harness_correctness.HarnessCorrectnessTests.test_named_scenario_loads_and_expands
 ```
 
 Plan and report fixtures live under `tools/harness_py/unittests/fixtures/`. For an execution change, also run a real plan that exercises the changed path and review the run artifacts. See [Check a harness change](docs/QAHarnessImplementationFlow.md#check-a-harness-change) for the checks that apply.

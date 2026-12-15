@@ -37,25 +37,19 @@ Follow [Developer Setup](BuildandInstall.md#developer-setup) to install the depe
 Pick the command that fits the change:
 
 | If you want to… | Run |
-| --- | --- |
+| :-- | :-- |
 | Check Markdown without rewriting it | `npm run docs:check` |
-| Run one unit suite | `npm run test:js`, `npm run test:native`, or `npm run test:harness` |
+| Run one unit suite | `npm run test:js`, `npm run test:native`, or the [QA harness test commands](../qa/README.md#add-a-plan-or-test-the-harness) |
 | Run the repository test sequence, including emulator QA | `npm test` |
 | Format the tracked source, check Markdown, and run the test sequence | `npm run check` |
 
-`npm test` runs the Native C commit matrix, JS and Python unit tests, and the `visual-refresh` emulator plan. Build the watch face first and make sure the shell can find `aag-build-qa.sh` on `PATH` for the npm smoke script. Review formatter changes from `npm run check` before staging. The VS Code **QA: Smoke Test (emulator)** task runs `qa-smoke`.
-
-To narrow a Python change to one case, pass its full name to unittest:
-
-```sh
-PYTHONPATH=tools/harness_py uv run --python 3.13 python -m unittest unittests.test_harness_correctness.HarnessCorrectnessTests.test_named_scenario_loads_and_expands
-```
+See [Automated tests](Validation.md#automated-tests) for `npm test` setup and the build it runs before emulator install. Review formatter changes from `npm run check` before staging. The VS Code **QA: Smoke Test (emulator)** task runs `qa-smoke`.
 
 Use the [Native C guide](../tests/native/README.md) for focused runs and the full device matrix. Use the [JS guide](../tests/js/README.md) to run a single file or case, and the [QA guide](../qa/README.md) for emulator plans and reports.
 
 ## Keep the code easy to follow
 
-- Keep feature inputs narrow. Pass the frames, palette, and state the feature needs. The watch face owns `WatchfaceSurface` and dispatches updates through `watchface_refresh()`.
+- Keep feature inputs narrow. Pass the frames, palette, and state the feature needs. The watchface owns `WatchfaceSurface`. Follow the [dispatch flow](RuntimeArchitecture.md#2-runtime-event-flow) when adding or changing an element.
 - Keep rendering callbacks focused on drawing. Use fixed-size buffers, `snprintf`, integer geometry, capability guards, and paired cleanup. Palette changes repaint. New data refreshes the affected parts, and optional icons never block required text.
 - Use the project's `.clang-format` and aim for 100 columns in C and headers. Keep the vendored Clar files at the pinned upstream revision.
 - Keep PebbleKit JS compatible with its CommonJS runtime. Validate messages, guard optional APIs, and handle failures explicitly.
@@ -69,7 +63,7 @@ For a layout, palette, or glyph change, run the affected render path and inspect
 
 For broader glyph work, use `glyph-lab` before changing the production renderer. Identify the states the glyph must express, then check it in color and black and white on Emery, Flint, Chalk, and Gabbro. Port the selected drawing rules and check the final watch face at watch scale.
 
-## Update the docs
+## Update docs
 
 Use the [Documentation Ontology](DocumentationOntology.md) to find the page that owns the change. Give each page one question to answer. Explain enough for its reader to act, then link to the source or guide that supplies the next level of detail. Keep the navigation aligned with [Documentation Contracts](DocumentationContracts.md).
 
@@ -79,9 +73,16 @@ For a QA change, update the [operator guide](../qa/README.md), [plan grammar](..
 
 ## Review and commit
 
-Run the relevant checks, read the full diff, and check it with `git diff --check`. Stage the intended files. In the review, say what changed, what you ran, where to find the evidence, and what still needs a check.
+Use the [manual QA and release checks](Validation.md) when the change needs emulator, visual, or device evidence.
 
-Pre-commit formats staged files, checks Markdown, and runs the Python, Native C, and JS unit tests. It restages the full contents of the files that were staged when it started, so review those files for unrelated edits before committing. Pre-push runs the same unit suites and a clean build. Use the [manual QA and release checks](Validation.md) when the change needs emulator, visual, or device evidence.
+- Run the relevant checks and review the full diff, including `git diff --check`.
+- Stage the intended files and review the staged diff.
+- Record what changed, what you tested, where to find the evidence, and what still needs a check.
+
+**Commit support**
+
+- Pre-commit formats staged files, checks Markdown, and runs the Python, Native C, and JS unit tests. It restages the full contents of the files that were staged when it started, so review those files for unrelated edits before committing.
+- Pre-push runs `npm test`, which includes the `visual-refresh` emulator plan, then runs a clean build with `./aag-build-qa.sh --bc`.
 
 ## Read Next
 

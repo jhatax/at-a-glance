@@ -6,10 +6,12 @@ The goal is a display that feels _precise, neutral, obvious, and available at a 
 
 ## Screenshots
 
-|  |  |  |
-| :-: | :-: | :-: |
-| <b><img src="docs/assets/screenshots/at-a-glance-emery-blackonwhite.png" alt="Emery Black on White" width="160"><br>Emery: Black on White</b> | <b><img src="docs/assets/screenshots/at-a-glance-emery-whiteonblack.png" alt="Emery White on Black" width="160"><br>Emery: White on Black</b> | <b><img src="docs/assets/screenshots/at-a-glance-chalk-celeste.png" alt="Chalk Clear as Celeste" width="160"><br>Chalk: Clear as Celeste</b> |
-| <b><img src="docs/assets/screenshots/at-a-glance-aplite-blackonwhite.png" alt="Aplite Black on White" width="130"><br>Aplite: Black on White</b> | <b><img src="docs/assets/screenshots/at-a-glance-flint-whiteonblack.png" alt="Flint White on Black" width="130"><br>Flint: White on Black</b> | <b><img src="docs/assets/screenshots/at-a-glance-gabbro-nightinoxford.png" alt="Gabbro Night in Oxford" width="160"><br>Gabbro: Night in Oxford</b> |
+| Platform and theme | Vertical battery bar | Horizontal battery bar |
+| :-- | :-: | :-: |
+| Gabbro, Night in Oxford | <img src="docs/assets/screenshots/at-a-glance-gabbro-nightinoxford.png" alt="Gabbro, Night in Oxford, vertical battery bar" width="160"> | <img src="docs/assets/screenshots/at-a-glance-gabbro-nightinoxford-horizontal.png" alt="Gabbro, Night in Oxford, horizontal battery bar" width="160"> |
+| Emery, Black on White | <img src="docs/assets/screenshots/at-a-glance-emery-blackonwhite.png" alt="Emery, Black on White, vertical battery bar" width="160"> | <img src="docs/assets/screenshots/at-a-glance-emery-blackonwhite-horizontal.png" alt="Emery, Black on White, horizontal battery bar" width="160"> |
+| Chalk, Clear as Celeste | <img src="docs/assets/screenshots/at-a-glance-chalk-celeste.png" alt="Chalk, Clear as Celeste, vertical battery bar" width="160"> | <img src="docs/assets/screenshots/at-a-glance-chalk-celeste-horizontal.png" alt="Chalk, Clear as Celeste, horizontal battery bar" width="160"> |
+| Flint, White on Black | <img src="docs/assets/screenshots/at-a-glance-flint-whiteonblack.png" alt="Flint, White on Black, vertical battery bar" width="130"> | <img src="docs/assets/screenshots/at-a-glance-flint-whiteonblack-horizontal.png" alt="Flint, White on Black, horizontal battery bar" width="130"> |
 
 ## Installation
 
@@ -29,7 +31,7 @@ cd at-a-glance
 - Weather, temperature, and location from the phone
 - Date shown beside weather and temperature
 - Battery progress bar with plugged-in bolt
-- Bluetooth discconnection status with a haptic nudge
+- Bluetooth disconnect icon with a double pulse
 - When Pebble Health is enabled and available:
   - Steps, progress, and configurable daily goal
   - Heart rate
@@ -39,7 +41,7 @@ cd at-a-glance
 
 To configure the watch face, open `Settings` for `At A Glance` from the Pebble mobile app. The watch saves your theme choice and battery orientation. Health-capable watches also save the step goal. See [User Interface](docs/UserInterface.md#supported-display-modes) for the theme choices.
 
-The Pebble companion supplies weather, location, and temperature unit through its Plugins API. When the Plugins API is not available for any reason, weather and location are fetched by the phone from Open-Mateo's and OpenStreetMap's endpoints, respectively.
+The Pebble companion supplies weather, location, and temperature unit through its Plugins API. When the Plugins API is unavailable, the phone fetches weather from Open-Meteo and place names from OpenStreetMap.
 
 <img src="docs/assets/screenshots/at-a-glance-settings.png" alt="At A Glance settings page" width="320"/>
 

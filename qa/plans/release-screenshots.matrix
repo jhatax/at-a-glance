@@ -1,9 +1,0 @@
-PREAMBLE
-  SCREENSHOTS yes
-  EMULATORS emery chalk flint gabbro diorite aplite basalt
-  THEMES white black celeste oxford
-END
-
-STEPS
-  release-screenshots.steps
-END

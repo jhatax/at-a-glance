@@ -15,12 +15,17 @@ The launcher prepares the environment. Python owns the plan from the moment it r
 
 ```text
 aag-build-qa.sh
-  -> tools/harness_shell/commandhandler.sh hands off the action and plan name
+  -> tools/harness_shell/commandhandler.sh calls prepare_reset_actions()
+       -> runtimehelper.sh runs pebble wipe
+       -> after the wipe succeeds, hand off the action and plan name
        -> ataglanceharness.py dispatches the Python command
             -> qaplanexecutor_threaded.py coordinates the run
                  -> qaplanresolver.py calls qaplanparser.py to read the plan
                  <- PlanDefinition with executable steps
-                 -> one worker per emulator runs steps in order
+                 -> ask for confirmation when required
+                 -> stop emulators in the resolved plan
+                 -> build the watch face
+                 -> install the build and start a worker on each successful install
                       -> PlanStep.run() uses pebbleadapter.py to drive the watch face
                  -> one result processor collects results and writes commands.log
                  -> finalize the run
@@ -28,7 +33,7 @@ aag-build-qa.sh
                            -> qareportrenderer.py renders summary.md
 ```
 
-The trace below starts with an existing watch face build and follows `--exec qa-smoke`.
+The trace below follows `--exec qa-smoke`. The shell wipes emulator state before Python resolves the plan or asks for confirmation.
 
 ### 1. Read the plan
 
@@ -48,17 +53,17 @@ Suites can contain suites, matrices, and plans. [`qaplanresolver.py`](../../tool
 - A repeated or cyclic include is recorded as a discard.
 - Equal resolved step identities are collapsed into a single step.
 - The aggregated list of de-duplicated step identities is converted into typed `PlanStep` objects and a `PlanDefinition`.
-- The harness reports discards before execution, and their presence requires confirmation even with `--force`.
-- Validations, listing steps, and dry-runs stop after plan resolution.
+- The harness reports discards before execution and asks for confirmation after resolution. `--force` skips the prompt when the plan has no discards.
+- Validation, step listing, and dry runs resolve the plan through the inspection path, which skips the shell wipe.
 
 - For the `qa-smoke` matrix, two templates across six pairs become **twelve** executable steps.
   - Screenshots are calculated based on step-types as configured.
 
 ### 3. Run the steps
 
-[`qaplanexecutor_threaded.py`](../../tools/harness_py/qaplanexecutor_threaded.py) numbers steps in plan order.
+Once the plan proceeds, [`qaplanexecutor_threaded.py`](../../tools/harness_py/qaplanexecutor_threaded.py) asks the adapter to stop the emulators in the resolved plan, then builds the watch face. After the build succeeds, the executor numbers steps in plan order.
 
-- It installs the watch face and starts a worker for each successful install. A failed install is logged and reported to the operator. The other emulators finish their steps, and the run still produces a summary.
+- It installs `build/at-a-glance.pbw` on each emulator with steps to run and starts a worker after each successful install. A failed install is logged and reported to the operator. The other emulators finish their steps, and the run still produces a summary.
 - A worker opens a connection for the step and calls `PlanStep.run()`.
   - The step owns the operation order and decides when to ask for screenshots.
   - [`pebbleadapter.py`](../../tools/harness_py/pebbleadapter.py) owns the connection and talks to the emulator through libpebble2.

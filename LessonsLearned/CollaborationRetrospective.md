@@ -6,6 +6,12 @@ Teamwork. Agreed November 25, 2026, after reviewing the November 23–25 watchfa
 
 The native suite passed functional checks while unnecessary boundaries, repeated compilation, and unclear terminology obscured its flow. Completion requires architectural review as well as passing tests. Learning and useful refinement remain valuable parts of the work.
 
+## Surgical implementation and thorough review
+
+- **Before the edit.** Start from the agreed design and evidence. Read the code to change and its direct callers. Follow a dependency only when a specific question affects the edit. Stop discovery once you can make the agreed change safely.
+- **Make the edit.** TORTOISE means one narrow slice. Keep each hunk within that slice and with its owner.
+- **After the edit.** Put thoroughness into review. Check every changed hunk and the affected callers, tests, runtime behavior, artifacts, and docs. Run the relevant validation and use any failure to guide further investigation. Report the evidence and its limits, then pause.
+
 ## Rules
 
 1. **Comprehension is a design invariant:** Manoj must understand, maintain, and explain the whole system six months later. Delegation preserves this requirement.

@@ -88,6 +88,8 @@ The runner selects suites and configurations, generates Clar registration once, 
 | [`suites/`](suites/) | Owns cases, optional lifecycle callbacks, and private test helpers. |
 | [`include/pebble.h`](include/pebble.h) | Declares the subset of SDK APIs and constants the tests use. |
 
+The climate suite also exercises the production dispatcher. Its cases cover clock snapshots, Location fallback and repaint, rule visibility, and Bluetooth redraw without a second disconnect pulse. See the [dispatch flow](../../docs/RuntimeArchitecture.md#2-runtime-event-flow).
+
 The communications suite connects the real handler, parser, runtime boundary, and settings code. It uses the host shim's AppMessage constants. Check the manifest and generated keys when validating delivery. The normal watch face build checks the target SDK and ARM toolchain. [Settings and Configuration](../../docs/SettingsandConfiguration.md#appmessage-and-message-key-contract) owns the message-key contract.
 
 ### Flat run list

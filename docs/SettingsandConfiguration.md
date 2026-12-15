@@ -12,11 +12,7 @@ Use this guide to change a setting and follow it from the Pebble app to the watc
 1. Start at the source of the value. Edit [Clay's form](../src/pkjs/config.json) for labels, options, and phone-side defaults. Use the [PKJS entry point](../src/pkjs/index.js) for form normalization, companion subscriptions, and outgoing messages.
 2. Follow the value to the watch. [Settings declarations](../src/modules/settings.h) define the fields, defaults, and accepted values. [The loader](../src/modules/settings.c) handles storage. The [message parser](../src/c/ataglance_message_parser.c) reads the tuples, the [runtime boundary](../src/modules/watchface_runtime_boundary.c) applies them, and the [communications handler](../src/c/ataglance_comms_handler.c) saves persisted changes.
 3. If you change a message key, rebuild and reconcile the explicit ID in [the manifest](../package.json) with generated keys, inbox sizing, PKJS, C parsing, QA helpers, and manual commands.
-4. Test the behavior that changed. For a form edit, open the page, save a change, and check the watch. For a persisted setting, check it again after restart. If you change validation or storage, exercise invalid live values and saved records too.
-
-### Test a settings change
-
-Run `npm run test:js` to check how PKJS opens the Clay page, handles a save, and sends settings. To see the form, [install the build on an emulator](BuildandInstall.md#emulator-install) and run `pebble emu-app-config`. Check the options and defaults, save a change, and look for the expected repaint or refresh. If you changed the step goal controls, check a watch with Health and one without it. Use [Validation](Validation.md#choose-a-validation-path) to choose the watch-side checks.
+4. Use the [Clay config page checks](Validation.md#config-page) for form changes. Check persisted settings after restart. If you change validation or storage, exercise invalid live values and saved records too.
 
 ## Settings Catalog
 
@@ -74,7 +70,7 @@ PKJS sends `SYNC=1` when it becomes ready. C checks the phone connection before 
 
 - **Climate.** A reading carries temperature, condition, and day/night together. The plugin uses the first location from Pebble's default weather source. For each solar time, PKJS prefers the single timestamp and falls back to the first daily forecast entry. Day runs from sunrise until sunset. If the resulting times are missing, invalid, or out of order, day runs from 7 a.m. until 7 p.m. in the phone's local time. The plugin skips the climate send if temperature or condition is invalid. Temperature travels as integer Celsius tenths from `-1600` through `1600`. The watch converts it to the display unit and rounds to the nearest whole degree.
 - **Polling.** Open-Meteo supplies day/night on the polling path. An unavailable climate reading sends `TEMPERATURE=0`, `WEATHER_CONDITION=-1`, and `IS_DAY=1`. The watch clears the climate reading and uses the light theme if a schedule is active. Location remains a separate operation.
-- **Location.** PKJS sends location in its own AppMessage. It trims and uppercases place names. A missing or blank name or an unsuccessful place-name lookup sends an empty string to clear the label. The watch displays `---`.
+- **Location.** PKJS sends location in its own AppMessage. The Pebble plugin path trims and uppercases the short place name. The polling fallback trims the OpenStreetMap name, takes its first 15 UTF-16 code units, then uppercases the result. PKJS uses an empty string to clear the watch label to `---` when a reading has no usable name or the polling lookup fails.
 - **Temperature unit.** A separate companion subscription supplies the preference. Until a unit has been acknowledged, PKJS adds Fahrenheit to a plugin climate message. A later preference update can reformat the current reading on its own. Polling uses the watchface's Fahrenheit default.
 
 ## AppMessage and Message-Key Contract
@@ -103,7 +99,7 @@ QA also uses two C-only keys for one-shot Health overrides. `WATCHFACE_ONESHOT_M
 
 ## Runtime mutation
 
-C loads saved settings before creating the watch face. The runtime applies valid live changes before the inbox handler attempts to save them. Temperature unit reformats the climate reading. A theme change repaints the watch face. A day/night change can also repaint when a scheduled pair is active. Battery orientation changes the affected frames. A new step goal refreshes the Health display.
+C loads saved settings before creating the watch face. The runtime applies valid live changes before the inbox handler attempts to save them. Temperature unit reformats the climate reading. A theme change repaints the watch face. A day/night change can also repaint when a scheduled pair is active. Battery orientation moves the battery track and changes horizontal-rule visibility. A new step goal refreshes steps. [Runtime event flow](RuntimeArchitecture.md#2-runtime-event-flow)
 
 ## Persistence
 

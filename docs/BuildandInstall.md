@@ -38,7 +38,7 @@ Use `emery`, `flint`, `chalk`, `gabbro`, `aplite`, `diorite`, or `basalt` to sel
 ./aag-build-qa.sh --install emery
 ```
 
-To check the settings page on a running emulator, use `pebble emu-app-config`. See the [QA README](../qa/README.md) when you want to run a repeatable plan and review its screenshots.
+After installation, use the [Clay config page checks](Validation.md#config-page) to test the settings form. See the [QA README](../qa/README.md) to run a repeatable plan and review its screenshots.
 
 ### Watch Install
 
@@ -59,7 +59,7 @@ pebble kill --force
 pebble wipe
 ```
 
-Use `./aag-build-qa.sh --kill emery` to stop a specific emulator through the wrapper. Use `./aag-build-qa.sh --nuclear` when you want to stop the emulators, wipe their state, and force a clean build.
+Use `./aag-build-qa.sh --kill emery` to stop Emery. Use `./aag-build-qa.sh --nuclear` to stop all emulators, wipe their state, and force a clean build.
 
 ## Work in VS Code
 
@@ -67,7 +67,7 @@ Open the repository folder after setup. Install the recommended extensions and e
 
 Python formats on save. The YAPF extension calls `.venv/bin/yang` with `.style.yapf`, just as the npm formatter and pre-commit hook do. To lint the harness, run `uv run --locked ruff check tools/harness_py`.
 
-Use **Testing** to browse the Python tests or **Debug harness unit tests** in **Run and Debug** to run the suite with breakpoints. The terminal command is `npm run test:harness`. All three discover tests in `tools/harness_py/unittests`.
+Use **Testing** to browse the Python tests or **Debug harness unit tests** in **Run and Debug** to run the suite with breakpoints. See the [QA harness test commands](../qa/README.md#add-a-plan-or-test-the-harness) to run the suite or a single case from the terminal.
 
 For clangd, run `./aag-build-qa.sh --build-clean` to refresh `compile_commands.json`. The clean build gives clangd the include paths and compiler flags used by the build.
 

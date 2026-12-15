@@ -59,6 +59,7 @@ flowchart TD
   subgraph workflow["Change and validate"]
     contribute["Contributing"] --> build["Build and Install"] --> validate["Validation"]
     validate --> native["Native C tests"]
+    validate --> js["JavaScript tests"]
     contribute --> native
     validate --> qa["QA README"] --> plans["Writing Test Cases and Plans"]
     plans --> execution["QA Harness Implementation Flow"]
@@ -66,8 +67,10 @@ flowchart TD
   source --> contribute
 
   subgraph governance["Documentation and decisions"]
-    ontology["Documentation Ontology"] --> contracts["Documentation Contracts"] --> raid["RAID Log"]
+    ontology["Documentation Ontology"] --> contracts["Documentation Contracts"]
+    raid["RAID Log"]
   end
+  contracts --> contribute
   raid --> contribute
 ```
 
