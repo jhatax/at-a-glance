@@ -8,7 +8,7 @@ from textwrap import fill
 from typing import Any
 
 from pebbleadapter import PebbleEmulatorConnection
-from qaharnessconfig import THEME_VALUES, PLANS_ROOT
+from qaharnessconfig import PLANS_ROOT, THEME_VALUES
 from qaplangrammar import (
   DiscardedItem,
   MemberDiscard,
@@ -341,7 +341,7 @@ class HealthStep(PlanStep):
 
 
 @dataclass(slots=True)
-class AllForOneStep(PlanStep):
+class AllStep(PlanStep):
   bpm: int
   steps: int
   level: int
@@ -487,7 +487,7 @@ def create_step_for_capability(step_type: str, capture_screen: bool, **kwargs: A
       )
 
     case "all":
-      return AllForOneStep(
+      return AllStep(
         **shared,
         temp=int(required("temp")),
         code=int(required("code")),
