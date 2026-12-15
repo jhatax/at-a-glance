@@ -465,7 +465,7 @@ void test_climate__clock_and_date_draw_from_the_tick_snapshot(
   data.event_context = &tick;
   apply_climate_case_event(&settings, &data);
   cl_assert_equal_s("9:07", time_layer.text);
-  cl_assert_equal_s("MON·14·DEC", date_layer.text);
+  cl_assert_equal_s("Mo·14·Dec", date_layer.text);
 
   local_time.tm_hour = 5;
   local_time.tm_mday = 15;
@@ -474,10 +474,10 @@ void test_climate__clock_and_date_draw_from_the_tick_snapshot(
   const WatchfaceEventData no_tick = {0};
   render_watchface_updates((WFElementUpdateFlag){.raw = WF_SLOT_BIT(SLOT_REPAINT)}, &no_tick);
   cl_assert_equal_s("9:07", time_layer.text);
-  cl_assert_equal_s("MON·14·DEC", date_layer.text);
+  cl_assert_equal_s("Mo·14·Dec", date_layer.text);
 
   data.parsed = WATCHFACE_DATA_TIME_TICK;
   apply_climate_case_event(&settings, &data);
   cl_assert_equal_s("05:07", time_layer.text);
-  cl_assert_equal_s("MON·14·DEC", date_layer.text);
+  cl_assert_equal_s("Mo·14·Dec", date_layer.text);
 }
