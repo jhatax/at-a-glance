@@ -146,7 +146,10 @@ fi
 for suite in $selected_suites; do
   case "$suite" in
     climate)
-      printf '%s\n' src/modules/climate.c src/modules/watchface_runtime_boundary.c \
+      printf '%s\n' src/modules/climate.c src/modules/watchface_chrome.c \
+        src/modules/watchface_dispatcher.c \
+        src/modules/time.c src/modules/date.c \
+        src/modules/watchface_runtime_boundary.c \
         src/modules/settings.c src/modules/layout_architect.c src/modules/layout_stylist.c \
         src/modules/substratum_computations.c
       ;;

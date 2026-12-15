@@ -66,23 +66,20 @@ struct AppTimer {
 static AppTimer timers[16];
 static DictionaryIterator outbox;
 
-void test_pebble_reset(
-    void) {
+void test_pebble_reset() {
   memset(timers, 0, sizeof(timers));
   memset(&test_pebble, 0, sizeof(test_pebble));
   test_pebble.connected = true;
   memset(&outbox, 0, sizeof(outbox));
 }
 
-unsigned test_active_timers(
-    void) {
+unsigned test_active_timers() {
   unsigned active = 0;
   for (size_t i = 0; i < ARRAY_LENGTH(timers); ++i) active += timers[i].active;
   return active;
 }
 
-static AppTimer* next_timer(
-    void) {
+static AppTimer* next_timer() {
   AppTimer* next = NULL;
   for (size_t i = 0; i < ARRAY_LENGTH(timers); ++i) {
     if (timers[i].active && (!next || timers[i].delay < next->delay)) next = &timers[i];
@@ -91,13 +88,9 @@ static AppTimer* next_timer(
   return next;
 }
 
-uint32_t test_next_timer_delay(
-    void) {
-  return next_timer()->delay;
-}
+uint32_t test_next_timer_delay() { return next_timer()->delay; }
 
-void test_fire_timer(
-    void) {
+void test_fire_timer() {
   AppTimer* timer = next_timer();
   test_note("timer fire: delay=%u ms", timer->delay);
   timer->active = false;
@@ -164,17 +157,13 @@ AppMessageResult app_message_outbox_begin(
   return test_pebble.begin_result;
 }
 
-AppMessageResult app_message_outbox_send(
-    void) {
+AppMessageResult app_message_outbox_send() {
   test_note("outbox send: result=%d", test_pebble.send_result);
   ++test_pebble.sends;
   return test_pebble.send_result;
 }
 
-bool connection_service_peek_pebble_app_connection(
-    void) {
-  return test_pebble.connected;
-}
+bool connection_service_peek_pebble_app_connection() { return test_pebble.connected; }
 
 // Persistent storage.
 static struct {
@@ -193,8 +182,7 @@ const uint8_t* test_storage_bytes(
   return storage[key].data;
 }
 
-void test_storage_reset(
-    void) {
+void test_storage_reset() {
   memset(storage, 0, sizeof(storage));
   test_storage_write_calls = test_storage_delete_calls = 0;
   test_storage_read_result = test_storage_write_result = NORMAL_IO;
@@ -258,12 +246,9 @@ status_t persist_delete(
 
 // Watchface recording.
 TestWatchface test_watchface;
-void test_watchface_reset(
-    void) {
-  memset(&test_watchface, 0, sizeof(test_watchface));
-}
-void watchface_action_updates(
-    WatchfaceUpdateMask updates,
+void test_watchface_reset() { memset(&test_watchface, 0, sizeof(test_watchface)); }
+void watchface_dispatch(
+    WFElementUpdateFlag updates,
     const WatchfaceEventData* data) {
   ++test_watchface.dispatches;
   test_watchface.updates = updates;

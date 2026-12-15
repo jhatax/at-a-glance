@@ -1,4 +1,5 @@
 #include "c/ataglance_message_parser.h"
+#include "modules/helper_computations.h"
 #include "test_mocks.h"
 #include "test_runner.h"
 
@@ -90,7 +91,7 @@ void test_parser__weather_location(
   parse_weather_and_location_data(&iter, &data);
   cl_assert_equal_i(expected, data.received);
   cl_assert_equal_i((WATCHFACE_DATA_TEMPERATURE | WATCHFACE_DATA_IS_DAY), data.parsed);
-  cl_assert(data.pin.received);
+  cl_assert(!data.pin.received);
 }
 
 void test_parser__string_boundaries(
@@ -100,7 +101,7 @@ void test_parser__string_boundaries(
   const char* names[] = {
       "",
       "123456789012345678901234567890",
-      "123456789012345678901234567890EXTRA"};
+      "1234567890123456789012345678901234567890EXTRA"};
   for (size_t i = 0; i < ARRAY_LENGTH(names); ++i) {
     test_context("names row=%zu", i);
     iter = (DictionaryIterator){0};
@@ -112,8 +113,12 @@ void test_parser__string_boundaries(
     parse_weather_and_location_data(&iter, &packet.data);
     cl_assert(packet.data.pin.received);
     cl_assert_equal_i(WATCHFACE_DATA_LOCATION, packet.data.parsed);
-    cl_assert(packet.data.pin.name[30] == '\0' && packet.guard == 0xA5);
-    cl_assert(strncmp(packet.data.pin.name, names[i], 30) == 0);
+    const size_t expected_length = HELPER_MIN(strlen(names[i]), sizeof(packet.data.pin.name) - 1);
+    cl_assert_equal_p(
+        &packet.data.pin.name[expected_length],
+        memchr(packet.data.pin.name, '\0', sizeof(packet.data.pin.name)));
+    cl_assert(memcmp(packet.data.pin.name, names[i], expected_length) == 0);
+    cl_assert_equal_i(0xA5, packet.guard);
   }
   char bounded[] = {'L', '?', 'R'};
   cl_assert(tuple_to_string((Tuple*)storage.bytes, &bounded[1], 1));

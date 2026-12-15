@@ -22,12 +22,12 @@ void test_runtime__settings_dispatch(
     void) {
   const struct {
     WatchfaceDataMask field;
-    WatchfaceUpdateMask updates;
+    u_int16_t updates;
   } cases[] = {
-      {WATCHFACE_DATA_TEMP_UNIT, WATCHFACE_UPDATE_TEMP_UNIT},
-      {WATCHFACE_DATA_BATTERY_ORIENTATION, WATCHFACE_UPDATE_BATTERY_ORIENTATION},
+      {WATCHFACE_DATA_TEMP_UNIT, WF_SLOT_BIT(SLOT_TEMP_UNIT)},
+      {WATCHFACE_DATA_BATTERY_ORIENTATION, WF_SLOT_BIT(SLOT_ORIENTATION)},
 #ifdef PBL_HEALTH
-      {WATCHFACE_DATA_STEPS_GOAL, WATCHFACE_UPDATE_HEALTH},
+      {WATCHFACE_DATA_STEPS_GOAL, WF_SLOT_BIT(SLOT_STEPS)},
 #endif
   };
   for (size_t i = 0; i < ARRAY_LENGTH(cases); ++i) {
@@ -42,7 +42,7 @@ void test_runtime__settings_dispatch(
         .steps_goal = 20000};
     watchface_apply_received_data(&data, &settings);
     cl_assert_equal_i(cases[i].field != WATCHFACE_DATA_TEMP_UNIT, data.settings_changed);
-    cl_assert_equal_i(cases[i].updates, test_watchface.updates);
+    cl_assert_equal_i(cases[i].updates, test_watchface.updates.raw);
     cl_assert_equal_i(1, test_watchface.dispatches);
     if (cases[i].field == WATCHFACE_DATA_TEMP_UNIT)
       cl_assert_equal_i(TEMP_UNIT_C, settings.temp_unit);
@@ -55,7 +55,7 @@ void test_runtime__settings_dispatch(
     test_watchface_reset();
     data.settings_changed = false;
     watchface_apply_received_data(&data, &settings);
-    cl_assert(!data.settings_changed && test_watchface.updates == WATCHFACE_UPDATE_NONE);
+    cl_assert(!data.settings_changed && test_watchface.updates.raw == 0);
   }
 }
 
@@ -73,13 +73,13 @@ void test_runtime__combined_repaint_dispatch(
   cl_assert(data.settings_changed && settings.theme == THEME_W_ON_B);
   cl_assert_equal_i(1, test_watchface.dispatches);
   cl_assert_equal_i(
-      WATCHFACE_REPAINT | WATCHFACE_UPDATE_TEMP_UNIT | WATCHFACE_UPDATE_TIME |
-          WATCHFACE_UPDATE_BATTERY_ORIENTATION,
-      test_watchface.updates);
+      WF_SLOT_BIT(SLOT_REPAINT) | WF_SLOT_BIT(SLOT_TEMP_UNIT) | WF_SLOT_BIT(SLOT_TIME) |
+          WF_SLOT_BIT(SLOT_ORIENTATION),
+      test_watchface.updates.raw);
   test_watchface_reset();
   data = (WatchfaceEventData){.parsed = WATCHFACE_DATA_THEME, .theme = THEME_W_ON_B};
   watchface_apply_received_data(&data, &settings);
-  cl_assert(!data.settings_changed && test_watchface.updates == WATCHFACE_UPDATE_NONE);
+  cl_assert(!data.settings_changed && test_watchface.updates.raw == 0);
 }
 
 void test_runtime__rejected_settings(
@@ -103,7 +103,7 @@ void test_runtime__rejected_settings(
         .steps_goal = 0};
     watchface_apply_received_data(&data, &settings);
     cl_assert(memcmp(&settings, before, sizeof(before)) == 0);
-    cl_assert(!data.settings_changed && test_watchface.updates == WATCHFACE_UPDATE_NONE);
+    cl_assert(!data.settings_changed && test_watchface.updates.raw == 0);
   }
 }
 
@@ -129,7 +129,7 @@ void test_runtime__climate_completeness(
         .weather_condition = 63,
         .is_day = 0};
     watchface_apply_received_data(&data, &settings);
-    cl_assert_equal_i(WATCHFACE_UPDATE_CLIMATE, test_watchface.updates);
+    cl_assert_equal_i(WF_SLOT_BIT(SLOT_CLIMATE), test_watchface.updates.raw);
     cl_assert(test_watchface.dispatches == 1 && !data.settings_changed);
     cl_assert(data.current_climate.received && data.current_climate.complete == (combination == 7));
     if (combination == 7) {
@@ -144,7 +144,7 @@ void test_runtime__climate_completeness(
     WatchfaceEventData data = {.received = parts[i], .parsed = parts[i]};
     watchface_apply_received_data(&data, &settings);
     cl_assert(data.current_climate.received && !data.current_climate.complete);
-    cl_assert_equal_i(WATCHFACE_UPDATE_CLIMATE, test_watchface.updates);
+    cl_assert_equal_i(WF_SLOT_BIT(SLOT_CLIMATE), test_watchface.updates.raw);
   }
 }
 
@@ -152,14 +152,14 @@ void test_runtime__service_dispatch(
     void) {
   const struct {
     WatchfaceDataMask field;
-    WatchfaceUpdateMask update;
+    uint16_t update;
   } cases[] = {
-      {WATCHFACE_DATA_TIME_TICK, WATCHFACE_UPDATE_TIME},
-      {WATCHFACE_DATA_DATE_TICK, WATCHFACE_UPDATE_DATE},
-      {WATCHFACE_DATA_BATTERY_EVENT, WATCHFACE_UPDATE_BATTERY},
-      {WATCHFACE_DATA_BLUETOOTH, WATCHFACE_UPDATE_BLUETOOTH},
+      {WATCHFACE_DATA_TIME_TICK, WF_SLOT_BIT(SLOT_TIME)},
+      {WATCHFACE_DATA_DATE_TICK, WF_SLOT_BIT(SLOT_DATE)},
+      {WATCHFACE_DATA_BATTERY_EVENT, WF_SLOT_BIT(SLOT_BATTERY)},
+      {WATCHFACE_DATA_BLUETOOTH, WF_SLOT_BIT(SLOT_BLUETOOTH)},
 #ifdef PBL_HEALTH
-      {WATCHFACE_DATA_HEALTH_EVENT, WATCHFACE_UPDATE_HEALTH},
+      {WATCHFACE_DATA_HEALTH_EVENT, WF_SLOT_BIT(SLOT_BPM) | WF_SLOT_BIT(SLOT_STEPS)},
 #endif
   };
   WatchfaceSettings settings = default_settings();
@@ -168,33 +168,61 @@ void test_runtime__service_dispatch(
     test_watchface_reset();
     WatchfaceEventData data = {.received = cases[i].field};
     watchface_apply_received_data(&data, &settings);
-    cl_assert_equal_i(WATCHFACE_UPDATE_NONE, test_watchface.updates);
+    cl_assert_equal_i(0, test_watchface.updates.raw);
     data.parsed = cases[i].field;
     watchface_apply_received_data(&data, &settings);
-    cl_assert_equal_i(cases[i].update, test_watchface.updates);
+    cl_assert_equal_i(cases[i].update, test_watchface.updates.raw);
   }
   test_watchface_reset();
   WatchfaceEventData location = {.received = WATCHFACE_DATA_LOCATION};
   watchface_apply_received_data(&location, &settings);
-  cl_assert_equal_i(WATCHFACE_UPDATE_LOCATION, test_watchface.updates);
+  cl_assert_equal_i(WF_SLOT_BIT(SLOT_LOCATION), test_watchface.updates.raw);
   cl_assert(!location.settings_changed);
   test_watchface_reset();
   WatchfaceEventData combined = {.received = WATCHFACE_DATA_LOCATION};
-  WatchfaceUpdateMask expected = WATCHFACE_UPDATE_LOCATION;
+  uint16_t expected = WF_SLOT_BIT(SLOT_LOCATION);
   for (size_t i = 0; i < ARRAY_LENGTH(cases); ++i) {
     test_context("cases row=%zu", i);
     combined.parsed |= cases[i].field;
     expected |= cases[i].update;
   }
   watchface_apply_received_data(&combined, &settings);
-  cl_assert(test_watchface.dispatches == 1 && test_watchface.updates == expected);
+  cl_assert(test_watchface.dispatches == 1 && test_watchface.updates.raw == expected);
   test_watchface_reset();
   WatchfaceEventData empty = {0};
   watchface_apply_received_data(&empty, &settings);
   watchface_apply_received_data(NULL, &settings);
   watchface_apply_received_data(&empty, NULL);
   cl_assert_equal_i(1, test_watchface.dispatches);
-  cl_assert_equal_i(WATCHFACE_UPDATE_NONE, test_watchface.updates);
+  cl_assert_equal_i(0, test_watchface.updates.raw);
+}
+
+void test_runtime__health_event_dispatch(
+    void) {
+#ifdef PBL_HEALTH
+  struct {
+    HealthEventType event;
+    uint16_t updates;
+  } cases[] = {
+      {HealthEventSignificantUpdate, WF_SLOT_BIT(SLOT_BPM) | WF_SLOT_BIT(SLOT_STEPS)},
+      {HealthEventHeartRateUpdate, WF_SLOT_BIT(SLOT_BPM)},
+      {HealthEventMovementUpdate, WF_SLOT_BIT(SLOT_STEPS)},
+      {HealthEventSleepUpdate, 0},
+      {HealthEventMetricAlert, 0},
+      {HealthEventHRVUpdate, 0}};
+  WatchfaceSettings settings = default_settings();
+  for (size_t i = 0; i < ARRAY_LENGTH(cases); ++i) {
+    test_context("health event=%d", cases[i].event);
+    test_watchface_reset();
+    WatchfaceEventData data = {
+        .parsed = WATCHFACE_DATA_HEALTH_EVENT,
+        .event_context = &cases[i].event};
+    watchface_apply_received_data(&data, &settings);
+    cl_assert_equal_i(cases[i].updates, test_watchface.updates.raw);
+  }
+#else
+  test_skip("requires PBL_HEALTH");
+#endif
 }
 
 void test_runtime__health_overrides(
@@ -208,11 +236,21 @@ void test_runtime__health_overrides(
       .oneshot_steps = 12345};
   watchface_apply_received_data(&data, &settings);
   cl_assert(!test_watchface.bpm_calls && !test_watchface.steps_calls);
-  data.parsed = data.received;
+  data.parsed = WATCHFACE_DATA_ONESHOT_BPM;
   watchface_apply_received_data(&data, &settings);
-  cl_assert(test_watchface.bpm_calls == 1 && test_watchface.bpm == 72);
-  cl_assert(test_watchface.steps_calls == 1 && test_watchface.steps == 12345);
-  cl_assert(test_watchface.updates == WATCHFACE_UPDATE_HEALTH && !data.settings_changed);
+  cl_assert(
+      test_watchface.bpm_calls == 1 && test_watchface.bpm == 72 && !test_watchface.steps_calls);
+  cl_assert_equal_i(WF_SLOT_BIT(SLOT_BPM), test_watchface.updates.raw);
+  cl_assert(!data.settings_changed);
+
+  test_watchface_reset();
+  data.parsed = WATCHFACE_DATA_ONESHOT_STEPS;
+  watchface_apply_received_data(&data, &settings);
+  cl_assert(
+      test_watchface.steps_calls == 1 && test_watchface.steps == 12345 &&
+      !test_watchface.bpm_calls);
+  cl_assert_equal_i(WF_SLOT_BIT(SLOT_STEPS), test_watchface.updates.raw);
+  cl_assert(!data.settings_changed);
 #else
   test_skip("requires PBL_HEALTH");
 #endif

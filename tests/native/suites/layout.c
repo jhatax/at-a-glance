@@ -199,7 +199,6 @@ static int check_surface(
       {"climate.icon", &surface->climate.icon, CONTENT_FRAME},
       {"climate.text", &surface->climate.text.frame, CONTENT_FRAME},
       {"battery.track", &surface->battery.track, battery_shape},
-      {"battery.fill", &surface->battery.fill, battery_shape},
       {"battery.bolt", &surface->battery.bolt, CONTENT_FRAME},
       {"bluetooth", &surface->bt_icon, CONTENT_FRAME},
       {"horizontal_rule", &surface->horiz_rule, CONTENT_RECTANGLE},
@@ -246,7 +245,6 @@ static int check_surface(
         PBL_DISPLAY_HEIGHT);
   }
   fflush(stdout);
-  cl_check_(contains(&surface->battery.track, &surface->battery.fill), "battery fill containment");
   cl_check_(
       surface->climate.icon.origin.x + surface->climate.icon.size.w <=
           surface->climate.text.frame.origin.x,
@@ -305,7 +303,7 @@ void test_layout__containment_rules(
 void test_layout__screen_bounds(
     void) {
   cl_assert(!layout_watchface_prepare(PBL_DISPLAY_WIDTH, PBL_DISPLAY_HEIGHT, false, NULL));
-  relayout_battery_bolt_bticon(NULL);
+  relayout_battery(NULL);
   int violations = 0;
   for (int vertical = 0; vertical <= 1; ++vertical) {
     test_context("battery orientation=%s", vertical ? "vertical" : "horizontal");
@@ -327,11 +325,11 @@ void test_layout__orientation_round_trip(
   cl_assert(layout_watchface_prepare(PBL_DISPLAY_WIDTH, PBL_DISPLAY_HEIGHT, false, &initial));
   changed = initial;
   changed.battery.is_vertical = true;
-  relayout_battery_bolt_bticon(&changed);
+  relayout_battery(&changed);
   cl_assert(layout_watchface_prepare(PBL_DISPLAY_WIDTH, PBL_DISPLAY_HEIGHT, true, &prepared));
   cl_assert(memcmp(&changed, &prepared, sizeof(changed)) == 0);
   changed.battery.is_vertical = false;
-  relayout_battery_bolt_bticon(&changed);
+  relayout_battery(&changed);
   cl_assert(memcmp(&changed, &initial, sizeof(changed)) == 0);
 }
 

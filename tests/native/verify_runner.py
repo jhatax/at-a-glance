@@ -203,7 +203,7 @@ void test_comms__runner_final_probe(void) { cl_assert(1); }
           names = {row[0] for row in rows}
           expected_names = {
             "time", "date", "location", "climate.icon", "climate.text", "battery.track",
-            "battery.fill", "battery.bolt", "bluetooth", "horizontal_rule"
+            "battery.bolt", "bluetooth", "horizontal_rule"
           }
           if variant == "health":
             expected_names.update(

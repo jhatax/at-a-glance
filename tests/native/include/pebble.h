@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 typedef struct {
   uint8_t argb;
@@ -150,13 +151,30 @@ typedef void (*LayerUpdateProc)(
     Layer* layer,
     GContext* ctx);
 typedef enum { GCornerNone } GCornerMask;
+typedef enum { GCompOpSet } GCompOp;
 void text_layer_destroy(TextLayer* layer);
+Layer* layer_create(GRect frame);
+void layer_set_update_proc(
+    Layer* layer,
+    LayerUpdateProc update_proc);
+void layer_add_child(
+    Layer* parent,
+    Layer* child);
+void layer_set_hidden(
+    Layer* layer,
+    bool hidden);
+void layer_set_frame(
+    Layer* layer,
+    GRect frame);
 void layer_destroy(Layer* layer);
 void layer_mark_dirty(Layer* layer);
 GRect layer_get_bounds(Layer* layer);
 void graphics_context_set_fill_color(
     GContext* ctx,
     GColor color);
+void graphics_context_set_compositing_mode(
+    GContext* ctx,
+    GCompOp mode);
 void graphics_fill_rect(
     GContext* ctx,
     GRect rect,
@@ -210,12 +228,32 @@ AppMessageResult app_message_open(
 AppMessageResult app_message_outbox_begin(DictionaryIterator** iterator);
 AppMessageResult app_message_outbox_send(void);
 bool connection_service_peek_pebble_app_connection(void);
+bool clock_is_24h_style(void);
+void vibes_double_pulse(void);
+
+typedef struct {
+  uint8_t charge_percent;
+  bool is_charging;
+  bool is_plugged;
+} BatteryChargeState;
+
+#ifdef PBL_HEALTH
+typedef enum {
+  HealthEventSignificantUpdate,
+  HealthEventHeartRateUpdate,
+  HealthEventMovementUpdate,
+  HealthEventSleepUpdate,
+  HealthEventMetricAlert,
+  HealthEventHRVUpdate,
+} HealthEventType;
+#endif
 
 typedef void* GFont;
 typedef uint32_t ResHandle;
 
 #define FONT_KEY_BITHAM_42_MEDIUM_NUMBERS "RESOURCE_ID_FONT_BITHAM_42_MEDIUM_NUMBERS"
 #define FONT_KEY_GOTHIC_14 "RESOURCE_ID_FONT_GOTHIC_14"
+#define FONT_KEY_GOTHIC_14_BOLD "RESOURCE_ID_FONT_GOTHIC_14_BOLD"
 #define FONT_KEY_GOTHIC_18 "RESOURCE_ID_FONT_GOTHIC_18"
 #define FONT_KEY_GOTHIC_18_BOLD "RESOURCE_ID_FONT_GOTHIC_18_BOLD"
 #define FONT_KEY_GOTHIC_24_BOLD "RESOURCE_ID_FONT_GOTHIC_24_BOLD"
@@ -223,14 +261,16 @@ typedef uint32_t ResHandle;
 #define FONT_KEY_LECO_60_NUMBERS_AM_PM "RESOURCE_ID_FONT_LECO_60_NUMBERS_AM_PM"
 
 enum {
-  RESOURCE_ID_FONT_CABIN_MEDIUM_42 = 1,
-  RESOURCE_ID_FONT_CABIN_MEDIUM_58,
-  RESOURCE_ID_FONT_CABIN_MEDIUM_70,
-  RESOURCE_ID_FONT_DATE_TEXT_15,
-  RESOURCE_ID_FONT_DATE_TEXT_20,
-  RESOURCE_ID_FONT_LOCATION_17,
+  RESOURCE_ID_FONT_CABIN_MEDIUM_48 = 1,
+  RESOURCE_ID_FONT_CABIN_MEDIUM_64,
+  RESOURCE_ID_FONT_CABIN_MEDIUM_72,
+  RESOURCE_ID_FONT_TEXT_14,
+  RESOURCE_ID_FONT_TEXT_18,
+  RESOURCE_ID_BT,
 };
 
+GBitmap* gbitmap_create_with_resource(uint32_t resource_id);
+void gbitmap_destroy(GBitmap* bitmap);
 GFont fonts_get_system_font(const char* font_key);
 ResHandle resource_get_handle(uint32_t resource_id);
 GFont fonts_load_custom_font(ResHandle handle);

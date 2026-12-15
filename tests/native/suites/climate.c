@@ -2,19 +2,31 @@
 
 #include "climate_pebble.h"
 #include "modules/climate_glyphs.h"
+#include "modules/helper.h"
 #include "modules/settings.h"
 #include "modules/substratum_renderer.h"
 #include "test_mocks.h"
 #include "test_runner.h"
 
 // Use the real visual dispatch without replacing the runtime suite's recording mock.
-#define watchface_action_updates render_watchface_updates
+#define watchface_dispatch render_watchface_updates
 #include "../../../src/modules/watchface.c"
-#undef watchface_action_updates
+#undef watchface_dispatch
 
 // Suite: displayed climate text and palette.
 struct Layer {
-  bool unused;
+  GRect frame;
+  bool hidden;
+  bool dirty;
+  LayerUpdateProc update_proc;
+};
+
+struct GBitmap {
+  bool allocated;
+};
+
+struct GContext {
+  GColor fill_color;
 };
 
 struct Window {
@@ -23,18 +35,29 @@ struct Window {
 
 struct TextLayer {
   char text[32];
+  GColor color;
 };
 
 static const WatchfaceTextSubstratum temperature_text;
 static const WatchfaceTextSubstratum location_text;
+static const WatchfaceTextSubstratum time_text;
+static const WatchfaceTextSubstratum date_text;
 static TextLayer temperature_layer;
 static TextLayer location_layer;
+static TextLayer time_layer;
+static TextLayer date_layer;
+static Layer rule_layer;
+static Layer bt_layer;
+static GBitmap bt_bitmap;
+static unsigned int disconnect_pulses;
 static Window window;
 
-// Clar lifecycle: cleanup releases the climate module's layers after the case.
 void test_climate__cleanup(
     void) {
   climate_module_destroy();
+  watchface_chrome_destroy();
+  time_module_destroy();
+  date_module_destroy();
 }
 
 // Capture text at the renderer boundary. The weather icon is optional.
@@ -44,6 +67,8 @@ TextLayer* substratum_renderer_create_text_layer(
     GFont font) {
   if (text == &temperature_text) return &temperature_layer;
   if (text == &location_text) return &location_layer;
+  if (text == &time_text) return &time_layer;
+  if (text == &date_text) return &date_layer;
   return NULL;
 }
 
@@ -52,6 +77,7 @@ void substratum_renderer_update_text_layer(
     const char* text,
     GColor text_color) {
   snprintf(layer->text, sizeof(layer->text), "%s", text);
+  layer->color = text_color;
 }
 
 void text_layer_destroy(
@@ -63,20 +89,71 @@ Layer* substratum_renderer_create_icon_layer(
     Layer* parent,
     const WatchfaceFrame* icon,
     LayerUpdateProc update_proc) {
-  return NULL;
+  if (icon != &s_surface.bt_icon) {
+    return NULL;
+  }
+  bt_layer = (Layer){.frame = *icon, .update_proc = update_proc};
+  return &bt_layer;
 }
 
+GBitmap* gbitmap_create_with_resource(
+    uint32_t resource_id) {
+  cl_assert_equal_i(RESOURCE_ID_BT, resource_id);
+  bt_bitmap.allocated = true;
+  return &bt_bitmap;
+}
+void gbitmap_destroy(
+    GBitmap* bitmap) {
+  bitmap->allocated = false;
+}
+bool helper_replace_color_in_bitmap(
+    GBitmap* bmp,
+    GColor old_color,
+    GColor new_color) {
+  return true;
+}
+void graphics_context_set_compositing_mode(
+    GContext* ctx,
+    GCompOp mode) {}
+void substratum_renderer_draw_bitmap_in_rect(
+    GContext* ctx,
+    const GBitmap* bmp,
+    const GRect* frame,
+    GColor foreground) {}
+void substratum_renderer_mark_info_outofrange(
+    GContext* ctx,
+    const GRect* frame,
+    GColor color,
+    GColor background) {}
+
+Layer* layer_create(
+    GRect frame) {
+  rule_layer = (Layer){.frame = frame};
+  return &rule_layer;
+}
+void layer_set_update_proc(
+    Layer* layer,
+    LayerUpdateProc update_proc) {
+  layer->update_proc = update_proc;
+}
+void layer_add_child(
+    Layer* parent,
+    Layer* child) {}
 void layer_destroy(
     Layer* layer) {}
 void layer_mark_dirty(
-    Layer* layer) {}
+    Layer* layer) {
+  layer->dirty = true;
+}
 GRect layer_get_bounds(
     Layer* layer) {
-  return (GRect){0};
+  return GRect(0, 0, layer->frame.size.w, layer->frame.size.h);
 }
 void graphics_context_set_fill_color(
     GContext* ctx,
-    GColor color) {}
+    GColor color) {
+  ctx->fill_color = color;
+}
 void graphics_fill_rect(
     GContext* ctx,
     GRect rect,
@@ -99,25 +176,32 @@ void window_set_background_color(
 
 void layer_set_hidden(
     Layer* layer,
-    bool hidden) {}
+    bool hidden) {
+  layer->hidden = hidden;
+}
 void layer_set_frame(
     Layer* layer,
-    GRect frame) {}
+    GRect frame) {
+  layer->frame = frame;
+}
 bool clock_is_24h_style(
     void) {
   return true;
 }
 void vibes_double_pulse(
-    void) {}
-void date_module_refresh(
-    const ColorPalette* palette) {}
-void time_module_refresh(
+    void) {
+  ++disconnect_pulses;
+}
+GColor substratum_renderer_color_for_role(
     const ColorPalette* palette,
-    bool is_24_h) {}
+    WatchfaceColorRole role) {
+  return palette->primary_text;
+}
+void battery_module_update(
+    const BatteryChargeState* state) {}
 void battery_module_refresh(
     const ColorPalette* palette,
-    WatchfaceBatteryStratum* battery,
-    void* battery_state) {}
+    const WatchfaceBatteryStratum* battery) {}
 #ifdef PBL_HEALTH
 void bpm_module_refresh(
     const ColorPalette* palette) {}
@@ -140,14 +224,8 @@ static void show_night_reading(
   static char font_token;
   s_wf_window = &window;
   s_wf_settings = settings;
-  s_strata_created_mask = CLIMATE_STRATUM_MASK;
-  cl_assert(climate_module_create(
-      &root,
-      &temperature_text,
-      &location_text,
-      NULL,
-      &font_token,
-      &font_token));
+  s_created.raw = MUST_HAVE_SLOTS;
+  cl_assert(climate_module_create(&root, &temperature_text, NULL, &font_token));
   SupportedTheme theme = settings->theme;
   watchface_load_and_apply_palette(is_theme_mixed(theme) ? theme & LIGHT_THEME_MASK : theme);
 
@@ -169,13 +247,7 @@ void test_climate__celsius_display_rounding(
     void) {
   Layer root = {0};
   char font_token = 0;
-  cl_assert(climate_module_create(
-      &root,
-      &temperature_text,
-      &location_text,
-      NULL,
-      &font_token,
-      &font_token));
+  cl_assert(climate_module_create(&root, &temperature_text, NULL, &font_token));
 
   const ColorPalette palette = {.background = GColorBlack, .primary_text = GColorWhite};
   ClimateUpdate weather = {
@@ -225,4 +297,187 @@ void test_climate__unit_only_save_preserves_night_reading(
   cl_assert_equal_s("27°C", temperature_layer.text);
   cl_assert(!climate_module_get_is_day());
   cl_assert_equal_i(GColorBlack.argb, window.background.argb);
+}
+
+void test_climate__location_survives_palette_repaint_and_clears_on_empty_input(
+    void) {
+  Layer root = {0};
+  char font_token = 0;
+  WatchfaceSettings settings = {.theme = THEME_B_ON_W};
+  s_wf_window = &window;
+  s_wf_settings = &settings;
+  s_created.raw = MUST_HAVE_SLOTS;
+  cl_assert(watchface_chrome_create_location(&root, &location_text, &font_token));
+  watchface_load_and_apply_palette(settings.theme);
+
+  WatchfaceEventData location = {
+      .received = WATCHFACE_DATA_LOCATION,
+      .parsed = WATCHFACE_DATA_LOCATION,
+      .pin = {.name = "OAKLAND", .received = true}};
+  apply_climate_case_event(&settings, &location);
+  cl_assert_equal_s("OAKLAND", location_layer.text);
+  cl_assert_equal_i(GColorBlack.argb, location_layer.color.argb);
+
+  WatchfaceEventData theme = {
+      .received = WATCHFACE_DATA_THEME,
+      .parsed = WATCHFACE_DATA_THEME,
+      .theme = THEME_W_ON_B};
+  apply_climate_case_event(&settings, &theme);
+  cl_assert_equal_s("OAKLAND", location_layer.text);
+  cl_assert_equal_i(GColorWhite.argb, location_layer.color.argb);
+
+  location.pin.name[0] = '\0';
+  apply_climate_case_event(&settings, &location);
+  cl_assert_equal_s(WATCHFACE_OUTOFRANGE_TEXT, location_layer.text);
+  cl_assert_equal_i(s_surface.style.palette->outofrange_text.argb, location_layer.color.argb);
+
+  snprintf(location.pin.name, sizeof(location.pin.name), "%s", "--- CODEX BE BETTER");
+  apply_climate_case_event(&settings, &location);
+  cl_assert_equal_s("--- CODEX BE BETTER", location_layer.text);
+  cl_assert_equal_i(s_surface.style.palette->primary_text.argb, location_layer.color.argb);
+
+  snprintf(location.pin.name, sizeof(location.pin.name), "%s", "--");
+  apply_climate_case_event(&settings, &location);
+  cl_assert_equal_s("--", location_layer.text);
+  cl_assert_equal_i(s_surface.style.palette->primary_text.argb, location_layer.color.argb);
+
+  snprintf(location.pin.name, sizeof(location.pin.name), "%s", WATCHFACE_OUTOFRANGE_TEXT);
+  apply_climate_case_event(&settings, &location);
+  cl_assert_equal_s(WATCHFACE_OUTOFRANGE_TEXT, location_layer.text);
+  cl_assert_equal_i(s_surface.style.palette->outofrange_text.argb, location_layer.color.argb);
+
+  snprintf(location.pin.name, sizeof(location.pin.name), "%s", "OAKLAND");
+  apply_climate_case_event(&settings, &location);
+  watchface_chrome_destroy();
+  watchface_load_and_apply_palette(settings.theme);
+  cl_assert(watchface_chrome_create_location(&root, &location_text, &font_token));
+  watchface_chrome_refresh_location();
+  cl_assert_equal_s(WATCHFACE_OUTOFRANGE_TEXT, location_layer.text);
+  cl_assert_equal_i(s_surface.style.palette->outofrange_text.argb, location_layer.color.argb);
+}
+
+void test_climate__horizontal_rule_uses_orientation_and_palette(
+    void) {
+  Layer root = {0};
+  WatchfaceSettings settings = {.theme = THEME_B_ON_W};
+  const WatchfaceFrame frame = GRect(15, 30, 100, 1);
+  const WatchfaceEventData data = {0};
+  GContext ctx = {0};
+
+  s_wf_window = &window;
+  s_wf_settings = &settings;
+  s_created.raw = MUST_HAVE_SLOTS;
+  cl_assert(watchface_chrome_create_horiz_rule(&root, &frame));
+  cl_assert(rule_layer.hidden);
+  watchface_load_and_apply_palette(settings.theme);
+
+  s_surface.battery.is_vertical = true;
+  const WFElementUpdateFlag rule_refresh = {.raw = WF_SLOT_BIT(SLOT_HORIZ_RULE)};
+  render_watchface_updates(rule_refresh, &data);
+  cl_assert(!rule_layer.hidden);
+  cl_assert(rule_layer.update_proc);
+  rule_layer.update_proc(&rule_layer, &ctx);
+  cl_assert_equal_i(GColorBlack.argb, ctx.fill_color.argb);
+
+  settings.theme = THEME_W_ON_B;
+  const WFElementUpdateFlag repaint = {.raw = WF_SLOT_BIT(SLOT_REPAINT)};
+  render_watchface_updates(repaint, &data);
+  cl_assert(!rule_layer.hidden);
+  rule_layer.update_proc(&rule_layer, &ctx);
+  cl_assert_equal_i(GColorWhite.argb, ctx.fill_color.argb);
+
+  s_surface.battery.is_vertical = false;
+  render_watchface_updates(rule_refresh, &data);
+  cl_assert(rule_layer.hidden);
+}
+
+void test_climate__bluetooth_repaint_does_not_replay_disconnect(
+    void) {
+  Layer root = {0};
+  WatchfaceSettings settings = {.theme = THEME_B_ON_W};
+  bool connected = false;
+  const WatchfaceEventData data = {.event_context = &connected};
+  s_wf_window = &window;
+  s_wf_settings = &settings;
+  s_created.raw = MUST_HAVE_SLOTS;
+  WF_SET(s_created, SLOT_BLUETOOTH);
+  s_surface.bt_icon = GRect(20, 30, 12, 12);
+  cl_assert(watchface_chrome_create_bt(&root, &s_surface.bt_icon));
+  cl_assert(bt_layer.hidden);
+  watchface_load_and_apply_palette(settings.theme);
+
+  test_pebble.connected = true;
+  WFElementUpdateFlag connection = {.raw = WF_SLOT_BIT(SLOT_BLUETOOTH)};
+  const WFElementUpdateFlag repaint = {.raw = WF_SLOT_BIT(SLOT_REPAINT)};
+  WF_CLEAR(s_created, SLOT_LOCATION);
+  render_watchface_updates(connection, &data);
+  cl_assert(bt_layer.hidden);
+  cl_assert_equal_i(0, disconnect_pulses);
+
+  WF_SET(s_created, SLOT_LOCATION);
+  render_watchface_updates(connection, &data);
+  cl_assert(!bt_layer.hidden);
+  cl_assert(bt_layer.dirty);
+  cl_assert_equal_i(1, disconnect_pulses);
+
+  settings.theme = THEME_W_ON_B;
+  bt_layer.dirty = false;
+  render_watchface_updates(repaint, &data);
+  cl_assert(!bt_layer.hidden);
+  cl_assert(bt_layer.dirty);
+  cl_assert_equal_i(1, disconnect_pulses);
+
+  connected = true;
+  test_pebble.connected = false;
+  render_watchface_updates(repaint, &data);
+  cl_assert(!bt_layer.hidden);
+  cl_assert_equal_i(20, bt_layer.frame.origin.x);
+  cl_assert_equal_i(1, disconnect_pulses);
+
+  WF_SET(connection, SLOT_REPAINT);
+  render_watchface_updates(connection, &data);
+  cl_assert(bt_layer.hidden);
+  cl_assert_equal_i(1, disconnect_pulses);
+
+  watchface_chrome_destroy();
+  cl_assert(!bt_bitmap.allocated);
+}
+
+void test_climate__clock_and_date_draw_from_the_tick_snapshot(
+    void) {
+  Layer root = {0};
+  char font_token = 0;
+  WatchfaceSettings settings = {.theme = THEME_B_ON_W};
+  s_wf_window = &window;
+  s_wf_settings = &settings;
+  s_created.raw = MUST_HAVE_SLOTS;
+  cl_assert(time_module_create(&root, &time_text, &font_token));
+  cl_assert(date_module_create(&root, &date_text, &font_token));
+  watchface_load_and_apply_palette(settings.theme);
+
+  WatchfaceEventData data = {.parsed = WATCHFACE_DATA_TIME_TICK | WATCHFACE_DATA_DATE_TICK};
+  apply_climate_case_event(&settings, &data);
+  cl_assert(strchr(time_layer.text, ':'));
+  cl_assert(date_layer.text[0] != '\0');
+
+  struct tm local_time = {.tm_hour = 21, .tm_min = 7, .tm_wday = 1, .tm_mday = 14, .tm_mon = 11};
+  WatchfaceTickData tick = {.local_time = &local_time, .is_24h = false};
+  data.event_context = &tick;
+  apply_climate_case_event(&settings, &data);
+  cl_assert_equal_s("9:07", time_layer.text);
+  cl_assert_equal_s("MON·14·DEC", date_layer.text);
+
+  local_time.tm_hour = 5;
+  local_time.tm_mday = 15;
+  tick.is_24h = true;
+  settings.theme = THEME_W_ON_B;
+  const WatchfaceEventData no_tick = {0};
+  render_watchface_updates((WFElementUpdateFlag){.raw = WF_SLOT_BIT(SLOT_REPAINT)}, &no_tick);
+  cl_assert_equal_s("9:07", time_layer.text);
+  cl_assert_equal_s("MON·14·DEC", date_layer.text);
+
+  data.parsed = WATCHFACE_DATA_TIME_TICK;
+  apply_climate_case_event(&settings, &data);
+  cl_assert_equal_s("05:07", time_layer.text);
+  cl_assert_equal_s("MON·14·DEC", date_layer.text);
 }
