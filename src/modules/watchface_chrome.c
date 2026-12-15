@@ -117,7 +117,6 @@ static void bt_icon_draw(
       s_bt_icon,
       &bounds,
       s_watchface_palette->primary_text);
-  substratum_renderer_mark_info_outofrange(ctx, &bounds, icon_color, background);
 }
 
 bool watchface_chrome_create_bt(
