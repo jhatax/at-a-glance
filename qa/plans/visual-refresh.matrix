@@ -1,7 +1,7 @@
 PREAMBLE
   SCREENSHOTS yes
-  EMULATORS emery chalk flint
-  THEMES white black
+  EMULATORS emery chalk basalt flint
+  THEMES white-black celeste-oxford celeste-black white-oxford
 END
 
 STEPS
