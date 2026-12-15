@@ -88,25 +88,23 @@ static void architect_calculate_health_layout(
 }
 #endif
 
-static void place_battery_bar_vertically(
+static inline void place_battery_bar_vertically(
     WatchfaceSurface* surface) {
   int16_t face_width = surface->face_width;
   int16_t face_height = surface->face_height;
 
 #ifdef PBL_RECT
-  int16_t module_x = 0;
-  int16_t module_y = 0;
   // Inset the x-coordinate by icon_text_gap which is equal to or greater than the gap
   // recommended by Pebble for x-margin
-  face_width -= ICON_TEXT_GAP;
   // The battery bar is on the right, so the X calculation is easy
   // All modules calculate their X coordinate relative to this first value
   // Don't reset it without understand consequences
   // All icons sit right below time to the left of the battery bar
   // And to the left of the battery bar
-  module_x = face_width - (BATTERY_TRACK_HEIGHT);
-  int16_t module_h = HELPER_SCALE_ROUND(face_height, BATTERY_BAR_SIZE_PERCENT, 100);
-  module_y = HELPER_ROUND_UP((face_height - module_h), 2);
+  face_width -= ICON_TEXT_GAP;
+  const int16_t module_x = face_width - (BATTERY_TRACK_HEIGHT);
+  const int16_t module_h = HELPER_SCALE_ROUND(face_height, BATTERY_BAR_SIZE_PERCENT, 100);
+  const int16_t module_y = HELPER_ROUND_UP((face_height - module_h), 2);
   surface->battery.track = GRect(module_x, module_y, BATTERY_TRACK_HEIGHT, module_h);
 #else
   face_width -= (ICON_TEXT_GAP << 1);   // inset by icon_text_gap: left and right
