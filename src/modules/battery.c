@@ -88,7 +88,7 @@ static void battery_bolt_update_proc(
 
 #ifdef PBL_ROUND
 static const int16_t pie_slice = HELPER_SCALE_ROUND(BATTERY_BAR_SIZE_PERCENT, 180, 100);
-static const uint16_t deg_offset = (180 - pie_slice) >> 1;
+static const uint16_t deg_offset = HELPER_ROUND_UP((180 - pie_slice), 2);
 static const uint16_t bottom = 180 - deg_offset;
 
 static void update_round_vertical_track_fill(
