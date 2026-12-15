@@ -119,8 +119,7 @@ void watchface_refresh(
     WFElementCreationFlag created,
     const WatchfaceSurface* surface,
     const WatchfaceSettings* settings) {
-  s_refresh_view.surface = surface;
-  s_refresh_view.settings = settings;
+  s_refresh_view = (WatchfaceView){.surface = surface, .settings = settings};
   updates.raw &= created.raw;
   for (UpdateSlotId slot = SLOT_TIME; slot < SLOT_COUNT; ++slot) {
     if (WF_TEST(updates, slot)) {
