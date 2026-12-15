@@ -20,8 +20,8 @@ enum {
 
 // Layout placement based on full or compact characterization
 enum {
-  X_MARGIN = 6,
-  Y_MARGIN = 6,
+  X_MARGIN = FULL_OR_COMPACT(6, 4),
+  Y_MARGIN = FULL_OR_COMPACT(6, 4),
   TIME_Y_PERCENT = 19,
 #if defined(PBL_PLATFORM_GABBRO)
   TIME_TEXT_HEIGHT = 72,
