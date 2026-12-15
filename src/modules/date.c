@@ -5,7 +5,6 @@
 #define MAX_STR_LEN 18
 static char s_date_buffer[MAX_STR_LEN] = {0};
 static TextLayer* s_date_layer = NULL;
-static WatchfaceColorRole s_date_color_role = WATCHFACE_COLOR_ROLE_DATE;
 
 bool date_module_create(
     Layer* root,
@@ -21,8 +20,6 @@ bool date_module_create(
     return false;
   }
 
-  // Don't need to save the font because it isn't changed post creation
-  s_date_color_role = text->color_role;
   return true;
 }
 
@@ -33,19 +30,18 @@ void date_module_destroy() {
   }
 
   s_date_buffer[0] = '\0';
-  s_date_color_role = WATCHFACE_COLOR_ROLE_DATE;
 }
 
-void date_module_refresh(
-    const ColorPalette* palette) {
+void date_module_update(
+    const struct tm* local_time) {
   static const char* const c_weekdays[] = {
-      "Su",
-      "Mo",
-      "Tu",
-      "We",
-      "Th",
-      "Fr",
-      "Sa",
+      "SUN",
+      "MON",
+      "TUE",
+      "WED",
+      "THU",
+      "FRI",
+      "SAT",
   };
   static const char* const c_months[] = {
       "JAN",
@@ -62,12 +58,7 @@ void date_module_refresh(
       "DEC",
   };
 
-  if (!s_date_layer || !palette) {
-    return;
-  }
-  const time_t now = time(NULL);
-  struct tm* t = localtime(&now);
-  if (!t) {
+  if (!local_time) {
     return;
   }
 
@@ -75,12 +66,19 @@ void date_module_refresh(
       s_date_buffer,
       MAX_STR_LEN,
       "%s·%d·%s",
-      c_weekdays[t->tm_wday],
-      t->tm_mday,
-      c_months[t->tm_mon]);
+      c_weekdays[local_time->tm_wday],
+      local_time->tm_mday,
+      c_months[local_time->tm_mon]);
+}
+
+void date_module_refresh(
+    const ColorPalette* palette) {
+  if (!s_date_layer || !palette) {
+    return;
+  }
 
   substratum_renderer_update_text_layer(
       s_date_layer,
       s_date_buffer,
-      substratum_renderer_color_for_role(palette, s_date_color_role));
+      substratum_renderer_color_for_role(palette, WATCHFACE_COLOR_ROLE_DATE));
 }

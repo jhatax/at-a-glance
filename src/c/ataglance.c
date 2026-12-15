@@ -62,7 +62,6 @@ static void health_handler(
 static void battery_handler(
     BatteryChargeState state) {
   WatchfaceEventData data = {
-      .received = WATCHFACE_DATA_BATTERY_EVENT,
       .parsed = WATCHFACE_DATA_BATTERY_EVENT,
       .event_context = &state,
   };
@@ -72,8 +71,8 @@ static void battery_handler(
 static void bt_handler(
     bool state) {
   WatchfaceEventData data = {
-      .received = WATCHFACE_DATA_BLUETOOTH,
       .parsed = WATCHFACE_DATA_BLUETOOTH,
+      .event_context = &state,
   };
   watchface_apply_received_data(&data, &s_settings);
 }
@@ -81,16 +80,18 @@ static void bt_handler(
 static void tick_handler(
     struct tm* tick_time,
     TimeUnits units_changed) {
-  (void)tick_time;
+  if (!tick_time) {
+    const time_t now = time(NULL);
+    tick_time = localtime(&now);
+  }
 
-  WatchfaceEventData data = {0};
+  WatchfaceTickData tick = {.local_time = tick_time, .is_24h = clock_is_24h_style()};
+  WatchfaceEventData data = {.event_context = &tick, .parsed = 0};
   if (units_changed & MINUTE_UNIT) {
-    data.received = (WatchfaceDataMask)(data.received | WATCHFACE_DATA_TIME_TICK);
-    data.parsed = (WatchfaceDataMask)(data.parsed | WATCHFACE_DATA_TIME_TICK);
+    data.parsed |= WATCHFACE_DATA_TIME_TICK;
   }
   if (units_changed & DAY_UNIT) {
-    data.received = (WatchfaceDataMask)(data.received | WATCHFACE_DATA_DATE_TICK);
-    data.parsed = (WatchfaceDataMask)(data.parsed | WATCHFACE_DATA_DATE_TICK);
+    data.parsed |= WATCHFACE_DATA_DATE_TICK;
   }
 
   watchface_apply_received_data(&data, &s_settings);
@@ -103,7 +104,6 @@ static void health_handler(
   (void)context;
   // It is sufficient to set these values because they trigger a health refresh
   WatchfaceEventData data = {
-      .received = WATCHFACE_DATA_HEALTH_EVENT,
       .parsed = WATCHFACE_DATA_HEALTH_EVENT,
       .event_context = &event,
   };
@@ -159,7 +159,8 @@ static void main_window_load(
   subscribe_to_services();
 
   // 5. set time, date, BT status
-  tick_handler(NULL, MINUTE_UNIT | DAY_UNIT);
+  const time_t now = time(NULL);
+  tick_handler(localtime(&now), MINUTE_UNIT | DAY_UNIT);
   bt_handler(connection_service_peek_pebble_app_connection());
 }
 

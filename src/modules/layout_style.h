@@ -22,7 +22,7 @@ typedef enum {
   WATCHFACE_FONT_ROLE_DATE,
   WATCHFACE_FONT_ROLE_LOCATION,
   WATCHFACE_FONT_ROLE_TEXT,
-  WATCHFACE_FONT_ROLE_COUNT
+  WATCHFACE_FONT_ROLE_COUNT,
 } WatchfaceFontRole;
 
 typedef enum {
@@ -42,10 +42,13 @@ typedef struct {
 } ColorPalette;
 
 typedef struct {
-  GFont chosen_fonts[WATCHFACE_FONT_ROLE_COUNT];
+  // Starts out as ordered list of system fonts; each role's slot will be replaced
+  // with loaded custom font if configured & available.
+  GFont display_fonts[WATCHFACE_FONT_ROLE_COUNT];
   uint32_t custom_font_resource_ids[WATCHFACE_FONT_ROLE_COUNT];
-  GFont custom_fonts[WATCHFACE_FONT_ROLE_COUNT];
-  uint8_t custom_fonts_loaded_count;
+  // Starts out as ordered list of loaded custom fonts (or NULL).
+  // Flattened once display_fonts have been finalized as mix of system + custom fonts
+  GFont deduped_custom_fonts[WATCHFACE_FONT_ROLE_COUNT];
 } FontBook;
 
 bool is_theme_valid(const int theme);

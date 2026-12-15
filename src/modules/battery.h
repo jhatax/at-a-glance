@@ -8,7 +8,7 @@ bool battery_module_create(
     Layer* root,
     const WatchfaceBatteryStratum* battery);
 void battery_module_destroy();
+void battery_module_update(const BatteryChargeState* state);
 void battery_module_refresh(
     const ColorPalette* palette,
-    WatchfaceBatteryStratum* battery,
-    void* battery_state);
+    const WatchfaceBatteryStratum* battery);

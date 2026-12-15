@@ -88,7 +88,7 @@
         },
         {
           "characterRegex": "[a-zA-ZÀ-ÿ0-9 ,·°'._-]",
-          "file": "fonts/Oswald-Medium.ttf",
+          "file": "fonts/CabinCondensed-SemiBold.ttf",
           "targetPlatforms": [
             "aplite",
             "chalk",
@@ -96,27 +96,17 @@
             "basalt",
             "diorite"
           ],
-          "name": "FONT_DATE_TEXT_15",
+          "name": "FONT_TEXT_14",
           "type": "font"
         },
         {
-          "characterRegex": "[-0-9.A-Z a-z·°]",
-          "file": "fonts/Oswald-Medium.ttf",
-          "targetPlatforms": [
-            "emery",
-            "gabbro"
-          ],
-          "name": "FONT_DATE_TEXT_20",
-          "type": "font"
-        },
-        {
-          "characterRegex": "[a-zA-ZÀ-ÿ0-9 ,'._-]",
+          "characterRegex": "[a-z A-ZÀ-ÿ0-9·°,'._-]",
           "file": "fonts/CabinCondensed-SemiBold.ttf",
           "targetPlatforms": [
             "emery",
             "gabbro"
           ],
-          "name": "FONT_LOCATION_17",
+          "name": "FONT_TEXT_18",
           "type": "font"
         },
         {
@@ -129,7 +119,7 @@
             "basalt",
             "diorite"
           ],
-          "name": "FONT_CABIN_MEDIUM_42",
+          "name": "FONT_CABIN_MEDIUM_48",
           "type": "font"
         },
         {
@@ -138,7 +128,7 @@
           "targetPlatforms": [
             "emery"
           ],
-          "name": "FONT_CABIN_MEDIUM_58",
+          "name": "FONT_CABIN_MEDIUM_64",
           "type": "font"
         },
         {
@@ -147,7 +137,7 @@
           "targetPlatforms": [
             "gabbro"
           ],
-          "name": "FONT_CABIN_MEDIUM_70",
+          "name": "FONT_CABIN_MEDIUM_72",
           "type": "font"
         },
         {

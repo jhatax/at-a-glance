@@ -15,9 +15,6 @@ typedef struct {
 
 static BatteryPalette s_battery_palette = {0};
 
-static GRect s_battery_track = GRectZero;
-static GRect s_battery_fill = GRectZero;
-static GRect s_battery_bolt = GRectZero;
 static Layer* s_battery_track_layer = NULL;
 static Layer* s_battery_bolt_layer = NULL;
 static WatchfaceBolt s_charging_bolt = {0};
@@ -97,7 +94,7 @@ static const uint16_t bottom = 180 - deg_offset;
 static void update_round_vertical_track_fill(
     Layer* layer,
     GContext* ctx,
-    const int16_t charge_percent) {
+    const uint8_t charge_percent) {
   // Let's calculate the top and bottom angle if this were to be a full battery
   uint16_t top = deg_offset;
   // Erase the battery background so that the latest percent is displayed
@@ -117,9 +114,9 @@ static void update_round_vertical_track_fill(
   graphics_context_set_fill_color(ctx, calculate_battery_color(charge_percent));
   graphics_fill_radial(
       ctx,
-      grect_inset(battery_track, GEdgeInsets(BATTERY_TRACK_FILL_OFFSET)),
+      grect_inset(battery_track, GEdgeInsets(BATTERY_TRACK_FILL_INSET)),
       GOvalScaleModeFitCircle,
-      BATTERY_FILL_HEIGHT,
+      BATTERY_TRACK_HEIGHT - 2 * BATTERY_TRACK_FILL_INSET,
       DEG_TO_TRIGANGLE(top),
       DEG_TO_TRIGANGLE(bottom));
 }
@@ -132,29 +129,24 @@ static void battery_track_update_proc(
     return;
   }
 
-  int16_t y = 0;
-  int16_t w = 0;
-  int16_t h = 0;
-  // Set y, w, h for each orientation => x is the same
-  const int16_t charge_percent = s_battery_state.charge_percent;
-  if (s_battery_is_vertical) {
+  const uint8_t charge_percent = s_battery_state.charge_percent;
 #ifdef PBL_ROUND
-    // If it is a round device that needs a vertical battery,
-    // call the update function for round devices and return to caller
+  if (s_battery_is_vertical) {
     update_round_vertical_track_fill(layer, ctx, charge_percent);
     return;
-#else
-    h = HELPER_CLAMP_MIN(HELPER_SCALE_ROUND(charge_percent, s_battery_fill.size.h, 100), 1);
-    y = BATTERY_TRACK_FILL_OFFSET + (s_battery_fill.size.h - h);
-    w = s_battery_fill.size.w;
-#endif
-  } else {
-    // Handle horizontal battery updates for round & rect devices
-    y = BATTERY_TRACK_FILL_OFFSET;
-    w = HELPER_CLAMP_MIN(HELPER_SCALE_ROUND(charge_percent, s_battery_fill.size.w, 100), 1);
-    h = s_battery_fill.size.h;
   }
+#endif
+
   const GRect bounds = layer_get_bounds(layer);
+  GRect fill = grect_inset(bounds, GEdgeInsets(BATTERY_TRACK_FILL_INSET));
+  if (s_battery_is_vertical) {
+    const uint16_t height =
+        HELPER_CLAMP_MIN(HELPER_SCALE_ROUND(fill.size.h, charge_percent, 100), 1);
+    fill.origin.y += fill.size.h - height;
+    fill.size.h = height;
+  } else {
+    fill.size.w = HELPER_CLAMP_MIN(HELPER_SCALE_ROUND(fill.size.w, charge_percent, 100), 1);
+  }
   const GColor fill_color = calculate_battery_color(charge_percent);
 
   // Draw the battery track
@@ -162,7 +154,7 @@ static void battery_track_update_proc(
   graphics_fill_rect(ctx, bounds, 2, GCornerNone);
 
   graphics_context_set_fill_color(ctx, fill_color);
-  graphics_fill_rect(ctx, GRect(BATTERY_TRACK_FILL_OFFSET, y, w, h), 2, GCornerNone);
+  graphics_fill_rect(ctx, fill, 2, GCornerNone);
 }
 
 static void battery_bolt_update_proc(
@@ -187,12 +179,9 @@ bool battery_module_create(
     return false;
   }
 
-  s_battery_track = battery->track;
-  s_battery_fill = battery->fill;
-  s_battery_bolt = battery->bolt;
   s_battery_is_vertical = battery->is_vertical;
 
-  s_battery_track_layer = layer_create(s_battery_track);
+  s_battery_track_layer = layer_create(battery->track);
   if (!s_battery_track_layer) {
     APP_LOG(APP_LOG_LEVEL_ERROR, "Failed to create battery track layer");
     return false;
@@ -202,7 +191,7 @@ bool battery_module_create(
 
   s_battery_state = battery_state_service_peek();
 
-  s_battery_bolt_layer = layer_create(s_battery_bolt);
+  s_battery_bolt_layer = layer_create(battery->bolt);
   if (s_battery_bolt_layer) {
     layer_set_update_proc(s_battery_bolt_layer, battery_bolt_update_proc);
     layer_add_child(root, s_battery_bolt_layer);
@@ -228,30 +217,27 @@ void battery_module_destroy() {
   }
   s_battery_state = (BatteryChargeState){0};
   s_battery_palette = (BatteryPalette){0};
-  s_battery_track = GRectZero;
-  s_battery_fill = GRectZero;
-  s_battery_bolt = GRectZero;
   s_battery_is_vertical = false;
+}
+
+void battery_module_update(
+    const BatteryChargeState* state) {
+  if (state) {
+    s_battery_state = *state;
+  }
 }
 
 void battery_module_refresh(
     const ColorPalette* palette,
-    WatchfaceBatteryStratum* battery,
-    void* battery_state) {
+    const WatchfaceBatteryStratum* battery) {
   if (!palette) {
     return;
   }
   battery_update_palette(palette);
-  // The orientation has changed; update our state variables and reset layer frames
   if (s_battery_is_vertical != battery->is_vertical) {
     s_battery_is_vertical = battery->is_vertical;
-    s_battery_fill = battery->fill;
-    s_battery_track = battery->track;
     layer_set_frame(s_battery_track_layer, battery->track);
-    layer_set_frame(s_battery_bolt_layer, battery->bolt);
   }
-  s_battery_state =
-      (battery_state) ? *((BatteryChargeState*)battery_state) : battery_state_service_peek();
   if (s_battery_bolt_layer) {
     layer_set_hidden(s_battery_bolt_layer, !(s_battery_state.is_plugged));
   }

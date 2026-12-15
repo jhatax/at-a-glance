@@ -37,7 +37,6 @@ typedef struct {
 
 typedef struct {
   WatchfaceFrame track;
-  WatchfaceFrame fill;
   WatchfaceFrame bolt;
   bool is_vertical;
 } WatchfaceBatteryStratum;

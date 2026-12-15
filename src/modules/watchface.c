@@ -6,6 +6,7 @@
 #include "layout_blueprints.h"
 #include "time.h"
 #include "watchface_chrome.h"
+#include "watchface_dispatcher.h"
 #include "watchface_layout.h"
 
 #ifdef PBL_HEALTH
@@ -41,48 +42,19 @@
  *   the whole watchface surface or raw transport data.
  */
 
-#define ARE_CUSTOM_FONTS_LOADED() ((s_surface.style.fontbook.custom_fonts_loaded_count) > 0)
+#define ARE_CUSTOM_FONTS_LOADED (s_surface.style.fontbook.deduped_custom_fonts[0] != NULL)
 
 static WatchfaceSurface s_surface = {0};
-static uint8_t s_cached_battery_orientation = BATTERY_ORIENTATION_DEFAULT;
 
 // Font lifecycle management
 static bool s_fonts_initialized = false;
 static Window* s_wf_window = NULL;
 static const WatchfaceSettings* s_wf_settings = NULL;
-static bool s_watchface_initialized = false;
-static const WatchfaceUpdateMask WATCHFACE_UPDATE_ALL_STRATA =
-    WATCHFACE_UPDATE_TIME | WATCHFACE_UPDATE_DATE | WATCHFACE_UPDATE_BATTERY |
-    WATCHFACE_UPDATE_HORIZ_RULE | WATCHFACE_UPDATE_CLIMATE | WATCHFACE_UPDATE_LOCATION |
-    WATCHFACE_UPDATE_TEMP_UNIT | WATCHFACE_UPDATE_BT_LAYOUT |
-    PBL_IF_HEALTH_ELSE(WATCHFACE_UPDATE_HEALTH, WATCHFACE_UPDATE_NONE);
 
-typedef enum {
-  NO_STRATA_MASK = 0,
-  DATE_STRATUM_MASK = 1 << 0,
-  TIME_STRATUM_MASK = 1 << 1,
-  HORIZ_RULE_STRATUM_MASK = 1 << 2,
-  BATTERY_STRATUM_MASK = 1 << 3,
-  CLIMATE_STRATUM_MASK = 1 << 4,
-  BTICON_STRATUM_MASK = 1 << 5,
-#ifdef PBL_HEALTH
-  BPM_STRATUM_MASK = 1 << 6,
-  STEPS_STRATUM_MASK = 1 << 7,
-#endif
-  LOCATION_STRATUM_MASK = 1 << 8,
-} WatchfaceStratumMask;
-
-static const WatchfaceStratumMask MUST_HAVE_STRATA_MASK =
-    DATE_STRATUM_MASK | TIME_STRATUM_MASK | BATTERY_STRATUM_MASK | HORIZ_RULE_STRATUM_MASK |
-    CLIMATE_STRATUM_MASK | LOCATION_STRATUM_MASK;
-
-static WatchfaceStratumMask s_strata_created_mask = NO_STRATA_MASK;
+static WFElementCreationFlag s_created;
 
 // Function declarations
-static void watchface_refresh(
-    WatchfaceUpdateMask updates,
-    const WatchfaceEventData* data);
-static void watchface_load_and_apply_fonts(void);
+static void watchface_load_and_apply_fonts();
 
 static void watchface_load_and_apply_palette(
     SupportedTheme theme) {
@@ -91,6 +63,7 @@ static void watchface_load_and_apply_palette(
 
   // set the background color according to palette
   if (s_surface.style.palette) {
+    watchface_chrome_set_palette(s_surface.style.palette);
     window_set_background_color(s_wf_window, s_surface.style.palette->background);
   }
 }
@@ -99,7 +72,7 @@ static void watchface_load_and_apply_fonts() {
   if (!s_fonts_initialized) {
     s_fonts_initialized = layout_watchface_initialize_fonts(&s_surface.style.fontbook);
 
-    if (s_fonts_initialized && !ARE_CUSTOM_FONTS_LOADED()) {
+    if (s_fonts_initialized && !ARE_CUSTOM_FONTS_LOADED) {
       layout_watchface_load_custom_fonts(&s_surface.style.fontbook);
     }
   }
@@ -109,13 +82,10 @@ static void watchface_load_and_apply_fonts() {
 bool watchface_create(
     Window* window,
     const WatchfaceSettings* settings) {
-  if (s_watchface_initialized) {
+  if (MUST_HAVE_SLOTS == (s_created.raw & MUST_HAVE_SLOTS)) {
     return true;
   }
 
-  // At this point, we have confirmed that s_watchface_initialized is false.
-  // This in-function boolean is going to track whether all modules are initialized.
-  // Wait until the end to set s_watchface_initialized to the final value of this bool.
   bool success = true;
   if (success && !(window && settings)) {
     APP_LOG(APP_LOG_LEVEL_ERROR, "Cannot create watchface without watchface inputs");
@@ -126,7 +96,6 @@ bool watchface_create(
   if (success) {
     s_wf_window = window;
     s_wf_settings = settings;
-    s_cached_battery_orientation = settings->battery_orientation;
 
     root = window_get_root_layer(window);
   }
@@ -137,19 +106,18 @@ bool watchface_create(
   }
 
   if (success) {
-    s_strata_created_mask = NO_STRATA_MASK;
+    WF_RESET(s_created);
 
     GRect bounds = layer_get_bounds(root);
     if (!layout_watchface_prepare(
             bounds.size.w,
             bounds.size.h,
-            (s_cached_battery_orientation == BATTERY_ORIENTATION_VERTICAL),
+            (BATTERY_ORIENTATION_VERTICAL == s_wf_settings->battery_orientation),
             &s_surface)) {
       APP_LOG(APP_LOG_LEVEL_ERROR, "Watchface layout initialization failed");
       success = false;
     }
   }
-  bool created = false;
   if (success) {
     SupportedTheme theme = s_wf_settings->theme;
     // Load & Apply Theme -> at startup, if the user has chosen a scheduled theme switch,
@@ -164,112 +132,104 @@ bool watchface_create(
     // Load & Apply Fonts (one-time activity for every launch)
     watchface_load_and_apply_fonts();
 
-    created = date_module_create(
-        root,
-        &s_surface.date,
-        s_surface.style.fontbook.chosen_fonts[s_surface.date.font_role]);
-    s_strata_created_mask |= (created) ? DATE_STRATUM_MASK : 0;
+    if (date_module_create(
+            root,
+            &s_surface.date,
+            s_surface.style.fontbook.display_fonts[s_surface.date.font_role])) {
+      WF_SET(s_created, SLOT_DATE);
+    }
 
-    created = time_module_create(
-        root,
-        &s_surface.time,
-        s_surface.style.fontbook.chosen_fonts[s_surface.time.font_role]);
-    s_strata_created_mask |= created ? TIME_STRATUM_MASK : 0;
+    if (time_module_create(
+            root,
+            &s_surface.time,
+            s_surface.style.fontbook.display_fonts[s_surface.time.font_role])) {
+      WF_SET(s_created, SLOT_TIME);
+    }
 
-    created = battery_module_create(root, &s_surface.battery);
-    s_strata_created_mask |= (created) ? BATTERY_STRATUM_MASK : 0;
+    if (battery_module_create(root, &s_surface.battery)) {
+      WF_SET(s_created, SLOT_BATTERY);
+    }
 
-    created = climate_module_create(
-        root,
-        &s_surface.climate.text,
-        &s_surface.climate.icon,
-        s_surface.style.fontbook.chosen_fonts[s_surface.climate.text.font_role]);
-    s_strata_created_mask |= created ? CLIMATE_STRATUM_MASK : 0;
+    if (climate_module_create(
+            root,
+            &s_surface.climate.text,
+            &s_surface.climate.icon,
+            s_surface.style.fontbook.display_fonts[s_surface.climate.text.font_role])) {
+      WF_SET(s_created, SLOT_CLIMATE);
+    }
 
-    created = watchface_chrome_create_location(
-        root,
-        &s_surface.location,
-        s_surface.style.fontbook.chosen_fonts[s_surface.location.font_role]);
-    s_strata_created_mask |= created ? LOCATION_STRATUM_MASK : 0;
+    if (watchface_chrome_create_location(
+            root,
+            &s_surface.location,
+            s_surface.style.fontbook.display_fonts[s_surface.location.font_role])) {
+      WF_SET(s_created, SLOT_LOCATION);
+    }
 
-    created = watchface_chrome_create_horiz_rule(root, &s_surface.horiz_rule);
-    s_strata_created_mask |= created ? HORIZ_RULE_STRATUM_MASK : 0;
-
-    if ((s_strata_created_mask & MUST_HAVE_STRATA_MASK) != MUST_HAVE_STRATA_MASK) {
-      APP_LOG(APP_LOG_LEVEL_ERROR, "Watchface must-initialize controls failed");
-      success = false;
+    if (watchface_chrome_create_horiz_rule(root, &s_surface.horiz_rule)) {
+      WF_SET(s_created, SLOT_HORIZ_RULE);
     }
   }
 
-  s_watchface_initialized = success;
+  if (!success) {
+    return false;
+  }
+  if (!(MUST_HAVE_SLOTS == (s_created.raw & MUST_HAVE_SLOTS))) {
+    APP_LOG(APP_LOG_LEVEL_ERROR, "Watchface must-initialize controls failed");
+    return false;
+  }
 
-  if (s_watchface_initialized) {
-    created = watchface_chrome_create_bt(root, &s_surface.bt_icon);
-    s_strata_created_mask |= created ? BTICON_STRATUM_MASK : 0;
+  if (watchface_chrome_create_bt(root, &s_surface.bt_icon)) {
+    WF_SET(s_created, SLOT_BLUETOOTH);
+  }
 #ifdef PBL_HEALTH
-    created = bpm_module_create(
-        root,
-        &s_surface.bpm.text,
-        &s_surface.bpm.icon,
-        s_surface.style.fontbook.chosen_fonts[s_surface.bpm.text.font_role]);
-    s_strata_created_mask |= (created) ? BPM_STRATUM_MASK : 0;
+  if (bpm_module_create(
+          root,
+          &s_surface.bpm.text,
+          &s_surface.bpm.icon,
+          s_surface.style.fontbook.display_fonts[s_surface.bpm.text.font_role])) {
+    WF_SET(s_created, SLOT_BPM);
+  }
 
-    created = steps_module_create(
-        root,
-        &s_surface.steps.text,
-        &s_surface.steps.icon,
-        &s_surface.steps.progress,
-        s_surface.style.fontbook.chosen_fonts[s_surface.steps.text.font_role]);
-    s_strata_created_mask |= (created) ? STEPS_STRATUM_MASK : 0;
+  if (steps_module_create(
+          root,
+          &s_surface.steps.text,
+          &s_surface.steps.icon,
+          &s_surface.steps.progress,
+          s_surface.style.fontbook.display_fonts[s_surface.steps.text.font_role])) {
+    WF_SET(s_created, SLOT_STEPS);
+  }
 #endif
-  }
 
-  if (s_watchface_initialized) {
-    WatchfaceEventData data = {0};
-    watchface_refresh(WATCHFACE_UPDATE_ALL_STRATA, &data);
-  }
-  return s_watchface_initialized;
+  watchface_refresh(s_created, s_created, &s_surface, s_wf_settings);
+  return true;
 }
 
 void watchface_destroy() {
   // Failed create can leave partial module state before initialization completes.
   date_module_destroy();
-  s_strata_created_mask &= ~DATE_STRATUM_MASK;
-
   time_module_destroy();
-  s_strata_created_mask &= ~TIME_STRATUM_MASK;
-
   battery_module_destroy();
-  s_strata_created_mask &= ~BATTERY_STRATUM_MASK;
-
   climate_module_destroy();
-  s_strata_created_mask &= ~CLIMATE_STRATUM_MASK;
-
   watchface_chrome_destroy();
-  s_strata_created_mask &= ~(LOCATION_STRATUM_MASK | HORIZ_RULE_STRATUM_MASK | BTICON_STRATUM_MASK);
 
 #ifdef PBL_HEALTH
-  if (s_strata_created_mask & BPM_STRATUM_MASK) {
+  if (WF_TEST(s_created, SLOT_BPM)) {
     bpm_module_destroy();
-    s_strata_created_mask &= ~BPM_STRATUM_MASK;
   }
-  if (s_strata_created_mask & STEPS_STRATUM_MASK) {
+  if (WF_TEST(s_created, SLOT_STEPS)) {
     steps_module_destroy();
-    s_strata_created_mask &= ~STEPS_STRATUM_MASK;
   }
   // End Health Capability check
 #endif
 
-  if (ARE_CUSTOM_FONTS_LOADED()) {
+  if (ARE_CUSTOM_FONTS_LOADED) {
     layout_watchface_unload_custom_fonts(&s_surface.style.fontbook);
   }
 
-  s_strata_created_mask = (uint8_t)NO_STRATA_MASK;
-  s_cached_battery_orientation = BATTERY_ORIENTATION_DEFAULT;
+  WF_RESET(s_created);
   s_wf_settings = NULL;
   s_wf_window = NULL;
   s_fonts_initialized = false;
-  s_watchface_initialized = false;
 
   // Zero out the watchface surface which will wipe everything else out
   memset(&s_surface, 0, sizeof(s_surface));
@@ -278,138 +238,51 @@ void watchface_destroy() {
 // If a relayout is needed, this function *will* mark additional elements to be updated
 // The watchface delegates update type and extent to modules vs. deciding unilaterally
 static void watchface_maybe_relayout(
-    WatchfaceUpdateMask* refresh) {
+    WFElementUpdateFlag* refresh) {
   if (!s_wf_window || !s_wf_settings || !refresh) {
     return;
   }
 
-  if (s_cached_battery_orientation != s_wf_settings->battery_orientation) {
-    s_cached_battery_orientation = s_wf_settings->battery_orientation;
-    s_surface.battery.is_vertical = (s_cached_battery_orientation == BATTERY_ORIENTATION_VERTICAL);
+  bool should_be_vert = (BATTERY_ORIENTATION_VERTICAL == s_wf_settings->battery_orientation);
+  if (s_surface.battery.is_vertical != should_be_vert) {
+    s_surface.battery.is_vertical = should_be_vert;
     relayout_battery(&s_surface);
-    *refresh |= WATCHFACE_UPDATE_BATTERY | WATCHFACE_UPDATE_BT_LAYOUT | WATCHFACE_UPDATE_HORIZ_RULE;
-    *refresh &= ~WATCHFACE_UPDATE_BATTERY_ORIENTATION;
+    WF_SET(*refresh, SLOT_BATTERY);
+    WF_SET(*refresh, SLOT_HORIZ_RULE);
   }
 }
 
-static void watchface_refresh(
-    WatchfaceUpdateMask updates,
+void watchface_dispatch(
+    WFElementUpdateFlag updates,
     const WatchfaceEventData* data) {
-  if (!s_wf_window || !s_wf_settings || updates == WATCHFACE_UPDATE_NONE || !data) {
+  if (!(MUST_HAVE_SLOTS == (s_created.raw & MUST_HAVE_SLOTS)) || !updates.raw || !data) {
     return;
   }
 
-  // Treat s_strata_created_mask as the sole source of truth for stratum creation success.
-  // Using any other mask will create a hidden dependency / source of drift
-  if ((updates & WATCHFACE_UPDATE_DATE) && (s_strata_created_mask & DATE_STRATUM_MASK)) {
-    date_module_refresh(s_surface.style.palette);
-  }
-  if ((updates & WATCHFACE_UPDATE_TIME) && (s_strata_created_mask & TIME_STRATUM_MASK)) {
-    time_module_refresh(s_surface.style.palette, clock_is_24h_style());
-  }
-  if ((updates & WATCHFACE_UPDATE_BATTERY) && (s_strata_created_mask & BATTERY_STRATUM_MASK)) {
-    battery_module_refresh(s_surface.style.palette, &s_surface.battery, data->event_context);
-  }
-  if ((updates & (WATCHFACE_UPDATE_CLIMATE | WATCHFACE_UPDATE_TEMP_UNIT)) &&
-      (s_strata_created_mask & CLIMATE_STRATUM_MASK)) {
-    climate_module_refresh_climate(s_surface.style.palette, s_wf_settings->temp_unit);
-  }
-  if ((updates & WATCHFACE_UPDATE_LOCATION) && (s_strata_created_mask & LOCATION_STRATUM_MASK)) {
-    watchface_chrome_refresh_location(s_surface.style.palette);
+  const bool was_day = climate_module_get_is_day();
+  watchface_dispatch_updates(updates, s_created, data);
+
+  if (WF_TEST(updates, SLOT_TEMP_UNIT)) {
+    WF_SET(updates, SLOT_CLIMATE);
+    WF_CLEAR(updates, SLOT_TEMP_UNIT);
   }
 
-  if ((updates & WATCHFACE_UPDATE_HORIZ_RULE) &&
-      (s_strata_created_mask & HORIZ_RULE_STRATUM_MASK)) {
-    watchface_chrome_refresh_horiz_rule(s_surface.style.palette, s_surface.battery.is_vertical);
-  }
-
-  if ((updates & WATCHFACE_UPDATE_BT_LAYOUT) && (s_strata_created_mask & BTICON_STRATUM_MASK)) {
-    watchface_chrome_refresh_bt(s_surface.style.palette, &s_surface.bt_icon);
-  }
-
-#ifdef PBL_HEALTH
-  if ((updates & WATCHFACE_UPDATE_HEALTH)) {
-    // Which value should be updated?
-    HealthEventType* type_ptr = ((HealthEventType*)data->event_context);
-    HealthEventType type = (type_ptr) ? *type_ptr : HealthEventSignificantUpdate;
-    bool update_bpm = false;
-    bool update_steps = false;
-
-    switch (type) {
-      case HealthEventSignificantUpdate:
-        update_bpm = update_steps = true;
-        break;
-      case HealthEventHeartRateUpdate:
-        update_bpm = true;
-        break;
-      case HealthEventMovementUpdate:
-        update_steps = true;
-        break;
-      case HealthEventSleepUpdate:
-      case HealthEventMetricAlert:
-      case HealthEventHRVUpdate:
-      default:
-        break;
-    }
-    if (update_bpm && (s_strata_created_mask & BPM_STRATUM_MASK)) {
-      bpm_module_refresh(s_surface.style.palette);
-    }
-
-    if (update_steps && (s_strata_created_mask & STEPS_STRATUM_MASK)) {
-      steps_module_refresh(s_surface.style.palette, s_wf_settings->steps_goal);
-    }
-  }
-#endif
-}
-
-void watchface_action_updates(
-    WatchfaceUpdateMask refresh,
-    const WatchfaceEventData* data) {
-  if (!s_wf_settings || !data) {
-    return;
-  }
-
-  // All data has been applied, Two things to do if we have a mixed_mode theme:
-  // 1. As an interim fix, update climate to check whether a switch event has occurred
-  // 2. If switched, update the theme to be loaded
   SupportedTheme theme = s_wf_settings->theme;
-  // Cache the is_day value
-  bool is_day = climate_module_get_is_day();
-
-  if (refresh & WATCHFACE_UPDATE_CLIMATE) {
-    climate_module_update_climate(&data->current_climate);
-  }
-  if (refresh & WATCHFACE_UPDATE_LOCATION) {
-    watchface_chrome_update_location(&data->pin);
-  }
-  if ((refresh & WATCHFACE_UPDATE_BLUETOOTH) && (s_strata_created_mask & BTICON_STRATUM_MASK)) {
-    watchface_chrome_update_bt_connection();
-  }
-
-  // New theme has been captured; now, is it a mixed theme?
+  const bool is_day = climate_module_get_is_day();
   if (is_theme_mixed(theme)) {
-    // Check if `is_day` has changed
-    if (is_day != climate_module_get_is_day()) {
-      // We need to repaint => switch is needed
-      refresh |= WATCHFACE_REPAINT;
-      is_day = !is_day;
+    if (was_day != is_day) {
+      WF_SET(updates, SLOT_REPAINT);
     }
-    // If theme has changed, WATCHFACE_REPAINT has already been set in `apply_settings_data`
-    // Figure out the theme to display based on whether it is day or night
-    theme = (is_day) ? theme & LIGHT_THEME_MASK : theme & DARK_THEME_MASK;
+    theme &= is_day ? LIGHT_THEME_MASK : DARK_THEME_MASK;
   }
 
-  if (refresh & WATCHFACE_UPDATE_BATTERY_ORIENTATION) {
-    // If a relayout is needed, this function should mark elements to be reset and redrawn
-    watchface_maybe_relayout(&refresh);
+  if (WF_TEST(updates, SLOT_ORIENTATION)) {
+    watchface_maybe_relayout(&updates);
   }
-
-  if (refresh & WATCHFACE_REPAINT) {
+  if (WF_TEST(updates, SLOT_REPAINT)) {
     watchface_load_and_apply_palette(theme);
-    refresh = WATCHFACE_UPDATE_ALL_STRATA;
+    WF_SETALL(updates);
   }
 
-  if (refresh != WATCHFACE_UPDATE_NONE) {
-    watchface_refresh(refresh, data);
-  }
+  watchface_refresh(updates, s_created, &s_surface, s_wf_settings);
 }

@@ -1,27 +1,10 @@
 #pragma once
 #include <pebble.h>
 
+#include "layout_blueprints.h"
 #include "settings.h"
 
-#define WATCHFACE_EVENT_LOCATION_BUFFER_SIZE 31
-
-typedef enum {
-  WATCHFACE_UPDATE_NONE = 0,
-  WATCHFACE_REPAINT = 1 << 0,
-  WATCHFACE_UPDATE_TIME = 1 << 1,
-  WATCHFACE_UPDATE_DATE = 1 << 2,
-  WATCHFACE_UPDATE_BATTERY = 1 << 3,
-  WATCHFACE_UPDATE_CLIMATE = 1 << 4,
-  WATCHFACE_UPDATE_TEMP_UNIT = 1 << 6,
-  WATCHFACE_UPDATE_LOCATION = 1 << 7,
-  WATCHFACE_UPDATE_BLUETOOTH = 1 << 8,
-  WATCHFACE_UPDATE_BT_LAYOUT = 1 << 9,
-  WATCHFACE_UPDATE_BATTERY_ORIENTATION = 1 << 10,
-  WATCHFACE_UPDATE_HORIZ_RULE = 1 << 11,
-#ifdef PBL_HEALTH
-  WATCHFACE_UPDATE_HEALTH = 1 << 12,
-#endif
-} WatchfaceUpdateMask;
+#define WATCHFACE_EVENT_LOCATION_BUFFER_SIZE FULL_OR_COMPACT(39, 35)
 
 typedef enum {
   WATCHFACE_DATA_NONE = 0,
@@ -44,6 +27,52 @@ typedef enum {
 #endif
 } WatchfaceDataMask;
 
+/* ============================================================
+ * Watchface update flags & dispatch
+ *
+ * Required elements occupy the first SLOT_REQUIRED_COUNT slots.
+ * The dispatch table follows UpdateSlotId.
+ * ============================================================ */
+
+typedef enum {
+  SLOT_TIME,
+  SLOT_DATE,
+  SLOT_BATTERY,
+  SLOT_CLIMATE,
+  SLOT_LOCATION,
+  SLOT_HORIZ_RULE,
+  SLOT_REQUIRED_COUNT,
+
+  SLOT_BLUETOOTH = SLOT_REQUIRED_COUNT,
+#ifdef PBL_HEALTH
+  SLOT_BPM,
+  SLOT_STEPS,
+#endif
+  SLOT_COUNT,
+
+  // Dispatch flags outside the slot table.
+  SLOT_TEMP_UNIT = SLOT_COUNT,
+  SLOT_ORIENTATION,
+  SLOT_REPAINT,
+} UpdateSlotId;
+
+typedef struct {
+  uint16_t raw;
+} WFElementUpdateFlag;
+
+#define MUST_HAVE_SLOTS ((uint16_t)((1u << SLOT_REQUIRED_COUNT) - 1u))
+
+typedef WFElementUpdateFlag WFElementCreationFlag;
+
+/* ---- SET / TEST / CLR: take an UpdateSlotId ---- */
+
+#define WF_SLOT_BIT(slot) ((uint16_t)(1u << (slot)))
+#define WF_SET(f, slot) ((f).raw |= WF_SLOT_BIT(slot))
+#define WF_CLEAR(f, slot) ((f).raw &= (uint16_t)~WF_SLOT_BIT(slot))
+#define WF_TEST(f, slot) (((f).raw >> (slot)) & 1u)
+#define WF_SETALL(f) ((f).raw = (uint16_t)((1u << SLOT_COUNT) - 1u))
+#define WF_RESET(f) ((f).raw = 0)
+
 #ifdef PBL_HEALTH
 enum { WATCHFACE_ONESHOT_MESSAGE_KEY_BPM = 10020, WATCHFACE_ONESHOT_MESSAGE_KEY_STEPS = 10021 };
 #endif
@@ -65,6 +94,11 @@ typedef struct {
 } LocationUpdate;
 
 typedef struct {
+  const struct tm* local_time;
+  bool is_24h;
+} WatchfaceTickData;
+
+typedef struct {
   WatchfaceDataMask received;
   WatchfaceDataMask parsed;
 
@@ -80,6 +114,7 @@ typedef struct {
   int is_day;
 
   LocationUpdate pin;
+  // Borrowed for synchronous dispatch. The parsed service-event flag identifies its type.
   void* event_context;
   ClimateUpdate current_climate;
 
@@ -99,8 +134,8 @@ bool watchface_create(
     Window* window,
     const WatchfaceSettings* settings);
 void watchface_destroy();
-void watchface_action_updates(
-    WatchfaceUpdateMask refresh,
+void watchface_dispatch(
+    WFElementUpdateFlag updates,
     const WatchfaceEventData* data);
 void watchface_apply_received_data(
     WatchfaceEventData* data,

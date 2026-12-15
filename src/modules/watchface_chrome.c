@@ -3,14 +3,18 @@
 #include "helper.h"
 #include "substratum_renderer.h"
 
+static const ColorPalette* s_watchface_palette = NULL;
 static TextLayer* s_location_layer = NULL;
 static char s_location_buffer[WATCHFACE_EVENT_LOCATION_BUFFER_SIZE] = WATCHFACE_OUTOFRANGE_TEXT;
 static Layer* s_horiz_rule_layer = NULL;
-static GColor s_horiz_rule_color;
 static GBitmap* s_bt_icon = NULL;
 static Layer* s_bt_layer = NULL;
-static const ColorPalette* s_bt_palette = NULL;
-static GColor s_bt_icon_color;
+static GColor s_bt_bitmap_color;
+
+void watchface_chrome_set_palette(
+    const ColorPalette* palette) {
+  s_watchface_palette = palette;
+}
 
 bool watchface_chrome_create_location(
     Layer* watchface,
@@ -39,24 +43,26 @@ void watchface_chrome_update_location(
   snprintf(s_location_buffer, sizeof(s_location_buffer), "%s", name);
 }
 
-void watchface_chrome_refresh_location(
-    const ColorPalette* palette) {
-  if (!palette || !s_location_layer) {
+void watchface_chrome_refresh_location() {
+  if (!s_watchface_palette || !s_location_layer) {
     return;
   }
 
-  bool no_location =
-      !(strncmp(s_location_buffer, WATCHFACE_OUTOFRANGE_TEXT, strlen(WATCHFACE_OUTOFRANGE_TEXT)));
+  const bool no_location =
+      strncmp(s_location_buffer, WATCHFACE_OUTOFRANGE_TEXT, sizeof(WATCHFACE_OUTOFRANGE_TEXT)) == 0;
   substratum_renderer_update_text_layer(
       s_location_layer,
       s_location_buffer,
-      no_location ? palette->outofrange_text : palette->primary_text);
+      no_location ? s_watchface_palette->outofrange_text : s_watchface_palette->primary_text);
 }
 
 static void horiz_rule_update_proc(
     Layer* layer,
     GContext* ctx) {
-  graphics_context_set_fill_color(ctx, s_horiz_rule_color);
+  if (!s_watchface_palette) {
+    return;
+  }
+  graphics_context_set_fill_color(ctx, s_watchface_palette->primary_text);
   graphics_fill_rect(ctx, layer_get_bounds(layer), 0, GCornerNone);
 }
 
@@ -79,13 +85,11 @@ bool watchface_chrome_create_horiz_rule(
 }
 
 void watchface_chrome_refresh_horiz_rule(
-    const ColorPalette* palette,
     bool is_battery_vertical) {
-  if (!palette || !s_horiz_rule_layer) {
+  if (!s_horiz_rule_layer) {
     return;
   }
 
-  s_horiz_rule_color = palette->primary_text;
   layer_set_hidden(s_horiz_rule_layer, !is_battery_vertical);
   layer_mark_dirty(s_horiz_rule_layer);
 }
@@ -93,23 +97,27 @@ void watchface_chrome_refresh_horiz_rule(
 static void bt_icon_draw(
     Layer* layer,
     GContext* ctx) {
-  if (!layer || !ctx || !s_bt_icon || !s_bt_palette) {
+  if (!layer || !ctx || !s_bt_icon || !s_watchface_palette) {
     return;
   }
 
   GRect bounds = layer_get_bounds(layer);
-  GColor background = s_bt_palette->background;
+  GColor background = s_watchface_palette->background;
   graphics_context_set_fill_color(ctx, background);
   graphics_fill_rect(ctx, bounds, 0, GCornerNone);
 
-  GColor icon_color = s_bt_palette->outofrange_text;
-  if (!HELPER_COLOR_EQUAL(s_bt_icon_color, icon_color) &&
-      helper_replace_color_in_bitmap(s_bt_icon, s_bt_icon_color, icon_color)) {
-    s_bt_icon_color = icon_color;
+  GColor icon_color = s_watchface_palette->outofrange_text;
+  if (!HELPER_COLOR_EQUAL(s_bt_bitmap_color, icon_color) &&
+      helper_replace_color_in_bitmap(s_bt_icon, s_bt_bitmap_color, icon_color)) {
+    s_bt_bitmap_color = icon_color;
   }
   graphics_context_set_compositing_mode(ctx, GCompOpSet);
-  substratum_renderer_draw_bitmap_in_rect(ctx, s_bt_icon, &bounds, s_bt_palette->primary_text);
-  substratum_renderer_mark_info_outofrange(ctx, &bounds, s_bt_icon_color, background);
+  substratum_renderer_draw_bitmap_in_rect(
+      ctx,
+      s_bt_icon,
+      &bounds,
+      s_watchface_palette->primary_text);
+  substratum_renderer_mark_info_outofrange(ctx, &bounds, icon_color, background);
 }
 
 bool watchface_chrome_create_bt(
@@ -124,7 +132,7 @@ bool watchface_chrome_create_bt(
     APP_LOG(APP_LOG_LEVEL_DEBUG, "Failed to create No Bluetooth icon bitmap");
     return false;
   }
-  s_bt_icon_color = GColorBlack;
+  s_bt_bitmap_color = GColorBlack;
 
   s_bt_layer = substratum_renderer_create_icon_layer(root, frame, bt_icon_draw);
   if (!s_bt_layer) {
@@ -139,12 +147,11 @@ bool watchface_chrome_create_bt(
 }
 
 void watchface_chrome_update_bt_connection(
-    void) {
+    bool connected) {
   if (!s_bt_layer) {
     return;
   }
 
-  bool connected = connection_service_peek_pebble_app_connection();
   layer_set_hidden(s_bt_layer, connected);
   // Pulse should only be played when data is updated vs. when icon is shown
   if (!connected) {
@@ -152,25 +159,20 @@ void watchface_chrome_update_bt_connection(
   }
 }
 
-void watchface_chrome_refresh_bt(
-    const ColorPalette* palette,
-    const WatchfaceFrame* frame) {
-  if (!palette || !s_bt_layer || !frame) {
+void watchface_chrome_refresh_bt() {
+  if (!s_bt_layer) {
     return;
   }
 
-  s_bt_palette = palette;
-  layer_set_frame(s_bt_layer, *frame);
   layer_mark_dirty(s_bt_layer);
 }
 
-void watchface_chrome_destroy(
-    void) {
+void watchface_chrome_destroy() {
   if (s_location_layer) {
     text_layer_destroy(s_location_layer);
     s_location_layer = NULL;
   }
-  memset(s_location_buffer, 0, sizeof(s_location_buffer));
+  memcpy(s_location_buffer, WATCHFACE_OUTOFRANGE_TEXT, sizeof(WATCHFACE_OUTOFRANGE_TEXT));
 
   if (s_horiz_rule_layer) {
     layer_destroy(s_horiz_rule_layer);
@@ -185,5 +187,5 @@ void watchface_chrome_destroy(
     gbitmap_destroy(s_bt_icon);
     s_bt_icon = NULL;
   }
-  s_bt_palette = NULL;
+  s_watchface_palette = NULL;
 }

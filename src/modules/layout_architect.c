@@ -88,11 +88,8 @@ static void architect_calculate_health_layout(
 }
 #endif
 
-static int16_t place_battery_bar_vertically(
+static void place_battery_bar_vertically(
     WatchfaceSurface* surface) {
-  if (!surface) {
-    return 0;
-  }
   int16_t face_width = surface->face_width;
   int16_t face_height = surface->face_height;
 
@@ -111,59 +108,21 @@ static int16_t place_battery_bar_vertically(
   int16_t module_h = HELPER_SCALE_ROUND(face_height, BATTERY_BAR_SIZE_PERCENT, 100);
   module_y = (face_height - module_h) >> 1;
   surface->battery.track = GRect(module_x, module_y, BATTERY_TRACK_HEIGHT, module_h);
-  surface->battery.fill = GRect(
-      module_x + BATTERY_TRACK_FILL_OFFSET,
-      module_y + BATTERY_TRACK_FILL_OFFSET,
-      BATTERY_FILL_HEIGHT,
-      module_h - BATTERY_TRACK_FILL_DIFF);
 #else
   face_width -= (ICON_TEXT_GAP << 1);   // inset by icon_text_gap: left and right
   face_height -= (ICON_TEXT_GAP << 1);  // inset by icon_text_gap: top and bottom
   surface->battery.track = GRect(ICON_TEXT_GAP, ICON_TEXT_GAP, face_width, face_height);
-  surface->battery.fill =
-      grect_inset(surface->battery.track, GEdgeInsets(BATTERY_TRACK_FILL_OFFSET));
 #endif
-  return HELPER_MAX(BATTERY_BOLT_HEIGHT, BT_ICON_HEIGHT);
 }
 
-static int16_t place_battery_bar_horizontally(
-    WatchfaceSurface* surface) {
-  if (!surface) {
-    return 0;
-  }
-  GRect* time = &(surface->time.frame);
-  int16_t face_width = surface->face_width;
-
-  // Battery Band's width
-  int16_t battery_track_w = HELPER_SCALE_ROUND(face_width, BATTERY_BAR_SIZE_PERCENT, 100);
-
-  // Center the module horizontally (centered regardless of charging bolt
-  // visibility)
-  int16_t module_x = (face_width - battery_track_w) >> 1;
-  int16_t current_row_y = time->origin.y + time->size.h;
-
-  // The BT icon is at the same Y coordinate as the battery band
-  surface->bt_icon = GRect(module_x - BT_ICON_WIDTH, current_row_y, BT_ICON_WIDTH, BT_ICON_WIDTH);
+static void place_battery_bar_horizontally(
+    WatchfaceSurface* surface,
+    int16_t module_x,
+    int16_t current_row_y,
+    int16_t module_w) {
   // Y2: Y1 + 1/2 (height_band - height_track)
   int16_t module_y = current_row_y + ((BATTERY_BAND_HEIGHT - BATTERY_TRACK_HEIGHT) >> 1);
-  // Battery: Track first
-  surface->battery.track = GRect(module_x, module_y, battery_track_w, BATTERY_TRACK_HEIGHT);
-
-  // Battery: Fill
-  // Y3: Y2 + 1/2 (height_track - height_fill)
-  // The exception to computing module_x and module_w before using them
-  surface->battery.fill = GRect(
-      module_x + BATTERY_TRACK_FILL_OFFSET,
-      module_y + BATTERY_TRACK_FILL_OFFSET,
-      battery_track_w - BATTERY_TRACK_FILL_DIFF,
-      BATTERY_FILL_HEIGHT);
-
-  // Add the bolt to the right of the battery track
-  module_y = current_row_y;
-  module_x += battery_track_w;
-  surface->battery.bolt = GRect(module_x, module_y, BATTERY_BOLT_WIDTH, BATTERY_BOLT_HEIGHT);
-
-  return BATTERY_BAND_HEIGHT;
+  surface->battery.track = GRect(module_x, module_y, module_w, BATTERY_TRACK_HEIGHT);
 }
 
 static void architect_calculate_must_have_layout(
@@ -197,12 +156,17 @@ static void architect_calculate_must_have_layout(
   // The Y-position of the charging bolt and BT-icon are going to be the same
   // regardless of whether the bar is horizontal or vertical
   current_row_y += TIME_TEXT_HEIGHT;
-  // Advance the curent row's Y by BATTERY_BAND_HEIGHT
-  int battery_or_rule_h = 0;
+  // Anchor the status icons at the ends of the horizontal battery band in both orientations.
+  module_w = HELPER_SCALE_ROUND(face_width, BATTERY_BAR_SIZE_PERCENT, 100);
+  module_x = (face_width - module_w) >> 1;
+  surface->bt_icon = GRect(module_x - BT_ICON_WIDTH, current_row_y, BT_ICON_WIDTH, BT_ICON_HEIGHT);
+  surface->battery.bolt =
+      GRect(module_x + module_w, current_row_y, BATTERY_BOLT_WIDTH, BATTERY_BOLT_HEIGHT);
+
   if (surface->battery.is_vertical) {
-    battery_or_rule_h = place_battery_bar_vertically(surface);
+    place_battery_bar_vertically(surface);
   } else {
-    battery_or_rule_h = place_battery_bar_horizontally(surface);
+    place_battery_bar_horizontally(surface, module_x, current_row_y, module_w);
   }
 
   module_w = HELPER_SCALE_ROUND(HORIZ_RULE_SIZE_PERCENT, face_width, 100);
@@ -210,13 +174,12 @@ static void architect_calculate_must_have_layout(
   // horiz_row_offset = (next_row_h - HORIZ_RULE_HEIGHT) / 2
   surface->horiz_rule = GRect(
       module_x,
-      current_row_y + ((battery_or_rule_h - HORIZ_RULE_HEIGHT) >> 1),
+      current_row_y + ((BATTERY_BAND_HEIGHT - HORIZ_RULE_HEIGHT) >> 1),
       module_w,
       HORIZ_RULE_HEIGHT);
 
   // Climate and Date
-  // Advance the current_row_y by battery_or_rule_h
-  current_row_y += battery_or_rule_h;
+  current_row_y += BATTERY_BAND_HEIGHT;
   // For this row, anchor all modules at current-row's y
   // Climate Icon is at X_MARGIN
   module_w = ICON_WIDTH;
@@ -287,8 +250,13 @@ void relayout_battery(
     return;
   }
   if (surface->battery.is_vertical) {
-    (void)place_battery_bar_vertically(surface);
+    place_battery_bar_vertically(surface);
   } else {
-    (void)place_battery_bar_horizontally(surface);
+    const int16_t module_w = HELPER_SCALE_ROUND(surface->face_width, BATTERY_BAR_SIZE_PERCENT, 100);
+    place_battery_bar_horizontally(
+        surface,
+        (surface->face_width - module_w) >> 1,
+        surface->time.frame.origin.y + surface->time.frame.size.h,
+        module_w);
   }
 }
