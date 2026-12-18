@@ -1,9 +1,9 @@
 """Generate compile_commands.json from a verbose Pebble build log.
 
 The Pebble build emits `runner [...]` lines that contain the raw compiler
-arguments passed to `arm-none-eabi-gcc`. This script extracts those command
-lines, filters them to one platform, resolves the compiler to an absolute path
-when possible, and writes a clangd-friendly compile database.
+arguments passed to `arm-none-eabi-gcc`. This script extracts commands for
+one platform and existing C and header files under `src/` into a clangd
+compile database.
 """
 
 from __future__ import annotations
@@ -46,8 +46,8 @@ def configure_logging(verbose: bool) -> None:
   """Configure process logging."""
 
   logging.basicConfig(
-      level=logging.DEBUG if verbose else logging.INFO,
-      format="%(levelname)s: %(message)s",
+    level=logging.DEBUG if verbose else logging.INFO,
+    format="%(levelname)s: %(message)s",
   )
 
 
@@ -139,9 +139,9 @@ def extract_build_directory(output_arg: str, project_root: Path) -> Path | None:
 
 
 def normalize_compile_arguments(
-    args: Sequence[str],
-    compiler_path: str,
-    project_root: Path,
+  args: Sequence[str],
+  compiler_path: str,
+  project_root: Path,
 ) -> tuple[list[str], Path]:
   """Remove output flags and return cleaned arguments plus build directory."""
 
@@ -193,15 +193,16 @@ def resolve_source_file(build_dir: Path, args: Sequence[str]) -> Path:
 
 
 def iter_compile_commands(
-    log_lines: Iterable[str],
-    *,
-    project_root: Path,
-    compiler_name: str,
-    compiler_path: str,
-    platform_flag: str,
+  log_lines: Iterable[str],
+  *,
+  project_root: Path,
+  compiler_name: str,
+  compiler_path: str,
+  platform_flag: str,
 ) -> Iterable[CompileCommand]:
   """Yield normalized compile database entries from the build log."""
 
+  source_root = project_root / "src"
   for line_number, raw_line in enumerate(log_lines, start=1):
     args = extract_runner_args(strip_ansi(raw_line))
     if args is None:
@@ -219,10 +220,15 @@ def iter_compile_commands(
     except ValueError as exc:
       raise ValueError(f"Invalid compiler command at log line {line_number}: {exc}") from exc
 
+    if not source_file.is_relative_to(source_root):
+      continue
+    if source_file.suffix not in {".c", ".h"} or not source_file.is_file():
+      continue
+
     yield CompileCommand(
-        directory=str(build_dir),
-        file=str(source_file),
-        arguments=list(cleaned_args),
+      directory=str(build_dir),
+      file=str(source_file),
+      arguments=list(cleaned_args),
     )
 
 
@@ -235,11 +241,11 @@ def write_compile_database(commands: Sequence[CompileCommand], output_path: Path
 
 
 def generate_compile_database(
-    *,
-    log_path: Path,
-    output_path: Path,
-    platform: str = DEFAULT_PLATFORM,
-    compiler_path: Path | None = None,
+  *,
+  log_path: Path,
+  output_path: Path,
+  platform: str = DEFAULT_PLATFORM,
+  compiler_path: Path | None = None,
 ) -> int:
   """Parse a verbose build log and write its compile database."""
 
@@ -260,17 +266,17 @@ def generate_compile_database(
 
   if not entries_by_file:
     LOGGER.error(
-        "No compile commands found for platform `%s` in %s. "
-        "This usually means the build log came from an incremental build "
-        "with no compile steps. Run a clean verbose build and try again.",
-        platform,
-        log_path,
+      "No compile commands found for platform `%s` in %s. "
+      "This usually means the build log came from an incremental build "
+      "with no compile steps. Run a clean verbose build and try again.",
+      platform,
+      log_path,
     )
     return EXIT_PARSE_ERROR
 
   sorted_entries = [entries_by_file[key] for key in sorted(entries_by_file.keys())]
   write_compile_database(sorted_entries, output_path)
   LOGGER.info(
-      "Wrote %d compile commands for `%s` to %s", len(sorted_entries), platform, output_path
+    "Wrote %d compile commands for `%s` to %s", len(sorted_entries), platform, output_path
   )
   return EXIT_SUCCESS

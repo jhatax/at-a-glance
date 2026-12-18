@@ -29,5 +29,5 @@ pebble_build_verbose() {
 pebble_install_phone() {
   local phone_ip="$1"
   printf "Installing on phone with IP $phone_ip.\n"
-  run_command "install-phone" pebble install --phone "${phone_ip}"
+  run_command "install-phone" pebble install --phone "${phone_ip} ./build/at-a-glance-publish.pbw"
 }

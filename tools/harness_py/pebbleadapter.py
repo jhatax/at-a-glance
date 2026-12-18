@@ -66,7 +66,7 @@ def _load_pebble_tool() -> Path:
   compiler_path = sdk_root / "toolchain" / "arm-none-eabi" / "bin" / "arm-none-eabi-gcc"
   if not compiler_path.is_file():
     raise ImportError(f"Active SDK has no Pebble compiler: {compiler_path}")
-  return compiler_path.parent
+  return compiler_path
 
 
 try:
@@ -186,7 +186,7 @@ class PebbleAdapter:
     from qaharnessconfig import REPO_ROOT
     _wait_or_stop(self._stop)
     PebbleAdapter.kill_emulator(emulator)
-    self.install_emulator(emulator, REPO_ROOT / "build" / "at-a-glance.pbw")
+    self.install_emulator(emulator, REPO_ROOT / "build" / "at-a-glance-publish.pbw")
 
   def install_emulator(self, emulator: str, pbw_path: Path) -> None:
     from qaharnessruntime import (
@@ -220,7 +220,8 @@ class PebbleAdapter:
     command.sdk = None
     command._verbosity = 1 if verbose else 0
     waf_env = {
-      "PATH": os.pathsep.join((str(_PEBBLE_COMPILER_PATH), os.environ.get("PATH", os.defpath)))
+      "PATH":
+      os.pathsep.join((str(_PEBBLE_COMPILER_PATH.parent), os.environ.get("PATH", os.defpath)))
     }
     build_log_path = output_path or Path("build.log")
     capture_output = verbose or output_path is not None
@@ -272,6 +273,7 @@ class PebbleAdapter:
           log_path=build_log_path,
           output_path=compile_database_path,
           platform="emery",
+          compiler_path=_PEBBLE_COMPILER_PATH,
         )
         print(f"Compile database generated: {compile_database_path}")
       except Exception as exc: # noqa: BLE001
