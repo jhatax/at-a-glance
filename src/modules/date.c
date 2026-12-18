@@ -4,7 +4,7 @@
 
 #define MAX_STR_LEN 18
 static char s_date_buffer[MAX_STR_LEN] = {0};
-static TextLayer* s_date_layer = NULL;
+static TextLayer* s_date_layers[OVERLAPPING_TEXT_LAYER_COUNT];
 
 bool date_module_create(
     Layer* root,
@@ -14,9 +14,13 @@ bool date_module_create(
     return false;
   }
 
-  s_date_layer = substratum_renderer_create_text_layer(root, text, font);
-  if (!s_date_layer) {
-    APP_LOG(APP_LOG_LEVEL_ERROR, "Failed to create date text layer");
+  if (!substratum_renderer_create_text_layers(
+          root,
+          text,
+          s_date_layers,
+          OVERLAPPING_TEXT_LAYER_COUNT,
+          font)) {
+    APP_LOG(APP_LOG_LEVEL_ERROR, "Failed to create date text layers");
     return false;
   }
 
@@ -24,40 +28,40 @@ bool date_module_create(
 }
 
 void date_module_destroy() {
-  if (s_date_layer) {
-    text_layer_destroy(s_date_layer);
-    s_date_layer = NULL;
+  for (uint8_t i = 0; i < OVERLAPPING_TEXT_LAYER_COUNT; ++i) {
+    text_layer_destroy(s_date_layers[i]);
   }
+  memset(s_date_layers, 0, sizeof(s_date_layers));
 
   s_date_buffer[0] = '\0';
 }
 
+static const char* const c_weekdays[] = {
+    "Sun",
+    "Mon",
+    "Tue",
+    "Wed",
+    "Thu",
+    "Fri",
+    "Sat",
+};
+static const char* const c_months[] = {
+    "JAN",
+    "FEB",
+    "MAR",
+    "APR",
+    "MAY",
+    "JUN",
+    "JUL",
+    "AUG",
+    "SEP",
+    "OCT",
+    "NOV",
+    "DEC",
+};
+
 void date_module_update(
     const struct tm* local_time) {
-  static const char* const c_weekdays[] = {
-      "Su",
-      "Mo",
-      "Tu",
-      "We",
-      "Th",
-      "Fr",
-      "Sa",
-  };
-  static const char* const c_months[] = {
-      "Jan",
-      "Feb",
-      "Mar",
-      "Apr",
-      "May",
-      "Jun",
-      "Jul",
-      "Aug",
-      "Sep",
-      "Oct",
-      "Nov",
-      "Dec",
-  };
-
   if (!local_time) {
     return;
   }
@@ -65,7 +69,7 @@ void date_module_update(
   snprintf(
       s_date_buffer,
       MAX_STR_LEN,
-      "%s·%d·%s",
+      "%s %d %s",
       c_weekdays[local_time->tm_wday],
       local_time->tm_mday,
       c_months[local_time->tm_mon]);
@@ -73,12 +77,13 @@ void date_module_update(
 
 void date_module_refresh(
     const ColorPalette* palette) {
-  if (!s_date_layer || !palette) {
+  if (!palette) {
     return;
   }
 
-  substratum_renderer_update_text_layer(
-      s_date_layer,
+  substratum_renderer_update_text_layers(
+      s_date_layers,
+      OVERLAPPING_TEXT_LAYER_COUNT,
       s_date_buffer,
       substratum_renderer_color_for_role(palette, WATCHFACE_COLOR_ROLE_DATE));
 }

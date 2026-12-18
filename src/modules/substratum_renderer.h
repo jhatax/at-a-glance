@@ -6,9 +6,11 @@
 
 #define MODULE_PALETTE_LOADED(pal) (!(HELPER_COLOR_EQUAL(((pal).normal), ((pal).background))))
 
-TextLayer* substratum_renderer_create_text_layer(
+bool substratum_renderer_create_text_layers(
     Layer* parent,
     const WatchfaceTextSubstratum* text,
+    TextLayer** layers,
+    const uint8_t count,
     GFont font);
 
 Layer* substratum_renderer_create_icon_layer(
@@ -16,8 +18,9 @@ Layer* substratum_renderer_create_icon_layer(
     const WatchfaceFrame* icon,
     LayerUpdateProc update_proc);
 
-void substratum_renderer_update_text_layer(
-    TextLayer* layer,
+void substratum_renderer_update_text_layers(
+    TextLayer** layers,
+    const uint8_t count,
     const char* text,
     GColor text_color);
 
@@ -68,9 +71,9 @@ void substratum_renderer_mark_info_outofrange(
     const GColor color,
     const GColor background);
 
-void substratum_renderer_draw_filled_bolt_in_frame(
+void substratum_renderer_draw_filled_bolt(
     GContext* ctx,
     const GRect* frame,
     WatchfaceBolt* bolt,
-    GColor background,
-    GColor fill_color);
+    const GColor background,
+    const GColor fill_color);

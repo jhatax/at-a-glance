@@ -19,11 +19,9 @@ enum {
       WEATHER_TEMP_MIN_CELSIUS_TENTHS,   \
       WEATHER_TEMP_MAX_CELSIUS_TENTHS))
 
-#define VALID_IS_DAY(s) HELPER_VALUE_IN_RANGE((s), 0, 1)
-
 // Initialize static variables to known starting state values
 static Layer* s_climate_icon_layer = NULL;
-static TextLayer* s_temperature_layer = NULL;
+static TextLayer* s_temperature_layers[OVERLAPPING_TEXT_LAYER_COUNT];
 static char s_temperature_buffer[MAX_TEMPERATURE_STR_LEN] = {0};
 static int16_t s_temp_celsius_tenths = WEATHER_TEMP_OUTOFRANGE;
 static int16_t s_weather_condition = CLIMATE_CONDITION_OUTOFRANGE;
@@ -135,9 +133,13 @@ bool climate_module_create(
     return false;
   }
 
-  s_temperature_layer = substratum_renderer_create_text_layer(root, temp, text_font);
-  if (!s_temperature_layer) {
-    APP_LOG(APP_LOG_LEVEL_ERROR, "Failed to create climate temperature layer");
+  if (!substratum_renderer_create_text_layers(
+          root,
+          temp,
+          s_temperature_layers,
+          OVERLAPPING_TEXT_LAYER_COUNT,
+          text_font)) {
+    APP_LOG(APP_LOG_LEVEL_ERROR, "Failed to create climate temperature layers");
     return false;
   }
 
@@ -161,10 +163,11 @@ void climate_module_destroy() {
     s_climate_icon_layer = NULL;
     s_lightning_bolt = (WatchfaceBolt){0};
   }
-  if (s_temperature_layer) {
-    text_layer_destroy(s_temperature_layer);
-    s_temperature_layer = NULL;
+  for (uint8_t i = 0; i < OVERLAPPING_TEXT_LAYER_COUNT; ++i) {
+    text_layer_destroy(s_temperature_layers[i]);
   }
+  memset(s_temperature_layers, 0, sizeof(s_temperature_layers));
+
   s_temp_celsius_tenths = WEATHER_TEMP_OUTOFRANGE;
   s_climate_is_available = false;
   s_is_day = true;
@@ -183,33 +186,22 @@ void climate_module_update_climate(
   int celsius_tenths = update->celsius_tenths;
   int weather_condition = update->weather_condition;
   int is_day = update->is_day;
-  if (!update->complete || !(TEMPERATURE_IS_VALID(celsius_tenths)) ||
-      !(CLIMATE_CONDITION_IS_VALID(weather_condition)) || !(VALID_IS_DAY(is_day))) {
-    // Invalidate previous weather data
+  if (update->complete && TEMPERATURE_IS_VALID(celsius_tenths) &&
+      CLIMATE_CONDITION_IS_VALID(weather_condition)) {
+    if (!(0 == is_day || 1 == is_day)) {
+      // Calculate is_day using wallclock time
+      const time_t now = time(NULL);
+      const int hour = localtime(&now)->tm_hour;
+      s_is_day = (hour >= 7 && hour < 19);
+    } else {
+      s_is_day = (is_day == 1);
+    }
+    s_temp_celsius_tenths = celsius_tenths;
+    s_weather_condition = weather_condition;
+  } else {
     s_temp_celsius_tenths = WEATHER_TEMP_OUTOFRANGE;
     s_weather_condition = CLIMATE_CONDITION_OUTOFRANGE;
-    // Synchronize this with the default value -> which is true.
-    // Decision captured in `watchface.c` and applied wherever there is an invalid
-    // climate `packet` check or where a packet to invalidate climate originates.
     s_is_day = true;
-  } else {
-    // Set temperature
-    if (!(TEMPERATURE_IS_VALID(celsius_tenths))) {
-      APP_LOG(APP_LOG_LEVEL_WARNING, "Weather temperature invalid: value=%d", celsius_tenths);
-      celsius_tenths = WEATHER_TEMP_OUTOFRANGE;
-    }
-
-    s_temp_celsius_tenths = celsius_tenths;
-
-    // Set condition
-    if (!(CLIMATE_CONDITION_IS_VALID(weather_condition))) {
-      APP_LOG(APP_LOG_LEVEL_WARNING, "Weather condition invalid: value=%d", weather_condition);
-      weather_condition = CLIMATE_CONDITION_OUTOFRANGE;
-    }
-    s_weather_condition = weather_condition;
-
-    // Is it day or night?
-    s_is_day = (is_day == 1);
   }
 }
 
@@ -221,7 +213,7 @@ void climate_module_refresh_climate(
   }
   climate_module_update_palette(palette);
 
-  if (!s_temperature_layer || !MODULE_PALETTE_LOADED(s_climate_palette)) {
+  if (!MODULE_PALETTE_LOADED(s_climate_palette)) {
     return;
   }
 
@@ -232,7 +224,11 @@ void climate_module_refresh_climate(
   GColor text_color =
       is_temperature_available ? s_climate_palette.normal : s_climate_palette.outofrange;
 
-  substratum_renderer_update_text_layer(s_temperature_layer, s_temperature_buffer, text_color);
+  substratum_renderer_update_text_layers(
+      s_temperature_layers,
+      OVERLAPPING_TEXT_LAYER_COUNT,
+      s_temperature_buffer,
+      text_color);
 
   // Weather is available if there is a temperature and condition is known
   s_climate_is_available =

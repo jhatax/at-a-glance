@@ -4,7 +4,7 @@
 #include "substratum_computations.h"
 #include "watchface_debug.h"
 
-void substratum_renderer_draw_scaled_line_in_frame(
+inline void substratum_renderer_draw_scaled_line_in_frame(
     GContext* ctx,
     const GRect* frame,
     int16_t x0,
@@ -21,7 +21,7 @@ void substratum_renderer_draw_scaled_line_in_frame(
       substratum_renderer_scale_icon_x_y_in_frame(frame, x1, y1));
 }
 
-void substratum_renderer_fill_scaled_rect_from_corners_in_frame(
+inline void substratum_renderer_fill_scaled_rect_from_corners_in_frame(
     GContext* ctx,
     const GRect* frame,
     int16_t x0,
@@ -43,7 +43,7 @@ void substratum_renderer_fill_scaled_rect_from_corners_in_frame(
   graphics_fill_rect(ctx, rect, 0, GCornerNone);
 }
 
-void substratum_renderer_fill_scaled_circle_in_frame(
+inline void substratum_renderer_fill_scaled_circle_in_frame(
     GContext* ctx,
     const GRect* frame,
     int16_t x,
@@ -58,7 +58,7 @@ void substratum_renderer_fill_scaled_circle_in_frame(
   graphics_fill_circle(ctx, center, s_r);
 }
 
-void substratum_renderer_draw_scaled_circle_in_frame(
+inline void substratum_renderer_draw_scaled_circle_in_frame(
     GContext* ctx,
     const GRect* frame,
     int16_t x,
@@ -72,12 +72,12 @@ void substratum_renderer_draw_scaled_circle_in_frame(
   graphics_draw_circle(ctx, center, s_r);
 }
 
-void substratum_renderer_draw_filled_bolt_in_frame(
+inline void substratum_renderer_draw_filled_bolt(
     GContext* ctx,
     const GRect* frame,
     WatchfaceBolt* bolt,
-    GColor background,
-    GColor fill_color) {
+    const GColor background,
+    const GColor fill_color) {
   if (!ctx || !frame || !bolt) {
     return;
   }
@@ -86,33 +86,20 @@ void substratum_renderer_draw_filled_bolt_in_frame(
   graphics_context_set_fill_color(ctx, background);
   graphics_fill_rect(ctx, *frame, 0, GCornerNone);
 
-  const int8_t stroke_width = 2;
-  const int8_t offset = stroke_width;
-  const int8_t quarter = WATCHFACE_ICON_CENTER_X >> 1;
+  const int8_t spine = 1;
+  const int8_t shift = FULL_OR_COMPACT(2, 1);
+  const int8_t center = (int8_t)(frame->size.w >> 1);
+  const int8_t quarter = HELPER_ROUND_UP(center, 2);
+  const int8_t dim = frame->size.w;
 
   if (!bolt->initialized) {
     GPoint* points = bolt->bolt_points;
-    points[0] = substratum_renderer_scale_icon_x_y_in_frame(frame, WATCHFACE_ICON_CENTER_X, offset);
-    points[1] = substratum_renderer_scale_icon_x_y_in_frame(
-        frame,
-        quarter - offset,
-        WATCHFACE_ICON_CENTER_Y);
-    points[2] = substratum_renderer_scale_icon_x_y_in_frame(
-        frame,
-        WATCHFACE_ICON_CENTER_X + offset,
-        WATCHFACE_ICON_CENTER_Y);
-    points[3] = substratum_renderer_scale_icon_x_y_in_frame(
-        frame,
-        WATCHFACE_ICON_CENTER_X - offset,
-        WATCHFACE_ICON_GRID_HEIGHT - offset);
-    points[4] = substratum_renderer_scale_icon_x_y_in_frame(
-        frame,
-        WATCHFACE_ICON_GRID_WIDTH - quarter,
-        WATCHFACE_ICON_CENTER_Y - offset);
-    points[5] = substratum_renderer_scale_icon_x_y_in_frame(
-        frame,
-        WATCHFACE_ICON_CENTER_X - offset,
-        WATCHFACE_ICON_CENTER_Y - offset);
+    points[0] = GPoint(center + shift, shift);
+    points[1] = GPoint(quarter, center);
+    points[2] = GPoint(center + shift, center);
+    points[3] = GPoint(center - shift, dim - shift);
+    points[4] = GPoint(dim - quarter, center - spine);
+    points[5] = GPoint(center - shift, center - spine);
     points[6] = points[0];
 
     bolt->initialized = true;
@@ -132,12 +119,25 @@ void substratum_renderer_draw_filled_bolt_in_frame(
 
     // feather the bolt outline
     graphics_context_set_stroke_color(ctx, fill_color);
-    graphics_context_set_stroke_width(ctx, stroke_width);
+    graphics_context_set_stroke_width(ctx, spine);
+    gpath_draw_outline(ctx, &(bolt->path));
+
+    // offset the bolt by the spine
+    bolt->path.offset = GPoint(0, -spine);
+    // feather the offset bolt's outline
+    gpath_draw_outline(ctx, &(bolt->path));
+    bolt->path.offset = (GPoint){0};
+
+    // feather the offset bolt's outline
+    graphics_context_set_stroke_color(ctx, fill_color);
+    graphics_context_set_stroke_width(ctx, spine);
+
+    // Reset the offset to 0
     gpath_draw_outline(ctx, &(bolt->path));
   }
 }
 
-void substratum_renderer_draw_bitmap_in_rect(
+inline void substratum_renderer_draw_bitmap_in_rect(
     GContext* ctx,
     const GBitmap* bmp,
     const GRect* frame,
@@ -167,33 +167,42 @@ void substratum_renderer_mark_info_outofrange(
   // shared across metric and weather glyphs so missing-data affordance
   // does not drift between modules. Stroke-width set to 2.
   graphics_context_set_stroke_color(ctx, background);
-  graphics_context_set_stroke_width(ctx, 2);
-  substratum_renderer_draw_scaled_line_in_frame(ctx, frame, 1, 1, 26, 26);
+  graphics_context_set_stroke_width(ctx, FULL_OR_COMPACT(2, 1));
+  substratum_renderer_draw_scaled_line_in_frame(ctx, frame, 2, 2, 25, 25);
   graphics_context_set_stroke_color(ctx, color);
-  substratum_renderer_draw_scaled_line_in_frame(ctx, frame, 1, 1, 6, 6);
+  substratum_renderer_draw_scaled_line_in_frame(ctx, frame, 2, 2, 6, 6);
   substratum_renderer_draw_scaled_line_in_frame(ctx, frame, 11, 11, 16, 16);
-  substratum_renderer_draw_scaled_line_in_frame(ctx, frame, 21, 21, 26, 26);
+  substratum_renderer_draw_scaled_line_in_frame(ctx, frame, 21, 21, 25, 25);
 }
 
 // Module creation and lookup-helpers
-TextLayer* substratum_renderer_create_text_layer(
+bool substratum_renderer_create_text_layers(
     Layer* parent,
     const WatchfaceTextSubstratum* text,
+    TextLayer** layers,
+    const uint8_t count,
     GFont font) {
-  if (!parent || !text) {
-    return NULL;
+  if (!parent || !text || !layers ||
+      !HELPER_VALUE_IN_RANGE(count, 1, OVERLAPPING_TEXT_LAYER_COUNT)) {
+    return false;
   }
 
-  TextLayer* layer = text_layer_create(text->frame);
-  if (!layer) {
-    return NULL;
-  }
+  GRect frame = text->frame;
+  const int16_t text_w = text->context_width;
+  const int16_t frame_w = text->frame.size.w;
+  const int16_t h = frame.size.h;
+  const int16_t y = frame.origin.y;
+  int16_t x = frame.origin.x;
 
-  text_layer_set_background_color(layer, GColorClear);
-  text_layer_set_font(layer, font);
-  text_layer_set_text_alignment(layer, text->alignment);
-  layer_add_child(parent, text_layer_get_layer(layer));
-  return layer;
+  for (uint8_t i = 0; i < count; ++i) {
+    layers[i] = text_layer_create(GRect(x + i, y, text_w, h));
+    if (!layers[i] || (text_w + i) > frame_w) return false;
+    text_layer_set_background_color(layers[i], GColorClear);
+    text_layer_set_font(layers[i], font);
+    text_layer_set_text_alignment(layers[i], text->alignment);
+    layer_add_child(parent, text_layer_get_layer(layers[i]));
+  }
+  return true;
 }
 
 Layer* substratum_renderer_create_icon_layer(
@@ -216,32 +225,33 @@ Layer* substratum_renderer_create_icon_layer(
   return layer;
 }
 
-void substratum_renderer_update_text_layer(
-    TextLayer* layer,
+void substratum_renderer_update_text_layers(
+    TextLayer** layers,
+    const uint8_t count,
     const char* text,
     GColor text_color) {
-  if (!layer || !text) {
+  if (!layers || !HELPER_VALUE_IN_RANGE(count, 1, OVERLAPPING_TEXT_LAYER_COUNT) || !text) {
     return;
   }
 
+  TextLayer* current = NULL;
+  for (uint8_t i = 0; i < count; ++i) {
+    current = layers[i];
+    if (!current) continue;
 #if ATAGLANCE_DEBUG
-  // Visual indicator of text layer size and text rendering
-  GColor switched = gcolor_legible_over(text_color);
-  text_layer_set_background_color(layer, text_color);
-  text_layer_set_text_color(layer, switched);
-  text_layer_set_text(layer, text);
+    // Visual indicator of text layer size and text rendering
+    GColor switched = gcolor_legible_over(text_color);
+    text_layer_set_background_color(current, text_color);
+    text_layer_set_text_color(current, switched);
 #else
-  text_layer_set_background_color(layer, GColorClear);
-  // Write the text twice, once in the clear color, then in the text color
-  // Will this increase contrast?
-  text_layer_set_text_color(layer, GColorClear);
-  text_layer_set_text(layer, text);
-  text_layer_set_text_color(layer, text_color);
-  text_layer_set_text(layer, text);
+    text_layer_set_background_color(current, GColorClear);
+    text_layer_set_text_color(current, text_color);
 #endif
+    text_layer_set_text(current, text);
+  }
 }
 
-GColor substratum_renderer_color_for_role(
+inline GColor substratum_renderer_color_for_role(
     const ColorPalette* palette,
     WatchfaceColorRole role) {
   if (!palette) {

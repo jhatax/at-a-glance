@@ -791,7 +791,7 @@ void draw_climate_icon(
       draw_weather_snow_showers_icon(ctx, frame, climate_palette);
       break;
     case WEATHER_ICON_THUNDERSTORM:
-      substratum_renderer_draw_filled_bolt_in_frame(
+      substratum_renderer_draw_filled_bolt(
           ctx,
           frame,
           bolt,

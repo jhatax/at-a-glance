@@ -27,7 +27,7 @@ static BpmPalette s_bpm_palette = {0};
 static char s_bpm_buffer[MAX_STR_LEN] = {0};
 static GBitmap* s_bpm_bitmap = NULL;
 static Layer* s_bpm_icon_layer = NULL;
-static TextLayer* s_bpm_layer = NULL;
+static TextLayer* s_bpm_layers[OVERLAPPING_TEXT_LAYER_COUNT];
 static bool s_bpm_is_valid = false;
 
 // This needs to be the main color of the BPM icon
@@ -166,7 +166,11 @@ static void update_bpm() {
     text_color = s_bpm_palette.outofrange;
   }
 
-  substratum_renderer_update_text_layer(s_bpm_layer, s_bpm_buffer, text_color);
+  substratum_renderer_update_text_layers(
+      s_bpm_layers,
+      OVERLAPPING_TEXT_LAYER_COUNT,
+      s_bpm_buffer,
+      text_color);
 
   if (s_bpm_icon_layer) {
     layer_mark_dirty(s_bpm_icon_layer);
@@ -182,10 +186,13 @@ bool bpm_module_create(
     return false;
   }
 
-  s_bpm_layer = substratum_renderer_create_text_layer(root, text, font);
-
-  if (!s_bpm_layer) {
-    APP_LOG(APP_LOG_LEVEL_ERROR, "Failed to create BPM text layer");
+  if (!substratum_renderer_create_text_layers(
+          root,
+          text,
+          s_bpm_layers,
+          OVERLAPPING_TEXT_LAYER_COUNT,
+          font)) {
+    APP_LOG(APP_LOG_LEVEL_ERROR, "Failed to create BPM text layers");
     return false;
   }
 
@@ -220,10 +227,11 @@ void bpm_module_destroy() {
     layer_destroy(s_bpm_icon_layer);
     s_bpm_icon_layer = NULL;
   }
-  if (s_bpm_layer) {
-    text_layer_destroy(s_bpm_layer);
-    s_bpm_layer = NULL;
+  for (uint8_t i = 0; i < OVERLAPPING_TEXT_LAYER_COUNT; ++i) {
+    text_layer_destroy(s_bpm_layers[i]);
   }
+  memset(s_bpm_layers, 0, sizeof(s_bpm_layers));
+
   if (s_bpm_bitmap) {
     gbitmap_destroy(s_bpm_bitmap);
     s_bpm_bitmap = NULL;

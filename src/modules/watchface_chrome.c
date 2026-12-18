@@ -4,7 +4,7 @@
 #include "substratum_renderer.h"
 
 static const ColorPalette* s_watchface_palette = NULL;
-static TextLayer* s_location_layer = NULL;
+static TextLayer* s_location_layers[OVERLAPPING_TEXT_LAYER_COUNT];
 static char s_location_buffer[WATCHFACE_EVENT_LOCATION_BUFFER_SIZE] = WATCHFACE_OUTOFRANGE_TEXT;
 static Layer* s_horiz_rule_layer = NULL;
 static GBitmap* s_bt_icon = NULL;
@@ -24,9 +24,13 @@ bool watchface_chrome_create_location(
     return false;
   }
 
-  s_location_layer = substratum_renderer_create_text_layer(watchface, location, location_font);
-  if (!s_location_layer) {
-    APP_LOG(APP_LOG_LEVEL_ERROR, "Failed to create location layer");
+  if (!substratum_renderer_create_text_layers(
+          watchface,
+          location,
+          s_location_layers,
+          OVERLAPPING_TEXT_LAYER_COUNT,
+          location_font)) {
+    APP_LOG(APP_LOG_LEVEL_ERROR, "Failed to create location layers");
     return false;
   }
 
@@ -44,14 +48,15 @@ void watchface_chrome_update_location(
 }
 
 void watchface_chrome_refresh_location() {
-  if (!s_watchface_palette || !s_location_layer) {
+  if (!s_watchface_palette) {
     return;
   }
 
   const bool no_location =
       strncmp(s_location_buffer, WATCHFACE_OUTOFRANGE_TEXT, sizeof(WATCHFACE_OUTOFRANGE_TEXT)) == 0;
-  substratum_renderer_update_text_layer(
-      s_location_layer,
+  substratum_renderer_update_text_layers(
+      s_location_layers,
+      OVERLAPPING_TEXT_LAYER_COUNT,
       s_location_buffer,
       no_location ? s_watchface_palette->outofrange_text : s_watchface_palette->primary_text);
 }
@@ -167,10 +172,10 @@ void watchface_chrome_refresh_bt() {
 }
 
 void watchface_chrome_destroy() {
-  if (s_location_layer) {
-    text_layer_destroy(s_location_layer);
-    s_location_layer = NULL;
+  for (uint8_t i = 0; i < OVERLAPPING_TEXT_LAYER_COUNT; ++i) {
+    text_layer_destroy(s_location_layers[i]);
   }
+  memset(s_location_layers, 0, sizeof(s_location_layers));
   memcpy(s_location_buffer, WATCHFACE_OUTOFRANGE_TEXT, sizeof(WATCHFACE_OUTOFRANGE_TEXT));
 
   if (s_horiz_rule_layer) {

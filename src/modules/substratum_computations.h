@@ -5,8 +5,7 @@
 #include "helper_computations.h"
 #include "layout_blueprints.h"
 
-#define SUBSTRATUM_VALID_DESIGN_X(x) HELPER_VALUE_IN_RANGE((x), 0, (WATCHFACE_ICON_GRID_WIDTH - 1))
-#define SUBSTRATUM_VALID_DESIGN_Y(y) HELPER_VALUE_IN_RANGE((y), 0, (WATCHFACE_ICON_GRID_HEIGHT - 1))
+#define SUBSTRATUM_VALID_DESIGN_DIM(x) HELPER_VALUE_IN_RANGE((x), 0, (WATCHFACE_ICON_DIMS - 1))
 #define SUBSTRATUM_RENDERER_ICON_STROKE_WIDTH(frame_min, stroke_w) \
   HELPER_CLAMP_MIN((HELPER_IF_ELSE(((frame_min) < 20), ((stroke_w) - 1), (stroke_w))), 1)
 

@@ -27,7 +27,7 @@ static GColor s_steps_color;
 
 static char s_steps_buffer[MAX_STR_LEN] = {0};
 static GBitmap* s_steps_bitmap = NULL;
-static TextLayer* s_steps_layer = NULL;
+static TextLayer* s_steps_layers[OVERLAPPING_TEXT_LAYER_COUNT];
 static Layer* s_steps_icon_layer = NULL;
 static Layer* s_steps_progress_layer = NULL;
 static int s_steps = STEPS_INVALID;
@@ -193,7 +193,7 @@ static void steps_progress_update_proc(
 static void apply_steps_value(
     int steps,
     bool is_available) {
-  if (!s_steps_layer || !MODULE_PALETTE_LOADED(s_steps_palette)) {
+  if (!MODULE_PALETTE_LOADED(s_steps_palette)) {
     return;
   }
 
@@ -213,7 +213,11 @@ static void apply_steps_value(
     text_color = s_steps_palette.outofrange;
   }
 
-  substratum_renderer_update_text_layer(s_steps_layer, s_steps_buffer, text_color);
+  substratum_renderer_update_text_layers(
+      s_steps_layers,
+      OVERLAPPING_TEXT_LAYER_COUNT,
+      s_steps_buffer,
+      text_color);
 
   // Update visual elements (icon & progress)
   if (s_steps_icon_layer) {
@@ -264,10 +268,13 @@ bool steps_module_create(
     return false;
   }
 
-  s_steps_layer = substratum_renderer_create_text_layer(root, text, font);
-
-  if (!s_steps_layer) {
-    APP_LOG(APP_LOG_LEVEL_ERROR, "Failed to create steps text layer");
+  if (!substratum_renderer_create_text_layers(
+          root,
+          text,
+          s_steps_layers,
+          OVERLAPPING_TEXT_LAYER_COUNT,
+          font)) {
+    APP_LOG(APP_LOG_LEVEL_ERROR, "Failed to create steps text layers");
     return false;
   }
 
@@ -325,10 +332,10 @@ bool steps_module_create(
 }
 
 void steps_module_destroy() {
-  if (s_steps_layer) {
-    text_layer_destroy(s_steps_layer);
-    s_steps_layer = NULL;
+  for (uint8_t i = 0; i < OVERLAPPING_TEXT_LAYER_COUNT; ++i) {
+    text_layer_destroy(s_steps_layers[i]);
   }
+  memset(s_steps_layers, 0, sizeof(s_steps_layers));
 
   if (s_steps_bitmap) {
     gbitmap_destroy(s_steps_bitmap);

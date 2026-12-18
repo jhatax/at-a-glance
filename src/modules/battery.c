@@ -87,16 +87,16 @@ static void battery_bolt_update_proc(
     GContext* ctx);
 
 #ifdef PBL_ROUND
-static const int16_t pie_slice = HELPER_SCALE_ROUND(BATTERY_BAR_SIZE_PERCENT, 180, 100);
-static const uint16_t deg_offset = HELPER_ROUND_UP((180 - pie_slice), 2);
-static const uint16_t bottom = 180 - deg_offset;
+static const int16_t PIE_SLICE = HELPER_SCALE_ROUND(BATTERY_TRACK_MAXDIM_PERCENT, 180, 100);
+static const uint16_t DEGREE_OFFSET = HELPER_ROUND_UP((180 - PIE_SLICE), 2);
+static const uint16_t BOTTOM_DEGREE = 180 - DEGREE_OFFSET;
 
 static void update_round_vertical_track_fill(
     Layer* layer,
     GContext* ctx,
     const uint8_t charge_percent) {
   // Let's calculate the top and bottom angle if this were to be a full battery
-  uint16_t top = deg_offset;
+  uint16_t top = DEGREE_OFFSET;
   // Erase the battery background so that the latest percent is displayed
   graphics_context_set_fill_color(ctx, s_battery_palette.track);
   GRect battery_track = layer_get_bounds(layer);
@@ -104,21 +104,21 @@ static void update_round_vertical_track_fill(
       ctx,
       battery_track,
       GOvalScaleModeFitCircle,
-      BATTERY_TRACK_HEIGHT,
+      BATTERY_TRACK_MINDIM,
       DEG_TO_TRIGANGLE(top),
-      DEG_TO_TRIGANGLE(bottom));
+      BOTTOM_DEGREE);
 
   // Now fill the inside of the track up to the charge width.
   // Calculate the top based on the current charge_percent
-  top += HELPER_SCALE_ROUND(pie_slice, (100 - charge_percent), 100);
+  top += HELPER_SCALE_ROUND(PIE_SLICE, (100 - charge_percent), 100);
   graphics_context_set_fill_color(ctx, calculate_battery_color(charge_percent));
   graphics_fill_radial(
       ctx,
       grect_inset(battery_track, GEdgeInsets(BATTERY_TRACK_FILL_INSET)),
       GOvalScaleModeFitCircle,
-      BATTERY_TRACK_HEIGHT - 2 * BATTERY_TRACK_FILL_INSET,
+      BATTERY_TRACK_MINDIM - 2 * BATTERY_TRACK_FILL_INSET,
       DEG_TO_TRIGANGLE(top),
-      DEG_TO_TRIGANGLE(bottom));
+      BOTTOM_DEGREE);
 }
 #endif
 
@@ -164,7 +164,7 @@ static void battery_bolt_update_proc(
     return;
   }
   GRect bounds = layer_get_bounds(layer);
-  substratum_renderer_draw_filled_bolt_in_frame(
+  substratum_renderer_draw_filled_bolt(
       ctx,
       &bounds,
       &s_charging_bolt,

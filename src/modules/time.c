@@ -5,7 +5,7 @@
 
 #define MAX_STR_LEN 8
 static char s_time_buffer[MAX_STR_LEN] = {0};
-static TextLayer* s_time_layer = NULL;
+static TextLayer* s_time_layers[OVERLAPPING_TEXT_LAYER_COUNT];
 
 bool time_module_create(
     Layer* root,
@@ -15,8 +15,12 @@ bool time_module_create(
     return false;
   }
 
-  s_time_layer = substratum_renderer_create_text_layer(root, text, font);
-  if (!s_time_layer) {
+  if (!substratum_renderer_create_text_layers(
+          root,
+          text,
+          s_time_layers,
+          ARRAY_LENGTH(s_time_layers),
+          font)) {
     APP_LOG(APP_LOG_LEVEL_ERROR, "Failed to create time text layer");
     return false;
   }
@@ -25,10 +29,10 @@ bool time_module_create(
 }
 
 void time_module_destroy() {
-  if (s_time_layer) {
-    text_layer_destroy(s_time_layer);
-    s_time_layer = NULL;
+  for (uint8_t i = 0; i < ARRAY_LENGTH(s_time_layers); ++i) {
+    text_layer_destroy(s_time_layers[i]);
   }
+  memset(s_time_layers, 0, sizeof(s_time_layers));
 
   s_time_buffer[0] = '\0';
 }
@@ -48,12 +52,13 @@ void time_module_update(
 
 void time_module_refresh(
     const ColorPalette* palette) {
-  if (!s_time_layer || !palette) {
+  if (!palette) {
     return;
   }
 
-  substratum_renderer_update_text_layer(
-      s_time_layer,
+  substratum_renderer_update_text_layers(
+      s_time_layers,
+      ARRAY_LENGTH(s_time_layers),
       s_time_buffer,
       substratum_renderer_color_for_role(palette, WATCHFACE_COLOR_ROLE_TIME));
 }
