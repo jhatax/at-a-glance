@@ -274,7 +274,7 @@ for (const platform of ['aplite', 'diorite', 'flint']) {
 
     for (const enabled of [true, false]) {
       harness.emit('webviewclosed', {
-        response: JSON.stringify({ THEME_SCHEDULE: enabled, THEME: '4' }),
+        response: JSON.stringify({ THEME_SCHEDULE: enabled, THEME: 4 }),
       });
       await settlePromises();
     }
@@ -286,9 +286,36 @@ for (const platform of ['aplite', 'diorite', 'flint']) {
   });
 }
 
+test('scheduled themes ignore numeric strings in either Clay picker', async () => {
+  const harness = createHarness({ watchInfo: { platform: 'emery', firmware: { major: 4 } } });
+  const { THEME, STEPS_GOAL } = harness.messageKeys;
+
+  for (const [lightTheme, darkTheme] of [
+    [2, 8],
+    ['2', 8],
+    [2, '8'],
+  ]) {
+    harness.emit('webviewclosed', {
+      response: JSON.stringify({
+        THEME_SCHEDULE: 1,
+        THEME: 4,
+        LIGHT_THEME: lightTheme,
+        DARK_THEME: darkTheme,
+      }),
+    });
+    await settlePromises();
+  }
+
+  assert.deepEqual(harness.messages, [
+    { [THEME]: 10, [STEPS_GOAL]: 10000 },
+    { [THEME]: 4, [STEPS_GOAL]: 10000 },
+    { [THEME]: 4, [STEPS_GOAL]: 10000 },
+  ]);
+});
+
 for (const [label, platform, theme, orientation, expectedTheme, expectedOrientation] of [
   ['integer selections', undefined, 4, 1, 4, 1],
-  ['numeric strings', undefined, '4', '1', 4, 1],
+  ['numeric strings use the defaults', undefined, '4', '1', 1, 0],
   ['blank selections without watch info', undefined, '', '', 1, 0],
   ['non-numeric selections on Emery', 'emery', 'dark', 'vertical', 1, 0],
   ['non-numeric selections on Chalk', 'chalk', 'dark', 'vertical', 1, 1],
@@ -310,13 +337,15 @@ for (const [label, platform, theme, orientation, expectedTheme, expectedOrientat
 }
 
 for (const [label, preset, custom, expected] of [
-  ['preset', '8000', '', 8000],
-  ['custom goal overrides the preset', '8000', '12000', 12000],
-  ['custom goal below the former minimum', '8000', '3000', 3000],
-  ['custom goal at the minimum', '8000', '1', 1],
-  ['custom goal below the minimum', '8000', '0', 1],
-  ['custom goal above the maximum', '8000', '40000', 32000],
-  ['missing goal uses the default', '', '', 10000],
+  ['preset when Clay serializes an empty custom goal as zero', 8000, 0, 8000],
+  ['custom goal overrides the preset', 8000, 12000, 12000],
+  ['custom goal below the former minimum', 8000, 3000, 3000],
+  ['custom goal at the minimum', 8000, 1, 1],
+  ['custom goal below the minimum', 8000, -1, 1],
+  ['custom goal above the maximum', 8000, 40000, 32000],
+  ['missing goal uses the default', undefined, undefined, 10000],
+  ['string preset uses the default', '8000', 0, 10000],
+  ['string custom goal uses the default', 8000, '12000', 10000],
 ]) {
   test('saving health settings sends one step goal for ' + label, async () => {
     const harness = createHarness({ watchInfo: { platform: 'emery', firmware: { major: 4 } } });
@@ -342,8 +371,8 @@ test('saving settings omits the step goal on a watch without Health', async () =
   harness.emit('webviewclosed', {
     response: JSON.stringify({
       THEME: 1,
-      STEPS_GOAL_PRESET: '8000',
-      STEPS_GOAL_CUSTOM: '12000',
+      STEPS_GOAL_PRESET: 8000,
+      STEPS_GOAL_CUSTOM: 12000,
     }),
   });
   await settlePromises();

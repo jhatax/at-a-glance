@@ -4,6 +4,7 @@ var clayConfig = require('./config.json');
 var messageKeys = require('message_keys');
 var createRefreshController = require('./weather_location').createRefreshController;
 var areEqualObjects = require('./weather_location').areEqualObjects;
+var useWallClockForIsDay = require('./weather_location').useWallClockForIsDay;
 const watch_aplite = {
   platform: 'aplite',
   model: '',
@@ -80,29 +81,23 @@ function supportsHealth() {
 }
 
 function clampStepsGoal(goal) {
-  if (goal < STEPS_GOAL_MIN) {
-    return STEPS_GOAL_MIN;
-  }
-  if (goal > STEPS_GOAL_MAX) {
-    return STEPS_GOAL_MAX;
-  }
-  return goal;
+  return typeof goal === 'number'
+    ? goal < STEPS_GOAL_MIN
+      ? STEPS_GOAL_MIN
+      : goal > STEPS_GOAL_MAX
+        ? STEPS_GOAL_MAX
+        : goal
+    : STEPS_GOAL_DEFAULT;
 }
 
 function calculateStepsGoal(settings) {
-  var goal = STEPS_GOAL_DEFAULT;
-  if (settings) {
-    var presetGoal = parseInt(settings[messageKeys.STEPS_GOAL_PRESET]);
-    var customGoal = parseInt(settings[messageKeys.STEPS_GOAL_CUSTOM]);
-
-    if (!isNaN(customGoal)) {
-      goal = clampStepsGoal(customGoal);
-    } else if (!isNaN(presetGoal)) {
-      goal = clampStepsGoal(presetGoal);
-    }
-  }
-
-  return goal;
+  return settings
+    ? clampStepsGoal(
+        settings[messageKeys.STEPS_GOAL_CUSTOM]
+          ? settings[messageKeys.STEPS_GOAL_CUSTOM]
+          : settings[messageKeys.STEPS_GOAL_PRESET]
+      )
+    : STEPS_GOAL_DEFAULT;
 }
 
 Pebble.addEventListener('showConfiguration', () => {
@@ -147,12 +142,19 @@ Pebble.addEventListener('webviewclosed', (env) => {
   delete dict[messageKeys.STEPS_GOAL_CUSTOM];
 
   if (dict[messageKeys.THEME_SCHEDULE]) {
+    // For a scheduled theme switch, LIGHT_THEME and DARK_THEME are only set for color devices.
+    // For Monochrome, there is only one theme, THEME_MIXED_BW_WB.
     if (dict[messageKeys.DARK_THEME] && dict[messageKeys.LIGHT_THEME]) {
-      let dt = Number.parseInt(String(dict[messageKeys.DARK_THEME]));
-      let lt = Number.parseInt(String(dict[messageKeys.LIGHT_THEME]));
-      if (!isNaN(dt) && !isNaN(lt)) dict[messageKeys.THEME] = lt | dt;
-      // if there is a parsing error, log the issue
-      else console.log('Malformed theme-pair provided for scheduled switches');
+      let dt = dict[messageKeys.DARK_THEME];
+      let lt = dict[messageKeys.LIGHT_THEME];
+      // if these are numbers
+      if (
+        typeof dt === 'number' &&
+        typeof lt === 'number' &&
+        Number.isFinite(dt) &&
+        Number.isFinite(lt)
+      )
+        dict[messageKeys.THEME] = lt | dt;
     } else dict[messageKeys.THEME] = THEME_MIXED_BW_WB;
     // For Monochrome devices
   }
@@ -162,17 +164,18 @@ Pebble.addEventListener('webviewclosed', (env) => {
   delete dict[messageKeys.LIGHT_THEME];
 
   if (dict[messageKeys.THEME] !== undefined) {
-    const theme = Number.parseInt(String(dict[messageKeys.THEME]));
-    dict[messageKeys.THEME] = Number.isInteger(theme) ? theme : THEME_DEFAULT;
+    const theme = dict[messageKeys.THEME];
+    dict[messageKeys.THEME] = typeof theme === 'number' ? theme : THEME_DEFAULT;
   }
 
   if (dict[messageKeys.BATTERY_ORIENTATION] !== undefined) {
-    const batt_or = Number.parseInt(String(dict[messageKeys.BATTERY_ORIENTATION]));
-    dict[messageKeys.BATTERY_ORIENTATION] = Number.isInteger(batt_or)
-      ? batt_or
-      : ['chalk', 'gabbro'].includes(watch.platform)
-        ? 1
-        : 0;
+    const batt_or = dict[messageKeys.BATTERY_ORIENTATION];
+    dict[messageKeys.BATTERY_ORIENTATION] =
+      1 === batt_or || 0 === batt_or
+        ? batt_or
+        : ['chalk', 'gabbro'].includes(watch.platform)
+          ? 1
+          : 0;
   }
 
   requestQ.enqueue(() => {
@@ -196,7 +199,7 @@ function calculateIsDay(properties) {
   var ss_ts = properties && properties.sunset && properties.sunset.timestamp;
   var sr_secs = null;
   var ss_secs = null;
-  if (sr_ts && sr_ts.value && Number.isFinite(sr_ts.value)) {
+  if (sr_ts && sr_ts.value && typeof sr_ts.value === 'number' && Number.isFinite(sr_ts.value)) {
     sr_secs = sr_ts.value;
   } else {
     sr_secs =
@@ -205,8 +208,9 @@ function calculateIsDay(properties) {
       properties.daily_sunrise.series.timestamp &&
       properties.daily_sunrise.series.timestamp.values &&
       properties.daily_sunrise.series.timestamp.values[0];
+    sr_secs = typeof sr_secs === 'number' ? sr_secs : undefined;
   }
-  if (ss_ts && ss_ts.value && Number.isFinite(ss_ts.value)) {
+  if (ss_ts && ss_ts.value && typeof ss_ts.value === 'number' && Number.isFinite(ss_ts.value)) {
     ss_secs = ss_ts.value;
   } else {
     ss_secs =
@@ -215,16 +219,16 @@ function calculateIsDay(properties) {
       properties.daily_sunset.series.timestamp &&
       properties.daily_sunset.series.timestamp.values &&
       properties.daily_sunset.series.timestamp.values[0];
-  }
-  const now = Date.now();
-  if (!Number.isFinite(sr_secs) || !Number.isFinite(ss_secs) || sr_secs >= ss_secs) {
-    // We couldn't find sunrise, sunset data; use 7pm to 7am as a proxy.
-    const now_hrs = new Date(now).getHours();
-    return now_hrs >= 7 && now_hrs < 19 ? 1 : 0;
+    ss_secs = typeof ss_secs === 'number' ? ss_secs : undefined;
   }
 
-  const nowSeconds = now / 1000;
-  return nowSeconds >= sr_secs && nowSeconds < ss_secs ? 1 : 0;
+  if (!Number.isFinite(sr_secs) || !Number.isFinite(ss_secs) || sr_secs >= ss_secs) {
+    // We couldn't find sunrise, sunset data; use 7pm to 7am as a proxy.
+    return useWallClockForIsDay();
+  } else {
+    const nowSeconds = Date.now() / 1000;
+    return nowSeconds >= sr_secs && nowSeconds < ss_secs ? 1 : 0;
+  }
 }
 
 function mapWeatherCondition(conditionCode) {
@@ -309,12 +313,7 @@ function sendClimatePayload(properties) {
     }
     if (climate_valid) {
       climate.WEATHER_CONDITION = returned;
-      returned = calculateIsDay(properties);
-      // is_day defaults to true, to satisfy product decision if both are true:
-      // 1. malformed or unavailable data is provided; and,
-      // 2. the current hour cannot be determined.
-      returned = -1 == returned ? 1 : returned;
-      climate.IS_DAY = returned;
+      climate.IS_DAY = calculateIsDay(properties);
       climate_valid = !areEqualObjects(climate, prevClimate);
     }
     if (climate_valid && 3 == Object.keys(climate).length) {
@@ -325,7 +324,7 @@ function sendClimatePayload(properties) {
       sendPayload({
         payload: climate,
         success: () => {
-          if (previousUnit == -1 && Number.isFinite(climate.TEMP_UNIT)) {
+          if (-1 == previousUnit) {
             // The TEMP_UNIT was added to the payload because there isn't a default
             previousUnit = climate.TEMP_UNIT;
           }
@@ -378,7 +377,7 @@ function subscribeToWeatherLocation() {
             }
           }
         }),
-      onError: (err) => console.log('Pebble weather subscription failed: ' + err.code),
+      onError: (_) => null,
     });
   }
 }
@@ -410,7 +409,7 @@ function subscribeToTemperatureUnit() {
             })
           );
         }),
-      onError: (err) => console.log('Temperature preference subscription failed: ' + err.code),
+      onError: (_) => null,
     });
   }
 }

@@ -136,22 +136,23 @@ function createRefreshController(requestQ, sendPayload) {
         }
 
         try {
-          var data = JSON.parse(xhr.responseText);
-          var info = data.current;
-          if (
-            info &&
-            Number.isFinite(info.temperature_2m) &&
-            info.temperature_2m >= -160 &&
-            info.temperature_2m <= 160 &&
-            Number.isInteger(info.weather_code) &&
-            info.weather_code >= 0 &&
-            (info.is_day === 0 || info.is_day === 1)
-          ) {
-            resolve({
-              TEMPERATURE: Math.round(info.temperature_2m * 10),
-              WEATHER_CONDITION: info.weather_code,
-              IS_DAY: info.is_day,
-            });
+          let data = JSON.parse(xhr.responseText);
+          let info = (data || {}).current;
+          if (info) {
+            let is_day = info.is_day;
+            is_day = is_day === 0 || is_day === 1 ? is_day : useWallClockForIsDay();
+            let temp = info.temperature_2m;
+            let code = info.weather_code;
+            if (Number.isFinite(temp * 10) && Number.isFinite(code) && code >= 0) {
+              resolve({
+                TEMPERATURE: Math.round(info.temperature_2m * 10),
+                WEATHER_CONDITION: info.weather_code,
+                IS_DAY: is_day,
+              });
+            } else {
+              reject('Weather fetch retrieved invalid values');
+              return;
+            }
           } else {
             reject('Weather fetch retrieved invalid values');
             return;
@@ -312,7 +313,14 @@ function createRefreshController(requestQ, sendPayload) {
     fetchWaitRepeat();
   };
 }
+
+function useWallClockForIsDay() {
+  const now_hrs = new Date(Date.now()).getHours();
+  return now_hrs >= 7 && now_hrs < 19 ? 1 : 0;
+}
+
 module.exports = {
   createRefreshController: createRefreshController,
   areEqualObjects: areEqualObjects,
+  useWallClockForIsDay: useWallClockForIsDay,
 };
