@@ -87,6 +87,16 @@ static void refresh_steps() {
 }
 #endif
 
+/*
+ * watchface_dispatch_updates() sets s_update_context for selected
+ * update handlers. watchface_refresh() sets s_refresh_view for selected
+ * refresh handlers. Slot handlers run synchronously in each pass.
+ *
+ * Static storage keeps this context off the stack on RAM-constrained
+ * watches. Pebble's app event loop runs one event callback at a time.
+ * Slot handlers must never re-enter dispatch, so each pass finishes
+ * before another pass can overwrite its context.
+ */
 static const WatchfaceSlot s_slots[SLOT_COUNT] = {
     [SLOT_TIME] = {.update = update_time, .refresh = refresh_time},
     [SLOT_DATE] = {.update = update_date, .refresh = refresh_date},
@@ -122,7 +132,7 @@ void watchface_refresh(
   s_refresh_view = (WatchfaceView){.surface = surface, .settings = settings};
   updates.raw &= created.raw;
   for (UpdateSlotId slot = SLOT_TIME; slot < SLOT_COUNT; ++slot) {
-    if (WF_TEST(updates, slot)) {
+    if (WF_TEST(updates, slot) && s_slots[slot].refresh) {
       s_slots[slot].refresh();
     }
   }
