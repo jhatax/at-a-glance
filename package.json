@@ -2,7 +2,7 @@
   "name": "AtAGlance",
   "author": "Manoj Mehta",
   "description": "Get all the info you need, with a glance at your Pebble.",
-  "version": "1.8.1",
+  "version": "1.9.1",
   "keywords": [
     "pebble",
     "watchface"
@@ -88,7 +88,7 @@
         },
         {
           "characterRegex": "[a-zA-ZÀ-ÿ0-9 ,·°'._-]",
-          "file": "fonts/CabinCondensed-SemiBold.ttf",
+          "file": "fonts/Cabin-SemiCondensed-Medium.ttf",
           "targetPlatforms": [
             "aplite",
             "chalk",
@@ -96,17 +96,17 @@
             "basalt",
             "diorite"
           ],
-          "name": "FONT_TEXT_14",
+          "name": "FONT_TEXT_15",
           "type": "font"
         },
         {
           "characterRegex": "[a-z A-ZÀ-ÿ0-9·°,'._-]",
-          "file": "fonts/CabinCondensed-SemiBold.ttf",
+          "file": "fonts/Cabin-SemiCondensed-Medium.ttf",
           "targetPlatforms": [
             "emery",
             "gabbro"
           ],
-          "name": "FONT_TEXT_18",
+          "name": "FONT_TEXT_20",
           "type": "font"
         },
         {
@@ -119,7 +119,7 @@
             "basalt",
             "diorite"
           ],
-          "name": "FONT_CABIN_MEDIUM_48",
+          "name": "FONT_TIME_48",
           "type": "font"
         },
         {
@@ -128,7 +128,7 @@
           "targetPlatforms": [
             "emery"
           ],
-          "name": "FONT_CABIN_MEDIUM_64",
+          "name": "FONT_TIME_64",
           "type": "font"
         },
         {
@@ -137,7 +137,7 @@
           "targetPlatforms": [
             "gabbro"
           ],
-          "name": "FONT_CABIN_MEDIUM_72",
+          "name": "FONT_TIME_72",
           "type": "font"
         },
         {
