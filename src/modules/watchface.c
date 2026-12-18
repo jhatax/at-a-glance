@@ -108,12 +108,7 @@ bool watchface_create(
   if (success) {
     WF_RESET(s_created);
 
-    GRect bounds = layer_get_bounds(root);
-    if (!layout_watchface_prepare(
-            bounds.size.w,
-            bounds.size.h,
-            (BATTERY_ORIENTATION_VERTICAL == s_wf_settings->battery_orientation),
-            &s_surface)) {
+    if (!layout_watchface_prepare(&s_surface, s_wf_settings->battery_orientation)) {
       APP_LOG(APP_LOG_LEVEL_ERROR, "Watchface layout initialization failed");
       success = false;
     }

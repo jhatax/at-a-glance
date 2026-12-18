@@ -6,10 +6,8 @@
 
 // Architect
 bool layout_watchface_prepare(
-    int16_t face_width,
-    int16_t face_height,
-    bool is_battery_vertical,
-    WatchfaceSurface* surface);
+    WatchfaceSurface* surface,
+    uint8_t battery_orientation);
 
 void relayout_battery(WatchfaceSurface* surface);
 

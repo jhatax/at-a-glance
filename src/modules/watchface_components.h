@@ -7,6 +7,7 @@
 #define WATCHFACE_OUTOFRANGE_TEXT "---"
 #define WATCHFACE_UNINITIALIZED_TEXT_COLOR GColorWhite
 #define BOLT_POINT_COUNT 7
+#define OVERLAPPING_TEXT_LAYER_COUNT 2
 
 typedef GRect WatchfaceFrame;
 
@@ -15,6 +16,7 @@ typedef struct {
   GTextAlignment alignment;
   WatchfaceFontRole font_role;
   WatchfaceColorRole color_role;
+  uint8_t context_width;
 } WatchfaceTextSubstratum;
 
 typedef WatchfaceTextSubstratum WatchfaceTextStratum;
@@ -48,8 +50,6 @@ typedef struct {
 } WatchfaceBolt;
 
 typedef struct {
-  int16_t face_width;
-  int16_t face_height;
   WatchfaceSurfaceStyle style;
   WatchfaceTextStratum time;
   WatchfaceFrame horiz_rule;
