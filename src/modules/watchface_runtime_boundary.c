@@ -62,7 +62,7 @@ static void apply_settings_data(
 }
 
 static const WatchfaceDataMask c_weather_mask =
-    WATCHFACE_DATA_TEMPERATURE | WATCHFACE_DATA_WEATHER_CONDITION | WATCHFACE_DATA_IS_DAY;
+    WATCHFACE_DATA_TEMPERATURE | WATCHFACE_DATA_WEATHER_CONDITION;
 
 static void apply_location_data(
     const WatchfaceEventData* data,
@@ -93,7 +93,7 @@ static void apply_weather_data(
     if (c_weather_mask == (data->parsed & c_weather_mask)) {
       data->current_climate.celsius_tenths = data->temperature_celsius_tenths;
       data->current_climate.weather_condition = data->weather_condition;
-      data->current_climate.is_day = data->is_day;
+      data->current_climate.is_day = (data->parsed & WATCHFACE_DATA_IS_DAY) ? data->is_day : -1;
       data->current_climate.complete = true;
     }
   }
