@@ -13,10 +13,10 @@ FENCE_RE = re.compile(r"^\s*(```|~~~)")
 
 def tracked_markdown() -> list[Path]:
   result = subprocess.run(
-      ["git", "ls-files", "--cached", "--others", "--exclude-standard", "--", "*.md"],
-      check=True,
-      capture_output=True,
-      text=True,
+    ["git", "ls-files", "--cached", "--others", "--exclude-standard", "--", "*.md"],
+    check=True,
+    capture_output=True,
+    text=True,
   )
   return [Path(line) for line in result.stdout.splitlines() if line]
 
@@ -28,8 +28,8 @@ def is_structural(line: str) -> bool:
   is_header = stripped.startswith(("#", ">", "|", "```", "~~~", "<!--"))
 
   return (
-      not stripped or is_break or is_header or LIST_RE.match(line) is not None
-      or line.startswith(("    ", "\t"))
+    not stripped or is_break or is_header or LIST_RE.match(line) is not None
+    or line.startswith(("    ", "\t"))
   )
 
 
@@ -111,7 +111,10 @@ def main() -> int:
   args = parser.parse_args()
   failures: list[str] = []
   for path in tracked_markdown():
-    original = path.read_text()
+    try:
+      original = path.read_text()
+    except FileNotFoundError:
+      continue # Git can still list files deleted from the working tree.
     if args.check:
       failures.extend(check_text(path, original))
     else:
