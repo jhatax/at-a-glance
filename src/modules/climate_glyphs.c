@@ -52,6 +52,47 @@ typedef enum {
   WEATHER_ICON_OUTOFRANGE,
 } WeatherIconKind;
 
+static inline void draw_scaled_line(
+    GContext* ctx,
+    const GSize* size,
+    int16_t x0,
+    int16_t y0,
+    int16_t x1,
+    int16_t y1) {
+  if (!ctx || !size) {
+    return;
+  }
+
+  graphics_draw_line(
+      ctx,
+      substratum_renderer_scale_icon_point(size, x0, y0),
+      substratum_renderer_scale_icon_point(size, x1, y1));
+}
+
+static inline void draw_scaled_circle(
+    GContext* ctx,
+    const GSize* size,
+    int16_t x,
+    int16_t y,
+    int16_t r,
+    bool is_filled) {
+  if (!ctx || !size) {
+    return;
+  }
+
+  if (is_filled) {
+    graphics_fill_circle(
+        ctx,
+        substratum_renderer_scale_icon_point(size, x, y),
+        substratum_renderer_scale_icon_coord(size, r));
+  } else {
+    graphics_draw_circle(
+        ctx,
+        substratum_renderer_scale_icon_point(size, x, y),
+        substratum_renderer_scale_icon_coord(size, r));
+  }
+}
+
 static GColor weather_color_for_kind(
     WeatherIconKind kind,
     const ClimatePalette* climate_palette) {
@@ -85,6 +126,7 @@ static GColor weather_color_for_kind(
   return climate_palette->normal;
 }
 
+// Glyphs that are always draw solo
 static void draw_weather_sun(
     GContext* ctx,
     const GRect* frame,
@@ -93,59 +135,90 @@ static void draw_weather_sun(
     return;
   }
   const uint8_t sun_radius = 6;
-  const uint8_t sun_dia = sun_radius << 1;
+  const uint8_t sun_dia = (sun_radius + sun_radius);
   const uint8_t stroke_w = FULL_OR_COMPACT(3, 2);
+  const GSize* size = &frame->size;
   graphics_context_set_stroke_color(ctx, climate_palette->sun);
   graphics_context_set_stroke_width(ctx, stroke_w);
-
-  substratum_renderer_draw_scaled_line_in_frame(
+  draw_scaled_line(
       ctx,
-      frame,
-      WATCHFACE_ICON_CENTER_X,
-      WATCHFACE_ICON_CENTER_Y - sun_dia,
-      WATCHFACE_ICON_CENTER_X,
-      WATCHFACE_ICON_CENTER_Y + sun_dia);
+      size,
+      WATCHFACE_ICON_CENTER,
+      WATCHFACE_ICON_CENTER - sun_dia,
+      WATCHFACE_ICON_CENTER,
+      WATCHFACE_ICON_CENTER + sun_dia);
 
-  substratum_renderer_draw_scaled_line_in_frame(
+  draw_scaled_line(
       ctx,
-      frame,
-      WATCHFACE_ICON_CENTER_X - sun_dia,
-      WATCHFACE_ICON_CENTER_Y,
-      WATCHFACE_ICON_CENTER_X + sun_dia,
-      WATCHFACE_ICON_CENTER_Y);
+      size,
+      WATCHFACE_ICON_CENTER - sun_dia,
+      WATCHFACE_ICON_CENTER,
+      WATCHFACE_ICON_CENTER + sun_dia,
+      WATCHFACE_ICON_CENTER);
 
-  substratum_renderer_draw_scaled_line_in_frame(
+  draw_scaled_line(
       ctx,
-      frame,
-      WATCHFACE_ICON_CENTER_X - 10,
-      WATCHFACE_ICON_CENTER_Y - 10,
-      WATCHFACE_ICON_CENTER_X + 10,
-      WATCHFACE_ICON_CENTER_Y + 10);
+      size,
+      WATCHFACE_ICON_CENTER - 10,
+      WATCHFACE_ICON_CENTER - 10,
+      WATCHFACE_ICON_CENTER + 10,
+      WATCHFACE_ICON_CENTER + 10);
 
-  substratum_renderer_draw_scaled_line_in_frame(
+  draw_scaled_line(
       ctx,
-      frame,
-      WATCHFACE_ICON_CENTER_X - 10,
-      WATCHFACE_ICON_CENTER_Y + 10,
-      WATCHFACE_ICON_CENTER_X + 10,
-      WATCHFACE_ICON_CENTER_Y - 10);
+      size,
+      WATCHFACE_ICON_CENTER - 10,
+      WATCHFACE_ICON_CENTER + 10,
+      WATCHFACE_ICON_CENTER + 10,
+      WATCHFACE_ICON_CENTER - 10);
 
   graphics_context_set_fill_color(ctx, climate_palette->background);
-  substratum_renderer_fill_scaled_circle_in_frame(
-      ctx,
-      frame,
-      WATCHFACE_ICON_CENTER_X,
-      WATCHFACE_ICON_CENTER_Y,
-      sun_radius);
 
-  substratum_renderer_draw_scaled_circle_in_frame(
-      ctx,
-      frame,
-      WATCHFACE_ICON_CENTER_X,
-      WATCHFACE_ICON_CENTER_Y,
-      sun_radius);
+  // Fill the center with the background color
+  draw_scaled_circle(ctx, size, WATCHFACE_ICON_CENTER, WATCHFACE_ICON_CENTER, sun_radius, true);
+
+  // Draw the outline of a circle in the stroke's color
+  draw_scaled_circle(ctx, size, WATCHFACE_ICON_CENTER, WATCHFACE_ICON_CENTER, sun_radius, false);
 }
 
+static void draw_weather_fog_icon(
+    GContext* ctx,
+    const GRect* frame,
+    const ClimatePalette* climate_palette) {
+  if (!ctx || !frame || !climate_palette) {
+    return;
+  }
+  const GSize* size = &frame->size;
+  graphics_context_set_stroke_color(ctx, weather_color_for_kind(WEATHER_ICON_FOG, climate_palette));
+  // Post visual audit: Design decision to use the same stroke width on all canvas sizes
+  graphics_context_set_stroke_width(ctx, 2);
+  draw_scaled_line(ctx, size, 5, 6, 23, 6);
+  draw_scaled_line(ctx, size, 2, 14, 26, 14);
+  draw_scaled_line(ctx, size, 7, 22, 21, 22);
+}
+
+static void draw_weather_drizzle_icon(
+    GContext* ctx,
+    const GRect* frame,
+    const ClimatePalette* climate_palette) {
+  // Drizzle contract: three heavier, staggered marks so the glyph does not
+  // collapse into dots on compact monochrome displays.
+  if (!ctx || !frame || !climate_palette) {
+    return;
+  }
+  const GSize* size = &frame->size;
+  graphics_context_set_stroke_color(
+      ctx,
+      weather_color_for_kind(WEATHER_ICON_DRIZZLE, climate_palette));
+
+  // Post visual audit: Design decision to use the same stroke width on all canvas sizes
+  graphics_context_set_stroke_width(ctx, 2);
+  draw_scaled_line(ctx, size, 7, 5, 4, 13);
+  draw_scaled_line(ctx, size, 14, 10, 11, 18);
+  draw_scaled_line(ctx, size, 21, 15, 18, 23);
+}
+
+// Glyphs that can be rendered solo or in sub-frames
 static void draw_weather_cloud(
     GContext* ctx,
     const GRect* frame,
@@ -267,16 +340,16 @@ static void draw_weather_clear_icon(
   substratum_renderer_fill_scaled_circle_in_frame(
       ctx,
       frame,
-      WATCHFACE_ICON_CENTER_X,
-      WATCHFACE_ICON_CENTER_Y,
+      WATCHFACE_ICON_CENTER,
+      WATCHFACE_ICON_CENTER,
       outer_radius);
 
   graphics_context_set_fill_color(ctx, inner);
   substratum_renderer_fill_scaled_circle_in_frame(
       ctx,
       frame,
-      WATCHFACE_ICON_CENTER_X,
-      WATCHFACE_ICON_CENTER_Y,
+      WATCHFACE_ICON_CENTER,
+      WATCHFACE_ICON_CENTER,
       inner_radius);
 
   graphics_context_set_stroke_color(ctx, line);
@@ -284,68 +357,16 @@ static void draw_weather_clear_icon(
   substratum_renderer_draw_scaled_circle_in_frame(
       ctx,
       frame,
-      WATCHFACE_ICON_CENTER_X,
-      WATCHFACE_ICON_CENTER_Y,
+      WATCHFACE_ICON_CENTER,
+      WATCHFACE_ICON_CENTER,
       outer_radius);
 
   substratum_renderer_draw_scaled_circle_in_frame(
       ctx,
       frame,
-      WATCHFACE_ICON_CENTER_X,
-      WATCHFACE_ICON_CENTER_Y,
+      WATCHFACE_ICON_CENTER,
+      WATCHFACE_ICON_CENTER,
       inner_radius);
-}
-
-static void draw_weather_partly_cloudy_icon(
-    GContext* ctx,
-    const GRect* frame,
-    const ClimatePalette* climate_palette,
-    bool is_day) {
-  if (!ctx || !frame || !climate_palette) {
-    return;
-  }
-  GRect sub_frame = {0};
-
-  substratum_renderer_create_subframe(frame, &sub_frame, 10, 0, 18, 18);
-  draw_weather_clear_icon(ctx, &sub_frame, climate_palette, is_day);
-
-  substratum_renderer_create_subframe(frame, &sub_frame, 0, 3, 24, 24);
-  draw_weather_cloud(ctx, &sub_frame, climate_palette, WEATHER_ICON_PARTLY_CLOUDY);
-}
-
-static void draw_weather_fog_icon(
-    GContext* ctx,
-    const GRect* frame,
-    const ClimatePalette* climate_palette) {
-  if (!ctx || !frame || !climate_palette) {
-    return;
-  }
-  graphics_context_set_stroke_color(ctx, weather_color_for_kind(WEATHER_ICON_FOG, climate_palette));
-  // Post visual audit: Design decision to use the same stroke width on all canvas sizes
-  graphics_context_set_stroke_width(ctx, 2);
-  substratum_renderer_draw_scaled_line_in_frame(ctx, frame, 5, 6, 23, 6);
-  substratum_renderer_draw_scaled_line_in_frame(ctx, frame, 2, 14, 26, 14);
-  substratum_renderer_draw_scaled_line_in_frame(ctx, frame, 7, 22, 21, 22);
-}
-
-static void draw_weather_drizzle_icon(
-    GContext* ctx,
-    const GRect* frame,
-    const ClimatePalette* climate_palette) {
-  // Drizzle contract: three heavier, staggered marks so the glyph does not
-  // collapse into dots on compact monochrome displays.
-  if (!ctx || !frame || !climate_palette) {
-    return;
-  }
-  graphics_context_set_stroke_color(
-      ctx,
-      weather_color_for_kind(WEATHER_ICON_DRIZZLE, climate_palette));
-
-  // Post visual audit: Design decision to use the same stroke width on all canvas sizes
-  graphics_context_set_stroke_width(ctx, 2);
-  substratum_renderer_draw_scaled_line_in_frame(ctx, frame, 7, 5, 4, 13);
-  substratum_renderer_draw_scaled_line_in_frame(ctx, frame, 14, 10, 11, 18);
-  substratum_renderer_draw_scaled_line_in_frame(ctx, frame, 21, 15, 18, 23);
 }
 
 static void draw_weather_rain_marks(
@@ -536,6 +557,24 @@ static void draw_weather_snowflake(
 
   // Draw core central dot using native circle fill matching the absolute center
   graphics_fill_circle(ctx, absolute_center, stroke_width);
+}
+
+// Composite glyphs
+static void draw_weather_partly_cloudy_icon(
+    GContext* ctx,
+    const GRect* frame,
+    const ClimatePalette* climate_palette,
+    bool is_day) {
+  if (!ctx || !frame || !climate_palette) {
+    return;
+  }
+  GRect sub_frame = {0};
+
+  substratum_renderer_create_subframe(frame, &sub_frame, 10, 0, 18, 18);
+  draw_weather_clear_icon(ctx, &sub_frame, climate_palette, is_day);
+
+  substratum_renderer_create_subframe(frame, &sub_frame, 0, 3, 24, 24);
+  draw_weather_cloud(ctx, &sub_frame, climate_palette, WEATHER_ICON_PARTLY_CLOUDY);
 }
 
 static void draw_weather_sleet_icon(
