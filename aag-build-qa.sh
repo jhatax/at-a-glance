@@ -98,16 +98,6 @@ main() {
 }
 
 typeset -g HARNESS_EXIT_STATUS=0
-typeset -g CLEANUP_EXIT_STATUS=0
-
 main "$@" || HARNESS_EXIT_STATUS=$?
-
 command_is_scenario_exec || exit $HARNESS_EXIT_STATUS
-
-cleanup_actions || CLEANUP_EXIT_STATUS=$?
-
-if ((HARNESS_EXIT_STATUS == 0 && CLEANUP_EXIT_STATUS != 0)); then
-  HARNESS_EXIT_STATUS=${CLEANUP_EXIT_STATUS}
-fi
-
 exit "${HARNESS_EXIT_STATUS}"

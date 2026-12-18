@@ -62,9 +62,3 @@ prepare_reset_actions() {
   printf "Resetting Pebble emulator state for this run.\n"
   pebble_wipe || return $?
 }
-
-# Clean up after QA plan execution
-cleanup_actions() {
-  printf "Cleaning up Pebble emulator state after this run.\n"
-  pebble_wipe || return $?
-}
