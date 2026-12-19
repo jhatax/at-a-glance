@@ -1,0 +1,11 @@
+PREAMBLE
+  SCREENSHOTS yes
+  EMULATORS emery flint chalk gabbro
+  THEMES white black
+END
+
+EXECUTE
+  STEP health bpm=99 steps=2000
+  STEP health bpm=99 steps=8000
+  STEP health bpm=99 steps=11000
+END

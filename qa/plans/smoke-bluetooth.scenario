@@ -1,6 +1,6 @@
 PREAMBLE
   SCREENSHOTS yes
-  EMULATORS emery
+  EMULATORS emery flint
   THEMES black
 END
 
