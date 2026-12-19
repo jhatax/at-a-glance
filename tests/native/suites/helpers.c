@@ -16,14 +16,14 @@ void test_helpers__ranges(
   cl_assert(!HELPER_VALUE_IN_RANGE(-1, 0, 10));
   cl_assert(!HELPER_VALUE_IN_RANGE(11, 0, 10));
 
-  cl_assert(SUBSTRATUM_VALID_DESIGN_X(0));
-  cl_assert(SUBSTRATUM_VALID_DESIGN_X(27));
-  cl_assert(!SUBSTRATUM_VALID_DESIGN_X(-1));
-  cl_assert(!SUBSTRATUM_VALID_DESIGN_X(28));
-  cl_assert(SUBSTRATUM_VALID_DESIGN_Y(0));
-  cl_assert(SUBSTRATUM_VALID_DESIGN_Y(27));
-  cl_assert(!SUBSTRATUM_VALID_DESIGN_Y(-1));
-  cl_assert(!SUBSTRATUM_VALID_DESIGN_Y(28));
+  cl_assert(SUBSTRATUM_VALID_DESIGN_DIM(0));
+  cl_assert(SUBSTRATUM_VALID_DESIGN_DIM(27));
+  cl_assert(!SUBSTRATUM_VALID_DESIGN_DIM(-1));
+  cl_assert(!SUBSTRATUM_VALID_DESIGN_DIM(28));
+  cl_assert(SUBSTRATUM_VALID_DESIGN_DIM(0));
+  cl_assert(SUBSTRATUM_VALID_DESIGN_DIM(27));
+  cl_assert(!SUBSTRATUM_VALID_DESIGN_DIM(-1));
+  cl_assert(!SUBSTRATUM_VALID_DESIGN_DIM(28));
 
   cl_assert_equal_i(10, HELPER_CLAMP_MIN(8, 10));
   cl_assert_equal_i(12, HELPER_CLAMP_MIN(12, 10));

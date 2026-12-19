@@ -42,10 +42,10 @@ static const WatchfaceTextSubstratum temperature_text;
 static const WatchfaceTextSubstratum location_text;
 static const WatchfaceTextSubstratum time_text;
 static const WatchfaceTextSubstratum date_text;
-static TextLayer temperature_layer;
-static TextLayer location_layer;
-static TextLayer time_layer;
-static TextLayer date_layer;
+static TextLayer temperature_layers[OVERLAPPING_TEXT_LAYER_COUNT];
+static TextLayer location_layers[OVERLAPPING_TEXT_LAYER_COUNT];
+static TextLayer time_layers[OVERLAPPING_TEXT_LAYER_COUNT];
+static TextLayer date_layers[OVERLAPPING_TEXT_LAYER_COUNT];
 static Layer rule_layer;
 static Layer bt_layer;
 static GBitmap bt_bitmap;
@@ -61,28 +61,40 @@ void test_climate__cleanup(
 }
 
 // Capture text at the renderer boundary. The weather icon is optional.
-TextLayer* substratum_renderer_create_text_layer(
+bool substratum_renderer_create_text_layers(
     Layer* parent,
     const WatchfaceTextSubstratum* text,
+    TextLayer** layers,
+    const uint8_t count,
     GFont font) {
-  if (text == &temperature_text) return &temperature_layer;
-  if (text == &location_text) return &location_layer;
-  if (text == &time_text) return &time_layer;
-  if (text == &date_text) return &date_layer;
-  return NULL;
+  TextLayer* storage = NULL;
+  if (text == &temperature_text) storage = temperature_layers;
+  if (text == &location_text) storage = location_layers;
+  if (text == &time_text) storage = time_layers;
+  if (text == &date_text) storage = date_layers;
+  if (!storage || count > OVERLAPPING_TEXT_LAYER_COUNT) return false;
+  for (uint8_t i = 0; i < count; ++i) {
+    layers[i] = &storage[i];
+  }
+  return true;
 }
 
-void substratum_renderer_update_text_layer(
-    TextLayer* layer,
+void substratum_renderer_update_text_layers(
+    TextLayer** layers,
+    const uint8_t count,
     const char* text,
     GColor text_color) {
-  snprintf(layer->text, sizeof(layer->text), "%s", text);
-  layer->color = text_color;
+  for (uint8_t i = 0; i < count; ++i) {
+    TextLayer* layer = layers[i];
+    if (!layer) continue;
+    snprintf(layer->text, sizeof(layer->text), "%s", text);
+    layer->color = text_color;
+  }
 }
 
 void text_layer_destroy(
     TextLayer* layer) {
-  layer->text[0] = '\0';
+  if (layer) layer->text[0] = '\0';
 }
 
 Layer* substratum_renderer_create_icon_layer(
@@ -239,7 +251,7 @@ static void show_night_reading(
       .is_day = 0};
   apply_climate_case_event(settings, &reading);
   cl_assert(!climate_module_get_is_day());
-  cl_assert_equal_s("80°F", temperature_layer.text);
+  cl_assert_equal_s("80°F", temperature_layers[0].text);
 }
 
 // Test cases.
@@ -258,12 +270,12 @@ void test_climate__celsius_display_rounding(
       .is_day = 1};
   climate_module_update_climate(&weather);
   climate_module_refresh_climate(&palette, TEMP_UNIT_C);
-  cl_assert_equal_s("19°C", temperature_layer.text);
+  cl_assert_equal_s("19°C", temperature_layers[0].text);
 
   weather.celsius_tenths = 196;
   climate_module_update_climate(&weather);
   climate_module_refresh_climate(&palette, TEMP_UNIT_C);
-  cl_assert_equal_s("20°C", temperature_layer.text);
+  cl_assert_equal_s("20°C", temperature_layers[0].text);
 }
 
 void test_climate__theme_only_save_uses_stored_night(
@@ -279,7 +291,7 @@ void test_climate__theme_only_save_uses_stored_night(
 
   GColor expected = PBL_IF_COLOR_ELSE(GColorOxfordBlue, GColorBlack);
   cl_assert_equal_i(expected.argb, window.background.argb);
-  cl_assert_equal_s("80°F", temperature_layer.text);
+  cl_assert_equal_s("80°F", temperature_layers[0].text);
 }
 
 void test_climate__unit_only_save_preserves_night_reading(
@@ -294,7 +306,7 @@ void test_climate__unit_only_save_preserves_night_reading(
       .temp_unit = TEMP_UNIT_C};
   apply_climate_case_event(&settings, &unit);
 
-  cl_assert_equal_s("27°C", temperature_layer.text);
+  cl_assert_equal_s("27°C", temperature_layers[0].text);
   cl_assert(!climate_module_get_is_day());
   cl_assert_equal_i(GColorBlack.argb, window.background.argb);
 }
@@ -315,36 +327,36 @@ void test_climate__location_survives_palette_repaint_and_clears_on_empty_input(
       .parsed = WATCHFACE_DATA_LOCATION,
       .pin = {.name = "OAKLAND", .received = true}};
   apply_climate_case_event(&settings, &location);
-  cl_assert_equal_s("OAKLAND", location_layer.text);
-  cl_assert_equal_i(GColorBlack.argb, location_layer.color.argb);
+  cl_assert_equal_s("OAKLAND", location_layers[0].text);
+  cl_assert_equal_i(GColorBlack.argb, location_layers[0].color.argb);
 
   WatchfaceEventData theme = {
       .received = WATCHFACE_DATA_THEME,
       .parsed = WATCHFACE_DATA_THEME,
       .theme = THEME_W_ON_B};
   apply_climate_case_event(&settings, &theme);
-  cl_assert_equal_s("OAKLAND", location_layer.text);
-  cl_assert_equal_i(GColorWhite.argb, location_layer.color.argb);
+  cl_assert_equal_s("OAKLAND", location_layers[0].text);
+  cl_assert_equal_i(GColorWhite.argb, location_layers[0].color.argb);
 
   location.pin.name[0] = '\0';
   apply_climate_case_event(&settings, &location);
-  cl_assert_equal_s(WATCHFACE_OUTOFRANGE_TEXT, location_layer.text);
-  cl_assert_equal_i(s_surface.style.palette->outofrange_text.argb, location_layer.color.argb);
+  cl_assert_equal_s(WATCHFACE_OUTOFRANGE_TEXT, location_layers[0].text);
+  cl_assert_equal_i(s_surface.style.palette->outofrange_text.argb, location_layers[0].color.argb);
 
   snprintf(location.pin.name, sizeof(location.pin.name), "%s", "--- CODEX BE BETTER");
   apply_climate_case_event(&settings, &location);
-  cl_assert_equal_s("--- CODEX BE BETTER", location_layer.text);
-  cl_assert_equal_i(s_surface.style.palette->primary_text.argb, location_layer.color.argb);
+  cl_assert_equal_s("--- CODEX BE BETTER", location_layers[0].text);
+  cl_assert_equal_i(s_surface.style.palette->primary_text.argb, location_layers[0].color.argb);
 
   snprintf(location.pin.name, sizeof(location.pin.name), "%s", "--");
   apply_climate_case_event(&settings, &location);
-  cl_assert_equal_s("--", location_layer.text);
-  cl_assert_equal_i(s_surface.style.palette->primary_text.argb, location_layer.color.argb);
+  cl_assert_equal_s("--", location_layers[0].text);
+  cl_assert_equal_i(s_surface.style.palette->primary_text.argb, location_layers[0].color.argb);
 
   snprintf(location.pin.name, sizeof(location.pin.name), "%s", WATCHFACE_OUTOFRANGE_TEXT);
   apply_climate_case_event(&settings, &location);
-  cl_assert_equal_s(WATCHFACE_OUTOFRANGE_TEXT, location_layer.text);
-  cl_assert_equal_i(s_surface.style.palette->outofrange_text.argb, location_layer.color.argb);
+  cl_assert_equal_s(WATCHFACE_OUTOFRANGE_TEXT, location_layers[0].text);
+  cl_assert_equal_i(s_surface.style.palette->outofrange_text.argb, location_layers[0].color.argb);
 
   snprintf(location.pin.name, sizeof(location.pin.name), "%s", "OAKLAND");
   apply_climate_case_event(&settings, &location);
@@ -352,8 +364,8 @@ void test_climate__location_survives_palette_repaint_and_clears_on_empty_input(
   watchface_load_and_apply_palette(settings.theme);
   cl_assert(watchface_chrome_create_location(&root, &location_text, &font_token));
   watchface_chrome_refresh_location();
-  cl_assert_equal_s(WATCHFACE_OUTOFRANGE_TEXT, location_layer.text);
-  cl_assert_equal_i(s_surface.style.palette->outofrange_text.argb, location_layer.color.argb);
+  cl_assert_equal_s(WATCHFACE_OUTOFRANGE_TEXT, location_layers[0].text);
+  cl_assert_equal_i(s_surface.style.palette->outofrange_text.argb, location_layers[0].color.argb);
 }
 
 void test_climate__horizontal_rule_uses_orientation_and_palette(
@@ -457,15 +469,15 @@ void test_climate__clock_and_date_draw_from_the_tick_snapshot(
 
   WatchfaceEventData data = {.parsed = WATCHFACE_DATA_TIME_TICK | WATCHFACE_DATA_DATE_TICK};
   apply_climate_case_event(&settings, &data);
-  cl_assert(strchr(time_layer.text, ':'));
-  cl_assert(date_layer.text[0] != '\0');
+  cl_assert(strchr(time_layers[0].text, ':'));
+  cl_assert(date_layers[0].text[0] != '\0');
 
   struct tm local_time = {.tm_hour = 21, .tm_min = 7, .tm_wday = 1, .tm_mday = 14, .tm_mon = 11};
   WatchfaceTickData tick = {.local_time = &local_time, .is_24h = false};
   data.event_context = &tick;
   apply_climate_case_event(&settings, &data);
-  cl_assert_equal_s("9:07", time_layer.text);
-  cl_assert_equal_s("Mo·14·Dec", date_layer.text);
+  cl_assert_equal_s("9:07", time_layers[0].text);
+  cl_assert_equal_s("Mon 14 DEC", date_layers[0].text);
 
   local_time.tm_hour = 5;
   local_time.tm_mday = 15;
@@ -473,11 +485,11 @@ void test_climate__clock_and_date_draw_from_the_tick_snapshot(
   settings.theme = THEME_W_ON_B;
   const WatchfaceEventData no_tick = {0};
   render_watchface_updates((WFElementUpdateFlag){.raw = WF_SLOT_BIT(SLOT_REPAINT)}, &no_tick);
-  cl_assert_equal_s("9:07", time_layer.text);
-  cl_assert_equal_s("Mo·14·Dec", date_layer.text);
+  cl_assert_equal_s("9:07", time_layers[0].text);
+  cl_assert_equal_s("Mon 14 DEC", date_layers[0].text);
 
   data.parsed = WATCHFACE_DATA_TIME_TICK;
   apply_climate_case_event(&settings, &data);
-  cl_assert_equal_s("05:07", time_layer.text);
-  cl_assert_equal_s("Mo·14·Dec", date_layer.text);
+  cl_assert_equal_s("05:07", time_layers[0].text);
+  cl_assert_equal_s("Mon 14 DEC", date_layers[0].text);
 }

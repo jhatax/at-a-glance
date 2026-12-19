@@ -246,13 +246,12 @@ static int check_surface(
   }
   fflush(stdout);
   cl_check_(
-      surface->climate.icon.origin.x + surface->climate.icon.size.w <=
-          surface->climate.text.frame.origin.x,
-      "climate icon/text separation");
-  cl_check_(
       surface->climate.text.frame.origin.x + surface->climate.text.frame.size.w <=
-          surface->date.frame.origin.x,
-      "climate/date separation");
+          surface->climate.icon.origin.x,
+      "climate text/icon separation");
+  cl_check_(
+      surface->climate.icon.origin.x + surface->climate.icon.size.w <= surface->date.frame.origin.x,
+      "climate icon/date separation");
 #ifdef PBL_HEALTH
   cl_check_(
       surface->steps.icon.origin.x + surface->steps.icon.size.w <=
@@ -302,16 +301,14 @@ void test_layout__containment_rules(
 
 void test_layout__screen_bounds(
     void) {
-  cl_assert(!layout_watchface_prepare(PBL_DISPLAY_WIDTH, PBL_DISPLAY_HEIGHT, false, NULL));
+  cl_assert(!layout_watchface_prepare(NULL, false));
   relayout_battery(NULL);
   int violations = 0;
   for (int vertical = 0; vertical <= 1; ++vertical) {
     test_context("battery orientation=%s", vertical ? "vertical" : "horizontal");
     WatchfaceSurface surface;
     memset(&surface, 0xA5, sizeof(surface));
-    cl_assert(layout_watchface_prepare(PBL_DISPLAY_WIDTH, PBL_DISPLAY_HEIGHT, vertical, &surface));
-    cl_assert_equal_i(PBL_DISPLAY_WIDTH, surface.face_width);
-    cl_assert_equal_i(PBL_DISPLAY_HEIGHT, surface.face_height);
+    cl_assert(layout_watchface_prepare(&surface, vertical));
     cl_assert_equal_i(vertical, surface.battery.is_vertical);
     cl_assert_equal_p(NULL, surface.style.palette);
     violations += check_surface(&surface);
@@ -322,11 +319,11 @@ void test_layout__screen_bounds(
 void test_layout__orientation_round_trip(
     void) {
   WatchfaceSurface initial, changed, prepared;
-  cl_assert(layout_watchface_prepare(PBL_DISPLAY_WIDTH, PBL_DISPLAY_HEIGHT, false, &initial));
+  cl_assert(layout_watchface_prepare(&initial, false));
   changed = initial;
   changed.battery.is_vertical = true;
   relayout_battery(&changed);
-  cl_assert(layout_watchface_prepare(PBL_DISPLAY_WIDTH, PBL_DISPLAY_HEIGHT, true, &prepared));
+  cl_assert(layout_watchface_prepare(&prepared, true));
   cl_assert(memcmp(&changed, &prepared, sizeof(changed)) == 0);
   changed.battery.is_vertical = false;
   relayout_battery(&changed);
@@ -338,7 +335,7 @@ void test_layout__scaled_coordinates(
   // Every reference-grid point must stay within each placed icon frame.
   for (int vertical = 0; vertical <= 1; ++vertical) {
     WatchfaceSurface surface;
-    cl_assert(layout_watchface_prepare(PBL_DISPLAY_WIDTH, PBL_DISPLAY_HEIGHT, vertical, &surface));
+    cl_assert(layout_watchface_prepare(&surface, vertical));
     const GRect frames[] = {
         surface.climate.icon,
         surface.battery.bolt,
@@ -349,8 +346,8 @@ void test_layout__scaled_coordinates(
 #endif
     };
     for (size_t i = 0; i < ARRAY_LENGTH(frames); ++i) {
-      for (int16_t x = 0; x < WATCHFACE_ICON_GRID_WIDTH; ++x) {
-        for (int16_t y = 0; y < WATCHFACE_ICON_GRID_HEIGHT; ++y) {
+      for (int16_t x = 0; x < WATCHFACE_ICON_DIMS; ++x) {
+        for (int16_t y = 0; y < WATCHFACE_ICON_DIMS; ++y) {
           GPoint point = substratum_renderer_scale_icon_x_y_in_frame(&frames[i], x, y);
           cl_assert(point.x >= frames[i].origin.x && point.y >= frames[i].origin.y);
           cl_assert(point.x < frames[i].origin.x + frames[i].size.w);
@@ -363,8 +360,8 @@ void test_layout__scaled_coordinates(
           &subframe,
           0,
           0,
-          WATCHFACE_ICON_GRID_WIDTH,
-          WATCHFACE_ICON_GRID_HEIGHT);
+          WATCHFACE_ICON_DIMS,
+          WATCHFACE_ICON_DIMS);
       cl_assert(contains(&frames[i], &subframe));
       cl_assert(subframe.size.w == frames[i].size.w && subframe.size.h == frames[i].size.h);
     }

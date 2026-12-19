@@ -1,7 +1,7 @@
 PREAMBLE
   SCREENSHOTS yes
   EMULATORS emery chalk gabbro
-  THEMES celeste oxford white black white-black
+  THEMES white-black
 END
 
 EXECUTE

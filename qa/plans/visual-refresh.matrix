@@ -1,6 +1,6 @@
 PREAMBLE
   SCREENSHOTS yes
-  EMULATORS emery chalk basalt flint
+  EMULATORS emery chalk basalt flint gabbro
   THEMES white-black celeste-oxford celeste-black white-oxford
 END
 

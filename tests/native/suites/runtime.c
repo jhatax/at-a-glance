@@ -109,8 +109,8 @@ void test_runtime__rejected_settings(
 
 void test_runtime__climate_completeness(
     void) {
-  const WatchfaceDataMask weather =
-      WATCHFACE_DATA_TEMPERATURE | WATCHFACE_DATA_WEATHER_CONDITION | WATCHFACE_DATA_IS_DAY;
+  const WatchfaceDataMask required_weather =
+      WATCHFACE_DATA_TEMPERATURE | WATCHFACE_DATA_WEATHER_CONDITION;
   const WatchfaceDataMask parts[] = {
       WATCHFACE_DATA_TEMPERATURE,
       WATCHFACE_DATA_WEATHER_CONDITION,
@@ -123,7 +123,7 @@ void test_runtime__climate_completeness(
     for (unsigned bit = 0; bit < 3; ++bit)
       if (combination & (1u << bit)) parsed |= parts[bit];
     WatchfaceEventData data = {
-        .received = weather,
+        .received = required_weather | WATCHFACE_DATA_IS_DAY,
         .parsed = parsed,
         .temperature_celsius_tenths = -125,
         .weather_condition = 63,
@@ -131,10 +131,13 @@ void test_runtime__climate_completeness(
     watchface_apply_received_data(&data, &settings);
     cl_assert_equal_i(WF_SLOT_BIT(SLOT_CLIMATE), test_watchface.updates.raw);
     cl_assert(test_watchface.dispatches == 1 && !data.settings_changed);
-    cl_assert(data.current_climate.received && data.current_climate.complete == (combination == 7));
-    if (combination == 7) {
+    const bool complete = (parsed & required_weather) == required_weather;
+    cl_assert(data.current_climate.received);
+    cl_assert_equal_i(complete, data.current_climate.complete);
+    if (complete) {
       cl_assert_equal_i(-125, data.current_climate.celsius_tenths);
-      cl_assert(data.current_climate.weather_condition == 63 && data.current_climate.is_day == 0);
+      cl_assert_equal_i(63, data.current_climate.weather_condition);
+      cl_assert_equal_i((parsed & WATCHFACE_DATA_IS_DAY) ? 0 : -1, data.current_climate.is_day);
     }
   }
   for (size_t i = 0; i < ARRAY_LENGTH(parts); ++i) {
@@ -143,8 +146,10 @@ void test_runtime__climate_completeness(
     WatchfaceSettings settings = default_settings();
     WatchfaceEventData data = {.received = parts[i], .parsed = parts[i]};
     watchface_apply_received_data(&data, &settings);
-    cl_assert(data.current_climate.received && !data.current_climate.complete);
-    cl_assert_equal_i(WF_SLOT_BIT(SLOT_CLIMATE), test_watchface.updates.raw);
+    const bool weather_received = (parts[i] & required_weather) != 0;
+    cl_assert_equal_i(weather_received, data.current_climate.received);
+    cl_assert(!data.current_climate.complete);
+    cl_assert_equal_i(weather_received ? WF_SLOT_BIT(SLOT_CLIMATE) : 0, test_watchface.updates.raw);
   }
 }
 

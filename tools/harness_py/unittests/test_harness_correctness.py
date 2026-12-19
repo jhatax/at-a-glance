@@ -109,7 +109,7 @@ class HarnessCorrectnessTests(unittest.TestCase):
     )
 
   def test_named_scenario_loads_and_expands(self) -> None:
-    expected_steps: Final[int] = 26
+    expected_steps: Final[int] = 34
     plan = load_and_validate_plan("visual-refresh", PLANS_ROOT)
     self.assertEqual(plan.name, "visual-refresh")
     self.assertEqual(len(plan.steps), expected_steps)
@@ -271,11 +271,11 @@ class HarnessCorrectnessTests(unittest.TestCase):
   def test_pre_push_gate_contains_visual_matrix(self) -> None:
     plan = load_and_validate_plan("pre-push-gate", PLANS_ROOT)
     self.assertEqual(plan.name, "pre-push-gate")
-    self.assertEqual(len(plan.execution_configs), 14)
-    self.assertEqual(plan.step_count, 27)
+    self.assertEqual(len(plan.execution_configs), 18)
+    self.assertEqual(plan.step_count, 35)
     self.assertEqual(
       plan.expected_screenshots,
-      54,
+      70,
     )
     self.assertEqual(plan.captured_screenshots, 0)
 
