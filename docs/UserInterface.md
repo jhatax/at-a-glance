@@ -4,21 +4,51 @@ This document records how _At A Glance_ implements the visual vocabulary: inform
 
 ## Adjacent
 
-- [ProductInvariants](ProductInvariants.md) defines the properties this implementation must satisfy.
-- [VisualVocabulary](VisualVocabulary.md) defines the visual rules represented here.
+- [ProductInvariants](ProductInvariants.md) defines properties this implementation must satisfy.
+- [VisualVocabulary](VisualVocabulary.md) defines visual rules represented here.
 
 ## Visual Evidence
 
 ### Watch face
 
-Checked-in screenshots are under `docs/assets/screenshots/`. The tables below describe live source; the images show the states captured when they were taken.
+Checked-in screenshots are under `docs/assets/screenshots/`. Tables below describe live source. The gallery compares 2.0 with captures made from the `v1.8.1` tag using the same themes and battery orientations.
 
-| Platform and theme | Vertical battery bar | Horizontal battery bar |
-| :-- | :-: | :-: |
-| Gabbro, Night in Oxford | <img src="assets/screenshots/at-a-glance-gabbro-nightinoxford.png" alt="Gabbro, Night in Oxford, vertical battery bar" width="160"> | <img src="assets/screenshots/at-a-glance-gabbro-nightinoxford-horizontal.png" alt="Gabbro, Night in Oxford, horizontal battery bar" width="160"> |
-| Emery, Black on White | <img src="assets/screenshots/at-a-glance-emery-blackonwhite.png" alt="Emery, Black on White, vertical battery bar" width="160"> | <img src="assets/screenshots/at-a-glance-emery-blackonwhite-horizontal.png" alt="Emery, Black on White, horizontal battery bar" width="160"> |
-| Chalk, Clear as Celeste | <img src="assets/screenshots/at-a-glance-chalk-celeste.png" alt="Chalk, Clear as Celeste, vertical battery bar" width="160"> | <img src="assets/screenshots/at-a-glance-chalk-celeste-horizontal.png" alt="Chalk, Clear as Celeste, horizontal battery bar" width="160"> |
-| Flint, White on Black | <img src="assets/screenshots/at-a-glance-flint-whiteonblack.png" alt="Flint, White on Black, vertical battery bar" width="130"> | <img src="assets/screenshots/at-a-glance-flint-whiteonblack-horizontal.png" alt="Flint, White on Black, horizontal battery bar" width="130"> |
+<table>
+    <thead>
+      <tr><th rowspan="2">Platform and theme</th><th colspan="2" scope="colgroup">2.0</th><th colspan="2" scope="colgroup">1.8.1</th></tr>
+      <tr><th scope="col">Vertical battery</th><th scope="col">Horizontal battery</th><th scope="col">Vertical battery</th><th scope="col">Horizontal battery</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row">Gabbro, Night in Oxford</th>
+        <td align="center"><img src="assets/screenshots/at-a-glance-gabbro-nightinoxford.png" alt="Gabbro, Night in Oxford, vertical battery bar (2.0)" width="160" /></td>
+        <td align="center"><img src="assets/screenshots/at-a-glance-gabbro-nightinoxford-horizontal.png" alt="Gabbro, Night in Oxford, horizontal battery bar (2.0)" width="160" /></td>
+        <td align="center"><img src="assets/screenshots/v1.8.1/at-a-glance-gabbro-nightinoxford.png" alt="Gabbro, Night in Oxford, vertical battery bar (1.8.1)" width="160" /></td>
+        <td align="center"><img src="assets/screenshots/v1.8.1/at-a-glance-gabbro-nightinoxford-horizontal.png" alt="Gabbro, Night in Oxford, horizontal battery bar (1.8.1)" width="160" /></td>
+      </tr>
+      <tr>
+        <th scope="row">Emery, Black on White</th>
+        <td align="center"><img src="assets/screenshots/at-a-glance-emery-blackonwhite.png" alt="Emery, Black on White, vertical battery bar (2.0)" width="160" /></td>
+        <td align="center"><img src="assets/screenshots/at-a-glance-emery-blackonwhite-horizontal.png" alt="Emery, Black on White, horizontal battery bar (2.0)" width="160" /></td>
+        <td align="center"><img src="assets/screenshots/v1.8.1/at-a-glance-emery-blackonwhite.png" alt="Emery, Black on White, vertical battery bar (1.8.1)" width="160" /></td>
+        <td align="center"><img src="assets/screenshots/v1.8.1/at-a-glance-emery-blackonwhite-horizontal.png" alt="Emery, Black on White, horizontal battery bar (1.8.1)" width="160" /></td>
+      </tr>
+      <tr>
+        <th scope="row">Chalk, Clear as Celeste</th>
+        <td align="center"><img src="assets/screenshots/at-a-glance-chalk-celeste.png" alt="Chalk, Clear as Celeste, vertical battery bar (2.0)" width="160" /></td>
+        <td align="center"><img src="assets/screenshots/at-a-glance-chalk-celeste-horizontal.png" alt="Chalk, Clear as Celeste, horizontal battery bar (2.0)" width="160" /></td>
+        <td align="center"><img src="assets/screenshots/v1.8.1/at-a-glance-chalk-celeste.png" alt="Chalk, Clear as Celeste, vertical battery bar (1.8.1)" width="160" /></td>
+        <td align="center"><img src="assets/screenshots/v1.8.1/at-a-glance-chalk-celeste-horizontal.png" alt="Chalk, Clear as Celeste, horizontal battery bar (1.8.1)" width="160" /></td>
+      </tr>
+      <tr>
+        <th scope="row">Flint, White on Black</th>
+        <td align="center"><img src="assets/screenshots/at-a-glance-flint-whiteonblack.png" alt="Flint, White on Black, vertical battery bar (2.0)" width="130" /></td>
+        <td align="center"><img src="assets/screenshots/at-a-glance-flint-whiteonblack-horizontal.png" alt="Flint, White on Black, horizontal battery bar (2.0)" width="130" /></td>
+        <td align="center"><img src="assets/screenshots/v1.8.1/at-a-glance-flint-whiteonblack.png" alt="Flint, White on Black, vertical battery bar (1.8.1)" width="130" /></td>
+        <td align="center"><img src="assets/screenshots/v1.8.1/at-a-glance-flint-whiteonblack-horizontal.png" alt="Flint, White on Black, horizontal battery bar (1.8.1)" width="130" /></td>
+      </tr>
+    </tbody>
+</table>
 
 [Contributing](Contributing.md) describes the glyph-development workflow. [Validation](Validation.md) defines the required evidence for visual changes.
 
@@ -40,7 +70,7 @@ The information hierarchy remains consistent across display families. Health-cap
 top steps context
 dominant centered time
 battery track or horizontal rule
-weather/date context
+temperature, weather icon, and date from left to right
 centered location
 bottom heart-rate context
 ```
@@ -49,15 +79,15 @@ Horizontal orientation places the battery track between time and date. Vertical 
 
 ### Typography
 
-The watch uses Cabin Medium for time and shares Cabin Condensed SemiBold across date, metrics, and location. The shared font includes lowercase and accented letters. Each role keeps its system font if its custom font fails to load. The system fallback uses bold Gothic for date and regular Gothic for metrics and location.
+The watch uses Cabin Medium for time. Date, metrics, and location share Cabin SemiCondensed Medium at 15 px on compact displays and 20 px on full displays. The shared font includes lowercase and accented letters. Each role keeps its system font if its custom font fails to load. The system fallback uses bold Gothic for date and regular Gothic for metrics and location.
 
 | Role | Compact system font | Compact custom font | Full system font | Full custom font |
 | :-- | :-- | :-- | :-- | :-- |
-| Time | `FONT_KEY_BITHAM_42_MEDIUM_NUMBERS` | `RESOURCE_ID_FONT_CABIN_MEDIUM_48` | `FONT_KEY_LECO_60_NUMBERS_AM_PM` (Emery)<br>`FONT_KEY_LECO_60_BOLD_NUMBERS_AM_PM` (Gabbro) | `RESOURCE_ID_FONT_CABIN_MEDIUM_64` (Emery)<br>`RESOURCE_ID_FONT_CABIN_MEDIUM_72` (Gabbro) |
-| Date | `FONT_KEY_GOTHIC_14_BOLD` | `RESOURCE_ID_FONT_TEXT_14` | `FONT_KEY_GOTHIC_18_BOLD` | `RESOURCE_ID_FONT_TEXT_18` |
-| Metrics and location | `FONT_KEY_GOTHIC_14` | `RESOURCE_ID_FONT_TEXT_14` | `FONT_KEY_GOTHIC_18` | `RESOURCE_ID_FONT_TEXT_18` |
+| Time | `FONT_KEY_BITHAM_42_MEDIUM_NUMBERS` | `RESOURCE_ID_FONT_TIME_48` | `FONT_KEY_LECO_60_NUMBERS_AM_PM` (Emery)<br>`FONT_KEY_LECO_60_BOLD_NUMBERS_AM_PM` (Gabbro) | `RESOURCE_ID_FONT_TIME_64` (Emery)<br>`RESOURCE_ID_FONT_TIME_72` (Gabbro) |
+| Date | `FONT_KEY_GOTHIC_14_BOLD` | `RESOURCE_ID_FONT_TEXT_15` | `FONT_KEY_GOTHIC_18_BOLD` | `RESOURCE_ID_FONT_TEXT_20` |
+| Metrics and location | `FONT_KEY_GOTHIC_14` | `RESOURCE_ID_FONT_TEXT_15` | `FONT_KEY_GOTHIC_18` | `RESOURCE_ID_FONT_TEXT_20` |
 
-The date shows a two-letter weekday, the day of the month, and a three-letter month, separated by middle dots, as in `Mo·14·Dec`.
+The watch draws each text label in two layers offset one pixel horizontally to give the strokes more weight. The date uses a three-letter weekday, the day of the month, and an uppercase three-letter month separated by spaces, as in `Mon 14 DEC`.
 
 ## Supported Display Modes
 
@@ -71,7 +101,7 @@ With **Sunrise / Sunset** on, the watch starts in the light theme and follows th
 
 ### Realization of Shared Visual Identity
 
-- Light and dark modes swap the time/date colors with the background color.
+- Light and dark modes swap colors for time and date with the background color.
 - Module `normal` colors follow base primary text. Module `outofrange` colors follow base out-of-range text.
 - State colors depend on display capability and the light/dark palette. Color hardware retains colored metric-state cues even in Black on White and White on Black modes.
 
@@ -130,13 +160,13 @@ With **Sunrise / Sunset** on, the watch starts in the light theme and follows th
 
 - **Compact** data icon size: `18x18`
 - **Full** data icon size: `28x28`
-- **Compact** battery bolt and Bluetooth icon size: `16x16`
-- **Full** battery bolt and Bluetooth icon size: `20x20`
+- **Compact** battery bolt and Bluetooth icon size: `14x14`
+- **Full** battery bolt and Bluetooth icon size: `16x16`
 
 ## Watchface Chrome
 
-- Location stays centered under weather and date in a frame that spans 92% of the face width. The layout targets 19 characters on full displays and 17 on compact displays. Fit depends on the font and the width of the characters. The label shows the place name in primary text color or `---` in the unavailable text color.
-- The centered horizontal rule spans 56% of the face width and is 4 px thick on full displays and 3 px on compact displays. It uses primary text color and appears when the battery track runs vertically.
+- Location stays centered under weather and date in a frame that spans 92% of the face width. The layout targets 19 characters on full displays and 17 on compact displays. Fit depends on the font and individual character widths. The label shows the place name in primary text color or `---` in the unavailable text color.
+- The centered horizontal rule spans 56% of the face width and is 4 px thick on both display sizes. It uses primary text color and appears when the battery track runs vertically.
 - The slashed Bluetooth icon appears when the phone disconnects and clears on reconnect. A disconnect also triggers a double pulse.
 - The Bluetooth icon and charging bolt sit at opposite ends of the central band. Their positions stay fixed when the battery track moves.
 
@@ -201,11 +231,11 @@ Climate glyphs are drawn in the climate icon frame on a `28x28` reference grid. 
 
 ### Unavailable-state slash
 
-Out-of-range metric and weather states use a shared diagonal slash. The slash is drawn from the 28x28 design-space diagonal with three line segments and a 2px stroke, then scaled to the active icon frame.
+Out-of-range metric and weather states use a shared diagonal slash. Three line segments follow the diagonal of the 28×28 design grid and scale to the icon frame. The stroke is 2 px on both compact and full displays.
 
 ## Read Next
 
-- [RuntimeArchitecture](RuntimeArchitecture.md) for the runtime ownership and update flows behind this display.
+- [RuntimeArchitecture](RuntimeArchitecture.md) for runtime ownership and update flows behind this display.
 - [WatchfaceImplementationFlow](WatchfaceImplementationFlow.md) for implementation flow, source responsibilities, and interconnections.
 - [SettingsandConfiguration](SettingsandConfiguration.md) for the settings catalog.
 - [Validation](Validation.md) for validation contract, scenarios, and visual review evidence.

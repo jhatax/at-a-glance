@@ -29,7 +29,7 @@ Maintain clarity of information hierarchy on a calm screen, even when several me
 
 ## Intentional Experience Across Devices
 
-All supported devices deserves an equally intentional experience within the capabilities it supports.
+Each supported device deserves an equally intentional experience within its capabilities.
 
 - Differences in shape, color capability, and screen class may change the layout, spacing, and treatment.
 - Those differences must not make any supported platform feel like a scaled copy or an afterthought.
@@ -37,10 +37,10 @@ All supported devices deserves an equally intentional experience within the capa
 
 ## Shared Visual DNA
 
-- Define the information hierarchy and rules that establish shared visual DNA across all devices.
+- Define an information hierarchy and rules that establish shared visual DNA across all devices.
 - Shared visual DNA is about recognition; geometry dictates information placement on screen.
 
 ## Read Next
 
-- [ProductInvariants](ProductInvariants.md) defines the functional and semantic rules that preserve product identity across devices, layouts, and feature configurations.
-- [VisualVocabulary](VisualVocabulary.md) defines the visual rules that make those properties recognizable.
+- [ProductInvariants](ProductInvariants.md) defines functional and semantic rules that preserve product identity across devices, layouts, and feature configurations.
+- [VisualVocabulary](VisualVocabulary.md) defines visual rules that make those properties recognizable.

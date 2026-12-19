@@ -1,6 +1,6 @@
 # JavaScript tests
 
-These tests run the production PebbleKit JS (PKJS) entry point on your computer. They check what the companion subscribes to, what it sends to the watch, and how it handles delivery results. Install the development tools with `npm ci`. The checks run without a Pebble build, an emulator, or a network connection.
+These tests run the production PebbleKit JS (PKJS) entry point on your computer. They check what the companion subscribes to, what it sends to the watch, and how it handles delivery results. Install development tools with `npm ci`. These checks run without a Pebble build, an emulator, or a network connection.
 
 ## Adjacent
 
@@ -31,7 +31,7 @@ node --test --test-name-pattern='weather retries reuse their payload' tests/js/w
 | [`weather_location.test.js`](weather_location.test.js) | Plugin subscriptions, weather and location payloads, temperature preferences, fallback, duplicate suppression, and retry behavior. |
 | [`harness.js`](harness.js) | Loads the production entry point in a fresh JS context for each `createHarness()` call. Supplies simulated Pebble events, plugin subscriptions, AppMessage callbacks, time, and Clay. |
 
-The tests drive the same event handlers and plugin callbacks the companion uses. Use `harness.messages` to check what was sent and in what order. It holds a snapshot of each send attempt.
+Tests drive event handlers and plugin callbacks used by the companion. Use `harness.messages` to check what was sent and in what order. It holds a snapshot of each send attempt.
 
 With manual acknowledgments, `harness.pendingSends` holds each pending send's original payload and callbacks. Use those payloads to check that a retry reuses the same object and a new send gets its own.
 
@@ -39,6 +39,6 @@ The Clay stub lets tests check how PKJS handles configuration events and sends s
 
 ## Add a case
 
-Add a named `test()` to the file that owns the behavior. Create a fresh harness inside the case and drive it with a Pebble event or a plugin's `onData` callback. For a plugin case, `await harness.sync()` supplies the watch's reply so PKJS registers the subscriptions. Use `await settlePromises()` after input that queues work, then check the outgoing packets, including any send that should be suppressed.
+Add a named `test()` to the file that owns the behavior. Create a fresh harness inside the case and drive it with a Pebble event or a plugin's `onData` callback. For a plugin case, `await harness.sync()` supplies the watch's reply so PKJS registers its subscriptions. Use `await settlePromises()` after input that queues work, then check outgoing packets, including any send that should be suppressed.
 
 The harness acknowledges sends by default. For an ordering or retry case, use `createHarness({ autoAcknowledge: false })`. For example, in the settings retry case, `await harness.settleMessage(false)` fails the first send. The test submits the second settings change and checks that it waits. `await harness.fireTimer(1000)` runs the first retry without waiting a real second. `await harness.settleMessage()` acknowledges the retry and lets the second send proceed.

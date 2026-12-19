@@ -4,7 +4,7 @@ Use this map to find the canonical document for each _At A Glance_ question and 
 
 ## Adjacent
 
-- [DocumentationContracts](DocumentationContracts.md) defines document purposes, scope, and navigation rules.
+- [RAID Log](RAID_LOG.md) records decisions that shape this documentation.
 
 ## Ontology Invariants
 
@@ -33,9 +33,15 @@ Place each concept in its canonical home. Other documents link to that home and 
 | How do I operate the QA harness? | [QA README](../qa/README.md) | QA operations |
 | How do I write scenarios, Matrices, and suites? | [WritingTestCasesAndPlans](../qa/docs/WritingTestCasesAndPlans.md) | QA grammar |
 | How does the QA harness execute and report? | [QAHarnessImplementationFlow](../qa/docs/QAHarnessImplementationFlow.md) | QA implementation |
-| Where does a documentation concept belong? | [DocumentationOntology](DocumentationOntology.md) | Governance |
-| How do document scope and navigation stay consistent? | [DocumentationContracts](DocumentationContracts.md) | Governance |
+| Which QA harness decisions guide its behavior? | [Settled QA Harness Decisions](../qa/QAHarness-RAID_LOG.md) | Decision record |
+| How do I assign a document its scope and place in the map? | [Documentation Ontology](#document-scope-and-navigation) | Governance |
 | Which engineering decisions shaped the project? | [RAID Log](RAID_LOG.md) | Decision record |
+
+## Document scope and navigation
+
+- Open each page with the question it answers. Keep its content within that scope.
+- Use `Adjacent` for closely related topics and `Read Next` for a deeper explanation or practical application. Give each destination one role per page. Use readable link labels and repository-relative paths.
+- When adding a canonical page, add its question, location, and class to this map. Update the graph when a primary reading path changes.
 
 ## Document Relationship Graph
 
@@ -63,22 +69,29 @@ flowchart TD
     contribute --> native
     validate --> qa["QA README"] --> plans["Writing Test Cases and Plans"]
     plans --> execution["QA Harness Implementation Flow"]
+    execution --> qa_decisions["Settled QA Harness Decisions"]
   end
   source --> contribute
 
   subgraph governance["Documentation and decisions"]
-    ontology["Documentation Ontology"] --> contracts["Documentation Contracts"]
+    ontology["Documentation Ontology"]
     raid["RAID Log"]
   end
-  contracts --> contribute
+  ontology --> contribute
   raid --> contribute
 ```
 
-Arrows show primary reading paths. Each document's `Adjacent` and `Read Next` sections provide its local navigation; [DocumentationContracts](DocumentationContracts.md) records those connections.
+Arrows show primary reading paths. Use a page's `Adjacent` and `Read Next` sections to find related material.
+
+## Supplemental reading
+
+- [Collaboration retrospective](../LessonsLearned/CollaborationRetrospective.md) records the team's agreements on scope, review, and evidence.
+- [Promise request chaining](../LessonsLearned/PromiseRequestChaining.md) shows how the weather poller waited for delivery before starting the next operation.
+- [Python lessons from the QA harness](../LessonsLearned/PythonQAHarness.md) follows one battery step through parsing, execution, and reporting.
 
 ## Emergent Properties
 
-These topics stay within the canonical documents above:
+These topics stay within those canonical documents:
 
 - Product Identity
 - Shared DNA

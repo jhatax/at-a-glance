@@ -10,7 +10,7 @@ The native suite passed functional checks while unnecessary boundaries, repeated
 
 - **Before the edit.** Start from the agreed design and evidence. Read the code to change and its direct callers. Follow a dependency only when a specific question affects the edit. Stop discovery once you can make the agreed change safely.
 - **Make the edit.** TORTOISE means one narrow slice. Keep each hunk within that slice and with its owner.
-- **After the edit.** Put thoroughness into review. Check every changed hunk and the affected callers, tests, runtime behavior, artifacts, and docs. Run the relevant validation and use any failure to guide further investigation. Report the evidence and its limits, then pause.
+- **After the edit.** Put thoroughness into review. Check every changed hunk and affected callers, tests, runtime behavior, artifacts, and docs. Run the relevant validation and use any failure to guide further investigation. Report the evidence and its limits, then pause.
 
 Decide what the deliverable needs to show before running QA. Use the smallest repeatable run that produces that evidence. When a decision changes, append an entry to the [RAID log](../docs/RAID_LOG.md) and link it to the earlier decision.
 

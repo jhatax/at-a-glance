@@ -1,8 +1,66 @@
 # RAID Log
 
-This log records the decisions, risks, assumptions, and issues that shaped _At A Glance_. Read the newest entries first, then follow their links to see what changed and why.
+This log records decisions, risks, assumptions, and issues that shaped _At A Glance_. Read entries in reverse date order, then follow their links to see what changed and why.
+
+## December 19, 2026
+
+### Minify JavaScript in the publish bundle
+
+Keep Webpack output and debug maps for local development. In the publish copy, minify Clay's embedded settings script first, then minify the consolidated PebbleKit JS with the same pinned tool. [Earlier publish bundle decision](#qa-installs-the-publish-bundle) · [Publishing](BuildandInstall.md#publishing)
+
+## December 18, 2026
+
+### Steps and heart-rate bitmaps
+
+Replace the steps footprints with a walking figure. Keep `WALK` as a bitmap resource with 18 px and 28 px variants so each display gets the approved pixels. Use opaque black and transparent pixels so the steps renderer can apply its live color. Keep the existing `ECG` heart-and-waveform bitmaps. At 18 px, thresholding the source or redrawing the waveform made the pulse harder to read. Compare bitmap candidates at watch size beside the metric they identify, then inspect the packaged result in emulator captures. [Earlier steps recoloring and BPM direction](#runtime-review-findings-resolved) · [Glyph selection](VisualVocabulary.md#glyph-and-icon-selection) · [Health glyphs](UserInterface.md#health-glyphs)
+
+The `smoke-health` run `20261218T230756-pid3097` captured all 24 expected screenshots on Chalk, Emery, Flint, and Gabbro.
+
+### Bluetooth bitmaps match their frames
+
+Keep the Bluetooth disconnect icon at 14 px on compact displays and 16 px on full displays. Replace the oversized source assets with black-and-transparent bitmaps named `bt_14.png` and `bt_16.png`. The manifest selects the size and retains the `BT` resource ID. Matching the bitmap to the battery-band frame preserves the slash and rune at native size. Verify both sizes with before-and-after disconnect captures. [Watchface chrome and dispatch](#watchface-chrome-and-dispatch) · [Current icon sizes](UserInterface.md#current-icon-sizes) · [Resource manifest](../package.json) · [Bluetooth smoke plan](../qa/plans/smoke-bluetooth.scenario)
+
+The Chalk and Emery disconnect captures from `20261218T232921-pid6899` matched the source silhouettes pixel for pixel. That run stopped during emulator reinstall. The focused Emery run `20261218T233615-pid9301` passed.
+
+### Shared absence slash contrast
+
+Draw the shared two-pixel absence slash across the icon for unavailable steps, heart rate, and weather. The renderer clears the diagonal with the supplied background color and chooses a legible foreground from that background. This keeps the dash geometry and contrast in one place. [Absence language](VisualVocabulary.md#absence-language) · [Shared renderer](../src/modules/substratum_renderer.c)
+
+### Restored QA plans use the current grammar
+
+Update restored scenarios in `qa/plans/` to the live grammar before running them by name. For `smoke-health`, change the preamble keyword from `DISPLAYS` to `THEMES` and retain the emulator, theme, and step cases. [Theme payload and QA grammar](#theme-payload-and-qa-grammar) · [Plan authoring](../qa/docs/WritingTestCasesAndPlans.md)
+
+### Typography and overlapping text layers
+
+Use Cabin SemiCondensed Medium for non-time text at 15 px on compact displays and 20 px on full displays. Keep Cabin Medium for time. Name font resources for their role and size so the IDs describe their use. Draw text in two layers offset horizontally by one pixel to give it more weight. Use a spaced date such as `Mon 14 DEC` for scanning. [Earlier text geometry](#per-field-text-geometry) · [Typography and resource IDs](UserInterface.md#typography)
+
+### Platform dimensions and weather-row placement
+
+Use compile-time display dimensions to prepare the watchface surface. Place temperature, the weather icon, and date in that order. Scale icons from one square reference grid and retain the platform-specific frame and battery geometry. [Earlier platform geometry](#reuse-architecture-not-geometry) · [Battery band decision](#battery-band-and-right-edge-clearance) · [Current layout](UserInterface.md#current-visual-stack)
+
+### Clay supplies numeric settings
+
+Serialize theme, battery orientation, and step-goal controls as integers in Clay. PKJS consumes numeric values directly and uses the setting's fallback for numeric strings. A zero custom goal selects the preset. [Earlier step-goal decision](#december-7-2026) · [Settings delivery](SettingsandConfiguration.md#from-clay-to-the-watch)
+
+### The climate module owns accepted weather values
+
+Let the watch's climate module decide which temperature and condition values are valid for display. PKJS converts units, maps provider values for transport, and handles acquisition failures. Open-Meteo can return `weather_code=-1`. Treat that provider response as an acquisition failure and send the documented climate clear. [Day/night fallback decision](#local-hours-for-missing-or-malformed-daynight) · [Companion delivery and weather contract](SettingsandConfiguration.md#weather-location-and-temperature-unit)
+
+### QA installs the publish bundle
+
+Use `at-a-glance-publish.pbw` for every Python harness emulator install, including explicit installs, plan starts, and restarts. Keep the shell wipe before real plan execution and stop attempted emulators at teardown. Feed the build's SDK compiler path to the compile database generator and include existing C and header files under `src/`. [Earlier QA build compiler decision](#december-7-2026) · [Build and install](BuildandInstall.md#publishing) · [QA execution](../qa/docs/QAHarnessImplementationFlow.md#3-run-plan-steps)
+
+## December 16, 2026
+
+### Documentation Ontology owns scope and navigation
+
+Retire Documentation Contracts. Keep one map for document ownership and primary reading paths. Move scope and navigation rules into Documentation Ontology and use each canonical page for its own detail. [Current rules](DocumentationOntology.md#document-scope-and-navigation) · [Earlier contract](https://github.com/jhatax/at-a-glance/blob/10762da1ae04b90d5b07ce055778b79e4999ae2a/docs/DocumentationContracts.md#adding-a-document)
 
 ## December 15, 2026
+
+### Local hours for missing or malformed day/night
+
+Keep a climate reading when temperature and condition are valid and day/night is missing or malformed. Use local time to report night from 7 p.m. until 7 a.m. and day from 7 a.m. until 7 p.m. Apply this rule on the phone and again on the watch if it receives an unresolved value. Keep the light-theme default for startup and an unavailable climate reading. [Companion delivery and packet contract](SettingsandConfiguration.md#weather-location-and-temperature-unit) · [Watch receive behavior](RuntimeArchitecture.md#climate-specific-transport-behavior)
 
 ### Climate and Location clear independently
 
@@ -657,7 +715,7 @@ Type: Decision Status: Accepted
 ## Scope And Rules
 
 - Record only decisions, risks, assumptions, or issues with durable architectural, product, platform, or validation consequences.
-- Record decisions under their date, with the newest dates first. Link to the earlier decision when a change extends or supersedes it.
+- Record decisions under their date, in reverse date order. Link to the earlier decision when a change extends or supersedes it.
 - Name the affected contract and evidence; never use the log as the sole behavior specification.
 - Keep active entries concrete: type, status, impact, owner, and next action must be clear.
 - Preserve historical entries verbatim. They are a time capsule and can describe superseded behavior.
@@ -667,7 +725,7 @@ Type: Decision Status: Accepted
 ## Adjacent
 
 - [RuntimeArchitecture](RuntimeArchitecture.md) owns current runtime boundaries and lifecycle behavior.
-- [DocumentationContracts](DocumentationContracts.md) owns documentation purpose and navigation rules.
+- [Documentation Ontology](DocumentationOntology.md#document-scope-and-navigation) owns document scope and navigation rules.
 
 ## Read Next
 

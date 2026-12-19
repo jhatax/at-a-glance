@@ -1,6 +1,6 @@
 # Writing Test Cases and Plans
 
-Start with one scenario and check what the harness will run. Use a matrix when you want the same steps on several displays or emulators. Use a suite when you want to run plans you already have.
+Start with one scenario and check what the harness will run. Use a matrix when you want to repeat steps on several displays or emulators. Use a suite when you want to run plans you already have.
 
 ## Adjacent
 
@@ -33,7 +33,7 @@ Look for one executable step and one expected screenshot. Once you have a build,
 
 ## Reuse steps in a matrix
 
-Save the shared actions as `qa/plans/weather-preview.steps`. A steps file contains an `EXECUTE` block. The matrix supplies the emulators, displays, and screenshot policy.
+Save these shared actions as `qa/plans/weather-preview.steps`. A steps file contains an `EXECUTE` block. The matrix supplies emulator names, display names, and screenshot policy.
 
 ```text
 EXECUTE
@@ -56,7 +56,7 @@ STEPS
 END
 ```
 
-List one `.steps` path per line, relative to the matrix file. The resolver reads the files in that order and expands each step across the supported emulator and display pairs. Validating `weather-matrix` shows eight executable steps with eight expected screenshots.
+List one `.steps` path per line, relative to the matrix file. The resolver reads files in listed order and expands each step across supported emulator and display pairs. Validating `weather-matrix` shows eight executable steps with eight expected screenshots.
 
 ## Combine plans in a suite
 
@@ -79,9 +79,9 @@ Use a member's filename without its extension. `INCLUDE SUITE` can reference ano
 - Keep comments on their own lines. The parser ignores the whole line wherever it finds `#`. It also skips text outside the grammar, so validate after editing.
 - A scenario or matrix needs at least one executable step. A suite needs at least one member and must resolve to executable steps.
 
-Use `aplite`, `basalt`, `chalk`, `diorite`, `emery`, `flint`, or `gabbro`. All support the fixed displays `white` and `black` and the scheduled pair `white-black`. Basalt, Chalk, Emery, and Gabbro also support the fixed displays `celeste` and `oxford` and the pairs `white-oxford`, `celeste-black`, and `celeste-oxford`. Scheduled pairs list the day theme first. Steps inherit their display from the plan.
+Use `aplite`, `basalt`, `chalk`, `diorite`, `emery`, `flint`, or `gabbro`. All support fixed displays `white` and `black` and the scheduled pair `white-black`. Basalt, Chalk, Emery, and Gabbro also support fixed displays `celeste` and `oxford` and scheduled pairs `white-oxford`, `celeste-black`, and `celeste-oxford`. Scheduled pairs list the day theme first. Steps inherit their display from the plan.
 
-Use [smoke-theme](../plans/smoke-theme.scenario) to check the white → black → white sequence on Emery and Flint. Run `./aag-build-qa.sh --exec smoke-theme` and inspect the three screenshots per emulator.
+Use [smoke-theme](../plans/smoke-theme.scenario) to check the white → black → white sequence on Emery and Flint. Run `./aag-build-qa.sh --exec smoke-theme` and inspect all three screenshots per emulator.
 
 ## Steps and arguments
 
@@ -94,7 +94,7 @@ Write `STEP <capability> field=value ...` in an `EXECUTE` block. Supply every fi
 | `health` | `bpm`, `steps` | Integer values for [one-shot Health overrides](../../docs/Validation.md#one-shot-health). |
 | `location` | `location` | Text to show on the watch. |
 | `bluetooth` | `connected` | `0` disconnected or `1` connected. |
-| `all` | `temp`, `code`, `is_day`, `bpm`, `steps`, `level`, `charging`, `orientation`, `location`, `connected` | The combined fields above. |
+| `all` | `temp`, `code`, `is_day`, `bpm`, `steps`, `level`, `charging`, `orientation`, `location`, `connected` | All fields listed above. |
 
 Use `health` and `all` on Health-capable emulators. Aplite supports weather, battery, location, and Bluetooth steps. An `all` step sets battery state, sends the watch data and display mode in one AppMessage, and then changes Bluetooth state.
 
@@ -102,15 +102,15 @@ Use `health` and `all` on Health-capable emulators. Aplite supports weather, bat
 
 - **Steps.** The resolver gives each concrete step an identity based on its capability, values, emulator, display, and screenshot request. Equal identities run once.
 - **Screenshots.** With `SCREENSHOTS yes`, weather, battery, health, and location steps expect one image. Bluetooth and `all` expect one before and one after the connection change. With `SCREENSHOTS no`, a step expects zero images.
-- **Discards.** Look for unknown or incompatible displays, unsupported capabilities, rejected step inputs, and repeated or cyclic includes. Fix the plan or review the discards before running. They require confirmation even with `--force`.
+- **Discards.** Look for unknown or incompatible displays, unsupported capabilities, rejected step inputs, and repeated or cyclic includes. Fix the plan or review any discards before running. They require confirmation even with `--force`.
 - **Errors.** A broken block or a plan with no executable steps stops validation. Use the printed reason to find the source line or plan that needs attention.
 
 ## Fixtures and tests
 
-Under `tools/harness_py/unittests/fixtures/`, use the `scenarios/` and `invalid-scenarios/` fixtures when changing the grammar or resolver. Use `invalid-reports/` for report validation. Run `npm run test:harness` from the repository root.
+Under `tools/harness_py/unittests/fixtures/`, use fixtures from `scenarios/` and `invalid-scenarios/` when changing the grammar or resolver. Use `invalid-reports/` for report validation. Run `npm run test:harness` from the repository root.
 
 Use `./aag-build-qa.sh --plans` to list maintained plans. The [QA implementation flow](QAHarnessImplementationFlow.md) follows `qa-smoke` from its matrix and shared steps through to the report.
 
 ## Read Next
 
-- [QA Harness Implementation Flow](QAHarnessImplementationFlow.md) for the parser, resolver, and execution handoffs.
+- [QA Harness Implementation Flow](QAHarnessImplementationFlow.md) for handoffs through parsing, resolution, and execution.

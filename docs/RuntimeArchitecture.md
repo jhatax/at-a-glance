@@ -4,7 +4,7 @@ This document maps _At A Glance's_ runtime execution, ownership, boundaries, and
 
 ## Adjacent
 
-- [ProductInvariants](ProductInvariants.md) defines the product properties the runtime must preserve across devices.
+- [ProductInvariants](ProductInvariants.md) defines product properties the runtime must preserve across devices.
 
 ## Runtime responsibilities
 
@@ -23,11 +23,11 @@ This document maps _At A Glance's_ runtime execution, ownership, boundaries, and
 | Message parsing | `ataglance_message_parser.c` | Convert tuples into typed event data and receipt/parse masks. |
 | Runtime decisions | `watchface_runtime_boundary.c` | Validate and apply settings, build domain updates, and collect refresh and repaint requests. |
 | Visual coordination | `watchface.c` | Own the live surface, manage feature lifecycles, select the active theme, and dispatch visual updates. |
-| Element dispatch | `watchface_dispatcher.c` | Route data updates and redraw requests to the corresponding created elements. |
+| Element dispatch | `watchface_dispatcher.c` | Route data updates and redraw requests to corresponding elements that exist. |
 | Geometry | `layout_architect.c` | Calculate the prepared surface from platform layout constants. |
 | Style | `layout_stylist.c` | Map the active theme to a palette and select fonts for the layout. |
 | Feature rendering | `time`, `date`, `battery`, `climate`, `steps`, and `bpm` modules | Own feature layers, source state, and rendering. |
-| Chrome rendering | `watchface_chrome.c` | Own the location, horizontal-rule, and Bluetooth layers, location text, and disconnect feedback. |
+| Chrome rendering | `watchface_chrome.c` | Own layers for location, the horizontal rule, and Bluetooth. Own location text and disconnect feedback. |
 
 ### Display terms
 
@@ -76,7 +76,7 @@ Pebble service callback or parsed AppMessage
             -> watchface_refresh() runs each selected, created slot once
 ```
 
-`WFElementUpdateFlag` records requested element slots and flags for temperature unit, orientation, and repaint. `WFElementCreationFlag` records successful creation. The dispatcher intersects each pass with the created slots. A slot can have only a refresh handler, as the horizontal rule does.
+`WFElementUpdateFlag` records requested element slots and flags for temperature unit, orientation, and repaint. `WFElementCreationFlag` records successful creation. The dispatcher intersects each pass with created slots. A slot can have only a refresh handler, as the horizontal rule does.
 
 | Callback | Event data and target |
 | --- | --- |
@@ -163,15 +163,19 @@ See the [source map](WatchfaceImplementationFlow.md#watch-face-product-implement
 
 ### Climate-specific transport behavior
 
-C applies climate and location independently. The runtime marks a climate packet complete when temperature, condition, and day/night all parse. The climate module checks their values before storing the reading. An incomplete or invalid climate packet clears the previous reading and resets day/night to day. An event without a climate packet preserves both the reading and day/night state. [Companion delivery](SettingsandConfiguration.md#weather-location-and-temperature-unit)
+C applies climate and location independently. Temperature and condition must both parse for a complete climate update. The climate module validates their ranges before storing the reading. An incomplete or invalid update clears the previous reading and resets day/night to day. An event that carries neither temperature nor condition preserves the current climate state, even if it carries `IS_DAY`. [Climate packet contract and companion delivery](SettingsandConfiguration.md#weather-location-and-temperature-unit)
+
+When temperature and condition are usable, a missing or malformed `IS_DAY` uses the watch's [local-hours fallback](RAID_LOG.md#local-hours-for-missing-or-malformed-daynight). The runtime passes `-1` to the climate module when `IS_DAY` is absent or fails to parse. The module also uses local hours for any parsed value other than `0` or `1`.
 
 A location tuple targets Location even if its value fails to parse. Chrome keeps the stored label on a parse failure and stores `---` for a valid empty string. Refresh uses the unavailable text color only when the stored label is exactly `---`. A repaint without location data preserves that label.
 
 ## Element lifecycle
 
-Time, date, battery, climate, Location, and the horizontal rule occupy the first six slots in `UpdateSlotId`. The required-slot mask defines readiness for startup and dispatch. The battery needs both its track and charging-bolt layers. Climate needs its text layer and can run without its condition icon. Bluetooth, steps, and BPM are optional.
+Time, date, battery, climate, Location, and the horizontal rule occupy six consecutive slots at the start of `UpdateSlotId`. The required-slot mask defines readiness for startup and dispatch. The battery needs both its track and charging-bolt layers. Climate needs its text layers and can run without its condition icon. Bluetooth, steps, and BPM are optional.
 
-The watchface owns the prepared surface. Each module creates and destroys its own layers and receives the frames, fonts, and render inputs it uses.
+The watchface owns the prepared surface. Each module creates and destroys its own layers and receives frames, fonts, and render inputs it uses.
+
+Slot handlers use borrowed context in static storage for a single synchronous pass. They must finish without re-entering dispatch so a nested pass cannot overwrite that context.
 
 ### Watchface chrome
 

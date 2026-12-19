@@ -1,18 +1,18 @@
 # Settings and Configuration
 
-Use this guide to change a setting and follow it from the Pebble app to the watch. The catalog gives you the defaults and accepted values. The delivery and persistence sections explain when the watch applies and saves a change.
+Use this guide to change a setting and follow it from the Pebble app to the watch. The catalog lists defaults and accepted values. Sections on delivery and persistence explain when the watch applies and saves a change.
 
 ## Adjacent
 
-- [Product Invariants](ProductInvariants.md) for the properties settings must preserve.
-- [Visual Vocabulary](VisualVocabulary.md) for the display rules affected by settings.
+- [Product Invariants](ProductInvariants.md) for properties settings must preserve.
+- [Visual Vocabulary](VisualVocabulary.md) for display rules affected by settings.
 
 ## Change Checklist
 
 1. Start at the source of the value. Edit [Clay's form](../src/pkjs/config.json) for labels, options, and phone-side defaults. Use the [PKJS entry point](../src/pkjs/index.js) for form normalization, companion subscriptions, and outgoing messages.
-2. Follow the value to the watch. [Settings declarations](../src/modules/settings.h) define the fields, defaults, and accepted values. [The loader](../src/modules/settings.c) handles storage. The [message parser](../src/c/ataglance_message_parser.c) reads the tuples, the [runtime boundary](../src/modules/watchface_runtime_boundary.c) applies them, and the [communications handler](../src/c/ataglance_comms_handler.c) saves persisted changes.
+2. Follow the value to the watch. [Settings declarations](../src/modules/settings.h) define settings fields, defaults, and accepted values. [The loader](../src/modules/settings.c) handles storage. The [message parser](../src/c/ataglance_message_parser.c) reads message tuples, the [runtime boundary](../src/modules/watchface_runtime_boundary.c) applies them, and the [communications handler](../src/c/ataglance_comms_handler.c) saves persisted changes.
 3. If you change a message key, rebuild and reconcile the explicit ID in [the manifest](../package.json) with generated keys, inbox sizing, PKJS, C parsing, QA helpers, and manual commands.
-4. Use the [Clay config page checks](Validation.md#config-page) for form changes. Check persisted settings after restart. If you change validation or storage, exercise invalid live values and saved records too.
+4. Follow [Clay config page checks](Validation.md#config-page) for form changes. Check persisted settings after restart. If you change validation or storage, exercise invalid live values and saved records too.
 
 ## Settings Catalog
 
@@ -22,20 +22,20 @@ Every supported watch offers a display theme and battery placement. Only Health-
 | --- | --- | --- | --- | --- | --- |
 | Display theme | Clay | `theme` | Black on White, schedule off | See [Theme values](#theme-values) | Yes |
 | Battery orientation | Clay | `battery_orientation` | Horizontal on rectangular watches, vertical on round watches | `0` horizontal, `1` vertical | Yes |
-| Daily step goal | Clay | `steps_goal` | 10,000 | 1 through 32,000 | Yes on Health builds |
+| Daily step goal | Clay | `steps_goal` | 10,000 on the watch. Clay opens with a 10,000 preset and an initial custom value of 1. | 1 through 32,000 | Yes on Health builds |
 | Temperature unit | Pebble companion | `temp_unit` | Fahrenheit | `0` Fahrenheit, `1` Celsius | Runtime only |
 
 Weather, location, and one-shot Health overrides are also runtime data.
 
 ## From Clay to the watch
 
-When the user opens settings, PKJS passes Clay's URL to Pebble. When the user saves, `clay.getSettings()` stores the form values on the phone. PKJS normalizes the returned values and queues the AppMessage. Closing the form without saving sends nothing.
+When the user opens settings, PKJS passes Clay's URL to Pebble. When the user saves, `clay.getSettings()` stores values from that form on the phone. Clay stores theme choices, battery orientation, and step-goal inputs as integers. PKJS uses numeric values directly and queues the AppMessage. Numeric strings take the same fallback as other invalid values. Closing the form without saving sends nothing.
 
 ### Theme values
 
 With **Sunrise / Sunset** off, Clay shows the fixed theme picker. Turning it on hides that picker and shows separate light and dark choices on color watches. Monochrome watches use the built-in pair. PKJS offers scheduling when it has active watch information and all three Clay schedule keys are available.
 
-PKJS sends one `THEME` value. A scheduled pair combines one light value and one dark value with bitwise OR. The schedule toggle and pair pickers stay on the phone.
+PKJS sends one `THEME` value. A scheduled pair combines one numeric light value and one numeric dark value with bitwise OR. A numeric string in either picker leaves the fixed theme selection in effect if present. The schedule toggle and pair pickers stay on the phone.
 
 | Fixed theme or scheduled pair (day / night) | Value | Watch support |
 | ------------------------------------------- | ----- | ------------- |
@@ -50,32 +50,39 @@ PKJS sends one `THEME` value. A scheduled pair combines one light value and one 
 
 ### Battery placement and step goal
 
-Clay calls the battery placements **Down the Middle** and **Along the Right Margin**. Screen shape determines the initial choice. A saved preference takes precedence. See the [settings screenshot](UserInterface.md#settings).
+Clay calls its battery placements **Down the Middle** and **Along the Right Margin**. Screen shape determines the initial choice. A saved preference takes precedence. See the [settings screenshot](UserInterface.md#settings).
 
-For a daily step goal, PKJS uses a parseable custom value first, then the preset, then the default. It clamps the result to 1 through 32,000 and sends `STEPS_GOAL`. Both form input keys stay on the phone. Clay filters the controls by Health capability. PKJS checks that active-watch information identifies a non-Aplite watch with firmware 3.8 or newer before sending the goal. C guards the path with `PBL_HEALTH`.
+A nonzero numeric custom goal overrides the preset, including the initial custom value of 1. Clear the custom field to use the preset. Clay serializes the blank field as numeric `0`. PKJS clamps a numeric goal to 1 through 32,000 and uses 10,000 when the selected value is missing or nonnumeric. It sends the result as `STEPS_GOAL`. Both form input keys stay on the phone. Clay filters its controls by Health capability. PKJS checks that active-watch information identifies a non-Aplite watch with firmware 3.8 or newer before sending the goal. C guards the path with `PBL_HEALTH`.
 
 ## PKJS Message Delivery
 
 One Promise queue orders startup `SYNC`, Clay saves, and companion updates. Plugin callbacks compare their values when their turn starts. A queued operation ends on acknowledgment or final failure. Retries reuse the payload, with up to four attempts and delays of one, two, and three seconds.
 
-PKJS remembers the climate, location, and unit values it delivered successfully. A later identical update is still eligible after a failed send. When a callback has no fields to send, the queue advances immediately.
+PKJS remembers climate, location, and unit values it delivered successfully. A later identical update is still eligible after a failed send. When a callback has no fields to send, the queue advances immediately.
+
+See [Promise request chaining](../LessonsLearned/PromiseRequestChaining.md) for a worked example of when a Promise chain advances.
 
 ## Weather Scheduling and Delivery
 
 ### Startup synchronization
 
-PKJS sends `SYNC=1` when it becomes ready. C checks the phone connection before each reply attempt and stops on success or when the retry limit is reached. After the reply, PKJS subscribes to `weather/location` and `preferences/units` on phones with the Plugins API. On older phone apps, PKJS checks phone location, fetches weather from Open-Meteo and a place name from OpenStreetMap, and schedules the next check in 30 minutes. A repeated reply keeps the active subscriptions or polling loop in place. Use the Pebble app's resync action if startup retries run out.
+PKJS sends `SYNC=1` when it becomes ready. C checks the phone connection before each reply attempt and stops on success or when the retry limit is reached. After the reply, PKJS subscribes to `weather/location` and `preferences/units` on phones with the Plugins API. On older phone apps, PKJS checks phone location, fetches weather from Open-Meteo and a place name from OpenStreetMap, and schedules the next check in 30 minutes. A repeated reply keeps existing subscriptions or the polling loop active. Use the Pebble app's resync action if startup retries run out.
 
 ### Weather, location, and temperature unit
 
-- **Climate.** A reading carries temperature, condition, and day/night together. The plugin uses the first location from Pebble's default weather source. For each solar time, PKJS prefers the single timestamp and falls back to the first daily forecast entry. Day runs from sunrise until sunset. If the resulting times are missing, invalid, or out of order, day runs from 7 a.m. until 7 p.m. in the phone's local time. The plugin skips the climate send if temperature or condition is invalid. Temperature travels as integer Celsius tenths from `-1600` through `1600`. The watch converts it to the display unit and rounds to the nearest whole degree.
-- **Polling.** Open-Meteo supplies day/night on the polling path. An unavailable climate reading sends `TEMPERATURE=0`, `WEATHER_CONDITION=-1`, and `IS_DAY=1`. The watch clears the climate reading and uses the light theme if a schedule is active. Location remains a separate operation.
+The watch's climate module owns the accepted ranges. It accepts `TEMPERATURE` in integer Celsius tenths from `-1600` through `1600` and an integer `WEATHER_CONDITION` from `0` through `99`. PKJS converts units and maps provider values for transport. The companion normally also sends `IS_DAY` as `1` for day or `0` for night. The watch converts temperature to the display unit and rounds to the nearest whole degree.
+
+The [day/night fallback decision](RAID_LOG.md#local-hours-for-missing-or-malformed-daynight) keeps valid temperature and condition when day/night is missing or malformed. Both PKJS weather paths use the phone's local clock when they need the fallback. The watch uses its own local clock if `IS_DAY` is still missing or invalid. Local time from 07:00 through 18:59 counts as day.
+
+- **Pebble weather plugin.** PKJS uses the first location from Pebble's default weather source. For each solar time, it prefers the single timestamp and falls back to the first daily forecast entry. Day runs from sunrise until sunset. If those times are missing, invalid, or out of order, PKJS uses local hours. The current plugin path skips readings it cannot convert or map and still applies a duplicate temperature range check before sending.
+- **Open-Meteo polling.** PKJS uses the provider's `is_day` when it is `0` or `1` and uses local hours otherwise. The poller requires a finite nonnegative weather code and a temperature that converts to finite Celsius tenths. The watch checks the resulting values against its accepted ranges. Open-Meteo can return `weather_code=-1`. The poller treats this response as an acquisition failure and sends the climate clear below.
+- **Climate clear.** The polling path signals unavailable climate with `TEMPERATURE=0`, `WEATHER_CONDITION=-1`, and `IS_DAY=1`. The watch clears the climate reading and uses the light theme if a schedule is active.
 - **Location.** PKJS sends location in its own AppMessage. The Pebble plugin path trims and uppercases the short place name. The polling fallback trims the OpenStreetMap name, takes its first 15 UTF-16 code units, then uppercases the result. PKJS uses an empty string to clear the watch label to `---` when a reading has no usable name or the polling lookup fails.
 - **Temperature unit.** A separate companion subscription supplies the preference. Until a unit has been acknowledged, PKJS adds Fahrenheit to a plugin climate message. A later preference update can reformat the current reading on its own. Polling uses the watchface's Fahrenheit default.
 
 ## AppMessage and Message-Key Contract
 
-[`package.json`](../package.json) owns the explicit IDs under `messageKeys`. The [December 7 decisions](RAID_LOG.md#december-7-2026) explain the renumbering when the two cadence settings retired.
+[`package.json`](../package.json) owns explicit IDs under `messageKeys`. See [December 7 decisions](RAID_LOG.md#december-7-2026) for renumbering after both cadence settings retired.
 
 | Key                      | ID      | Role                                             |
 | ------------------------ | ------- | ------------------------------------------------ |
@@ -95,7 +102,7 @@ PKJS sends `SYNC=1` when it becomes ready. C checks the phone connection before 
 | `DARK_THEME`             | `10013` | _Clay-only nighttime choice_                     |
 | `THEME_SCHEDULE`         | `10014` | _Clay-only Sunrise / Sunset toggle_              |
 
-QA also uses two C-only keys for one-shot Health overrides. `WATCHFACE_ONESHOT_MESSAGE_KEY_BPM` is `10020` and `WATCHFACE_ONESHOT_MESSAGE_KEY_STEPS` is `10021`. See [One-Shot Health](Validation.md#one-shot-health) for the commands and value ranges.
+QA also uses two C-only keys for one-shot Health overrides. `WATCHFACE_ONESHOT_MESSAGE_KEY_BPM` is `10020` and `WATCHFACE_ONESHOT_MESSAGE_KEY_STEPS` is `10021`. See [One-Shot Health](Validation.md#one-shot-health) for commands and value ranges.
 
 ## Runtime mutation
 
@@ -103,9 +110,9 @@ C loads saved settings before creating the watch face. The runtime applies valid
 
 ## Persistence
 
-Key `4` stores the fixed theme or scheduled pair, battery orientation, and the step goal on Health builds. A fresh install uses defaults without writing them to flash. An accepted change to a persisted value triggers a save attempt, including when the user changes back to the default. A failed save leaves the live values in effect.
+Key `4` stores the fixed theme or scheduled pair, battery orientation, and the step goal on Health builds. A fresh install uses defaults without writing them to flash. An accepted change to a persisted value triggers a save attempt, including when the user changes back to the default. A failed save keeps current live values in effect.
 
-The loader prefers the current record and sanitizes loaded values before saving corrections. When it migrates key `2` or `3`, it maps old values `0, 1, 2, 3` to `1, 4, 2, 8` respectively, subject to color support. It removes the legacy keys after a successful replacement. Older key `4` records go through current-value validation directly. See [Theme upgrade from key 4](RAID_LOG.md#theme-upgrade-from-key-4).
+The loader prefers the current record and sanitizes loaded values before saving corrections. When it migrates key `2` or `3`, it maps old values `0, 1, 2, 3` to `1, 4, 2, 8` respectively, subject to color support. It removes legacy keys after a successful replacement. Older key `4` records go through current-value validation directly. See [Theme upgrade from key 4](RAID_LOG.md#theme-upgrade-from-key-4).
 
 - A read failure on a correctly sized current record uses defaults for that launch and preserves the record.
 - A nonempty current record of the wrong size is discarded. The loader attempts to save defaults.
@@ -113,6 +120,6 @@ The loader prefers the current record and sanitizes loaded values before saving 
 
 ## Read Next
 
-- [Runtime Architecture](RuntimeArchitecture.md) for the lifecycle and update paths.
+- [Runtime Architecture](RuntimeArchitecture.md) for lifecycle and update paths.
 - [User Interface](UserInterface.md) for what the settings change on the display.
 - [Validation](Validation.md) for companion, emulator, and persistence checks.

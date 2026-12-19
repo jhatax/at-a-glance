@@ -4,7 +4,7 @@ Choose a check that exercises what you changed. Use local tests for behavior you
 
 ## Adjacent
 
-- [Product Invariants](ProductInvariants.md) for the properties under review.
+- [Product Invariants](ProductInvariants.md) for properties to review.
 - [Contributing](Contributing.md) for the change and review workflow.
 - [Build and Install](BuildandInstall.md) for builds and emulator or watch installs.
 
@@ -12,13 +12,13 @@ Choose a check that exercises what you changed. Use local tests for behavior you
 
 | If you changed… | Check… |
 | :-- | :-- |
-| Documentation | Read the affected guides together. Check links, commands, examples, and Markdown. |
+| Documentation | Read affected guides together. Check links, commands, examples, and Markdown. |
 | Build tooling | Run the build or compiler-database path you changed. |
-| Watch-face C | Run the relevant native cases, build with the Pebble SDK, and exercise the behavior in an emulator (start by confirming visual placemet with `aag-build-qa.sh --exec visual-refresh`) or on a watch. |
-| PKJS or companion data | Run the JS tests. If the change affects real delivery, exercise it through the Pebble companion. |
-| Settings, AppMessage, or persistence | Run the relevant native and JS cases. On the changed path, check defaults, rejected values, applied values, and restart behavior as applicable. |
-| Layout, palette, glyphs, or visible state | Use the full native layout matrix for calculation changes. Execute a plan using `aag-build-qa.sh` and inspect screenshots on the affected display types. |
-| QA harness code | Check the affected handoff and use a real plan for runtime changes. Follow the [harness validation checks](../qa/docs/QAHarnessImplementationFlow.md#check-a-harness-change). |
+| Watch-face C | Run relevant native cases, build with the Pebble SDK, and exercise the behavior in an emulator (start by confirming visual placement with `aag-build-qa.sh --exec visual-refresh`) or on a watch. |
+| PKJS or companion data | Run JS tests. If the change affects real delivery, exercise it through the Pebble companion. |
+| Settings, AppMessage, or persistence | Run relevant native and JS cases. On the changed path, check defaults, rejected values, applied values, and restart behavior as applicable. |
+| Layout, palette, glyphs, or visible state | Use the full native layout matrix for calculation changes. Execute a plan using `aag-build-qa.sh` and inspect screenshots on affected display types. |
+| QA harness code | Check the affected handoff and use a real plan for runtime changes. Follow [harness validation checks](../qa/docs/QAHarnessImplementationFlow.md#check-a-harness-change). |
 | A release candidate | Complete [Release Validation](#release-validation). |
 
 ## Automated tests
@@ -33,7 +33,7 @@ npm run test:harness
 
 The [Native C guide](../tests/native/README.md) shows how to select a platform or case and inspect calculated geometry. The [JS guide](../tests/js/README.md) shows how to test simulated companion events and outgoing messages. The [QA guide](../qa/README.md) explains the Python suite and emulator runs.
 
-`npm test` runs those three suites and then invokes `test:smoke` for `visual-refresh`. Make sure the shell can find `aag-build-qa.sh` on `PATH` for the npm smoke script. You can also run the plan directly with `./aag-build-qa.sh --exec visual-refresh`. The harness builds the watch face before installing it on the emulators.
+`npm test` runs those three suites and then invokes `test:smoke` for `visual-refresh`. Make sure the shell can find `aag-build-qa.sh` on `PATH` for the npm smoke script. You can also run the plan directly with `./aag-build-qa.sh --exec visual-refresh`. The harness builds the watch face before installing it on plan emulators.
 
 ## Validation of Watch Face Functionality
 
@@ -42,12 +42,14 @@ The [Native C guide](../tests/native/README.md) shows how to select a platform o
 | Plan | When to use it |
 | :-- | :-- |
 | `canary` | Get a quick integrated check on Emery with both battery orientations and connection states. |
-| `qa-smoke` | Check integrated inputs on Emery, Chalk, and Flint in white and black modes. |
+| `qa-smoke` | Check integrated inputs with Bluetooth connected on Emery, Chalk, and Flint in white and black modes. |
 | [`190_features`](../qa/plans/190_features.scenario) | Review location, charging, orientation, scheduled themes, and connection states together on Emery, Chalk, and Gabbro. |
-| [`visual-refresh`](../qa/plans/visual-refresh.matrix) | Review both battery orientations while charging and connected, across supported scheduled themes on Emery, Chalk, Basalt, and Flint. |
+| [`visual-refresh`](../qa/plans/visual-refresh.matrix) | Review both battery orientations while charging and connected, across supported scheduled themes on Emery, Chalk, Basalt, Flint, and Gabbro. |
+| [`smoke-bolt`](../qa/plans/smoke-bolt.scenario) | Check charging and thunderstorm bolts across battery orientations and day/night transitions with the white-black schedule. |
+| [`smoke-weather`](../qa/plans/smoke-weather.scenario) | Review weather glyphs in supported fixed themes on Emery, Chalk, Gabbro, Flint, and Basalt. |
 | `pre-push-gate` | Run `visual-refresh` and `smoke-bluetooth` together. |
 | `pre-release-gate` | Run representative watch face states across the release matrix. |
-| [`release-screenshots`](../qa/plans/release-screenshots.scenario) | Capture one watch face state in every supported fixed theme on Gabbro, Emery, Chalk, and Flint. |
+| [`release-screenshots`](../qa/plans/release-screenshots.scenario) | Capture both battery orientations in each supported fixed theme on Gabbro, Emery, Chalk, and Flint. |
 
 Preview the plan and check any discards before running it. For example:
 
@@ -56,13 +58,13 @@ Preview the plan and check any discards before running it. For example:
 ./aag-build-qa.sh --exec pre-push-gate --force
 ```
 
-Discards still require confirmation with `--force`. Follow the [QA README](../qa/README.md#read-the-results) to find the run and open its reports, logs, and images.
+Discards still require confirmation with `--force`. Follow the [QA README](../qa/README.md#read-results) to find the run and open its reports, logs, and images.
 
 #### Prepare gallery captures
 
-Run `./aag-build-qa.sh --exec release-screenshots` for vertical battery captures. To capture the horizontal bar, set `orientation=0` in the same scenario and rerun it. Restore `orientation=1` after the run.
+Run `./aag-build-qa.sh --exec release-screenshots` once. The plan captures both vertical and horizontal battery orientations in the same run.
 
-Use the second capture for each gallery theme. The plan uses `oxford` for Gabbro, `white` for Emery, `celeste` for Chalk, and `black` for Flint. Copy Flint as captured. For each orientation, save working copies of the other three captures and process them with ImageMagick.
+Select `oxford` for Gabbro, `white` for Emery, `celeste` for Chalk, and `black` for Flint. Use the second screenshot from each selected step, one per platform and orientation. Copy both Flint images as captured. Save working copies of both orientations for Gabbro, Emery, and Chalk, then process them with ImageMagick.
 
 ```sh
 magick gabbro-raw.png -alpha on -fill none \
@@ -72,11 +74,11 @@ magick chalk-raw.png -alpha on -fill none \
 magick emery-raw.png -level '0%,39.2%' emery.png
 ```
 
-Review the transparent corners on Gabbro and Chalk and the brighter white background on Emery. Copy the finished images over the corresponding files in the [watch face gallery](UserInterface.md#watch-face).
+Review transparent corners on Gabbro and Chalk and the brighter white background on Emery. Copy finished images over matching files in the [watch face gallery](UserInterface.md#watch-face).
 
 ### Check a specific behavior
 
-Install the build on the emulator before sending commands. The [AppMessage key table](SettingsandConfiguration.md#appmessage-and-message-key-contract) explains the numeric IDs below.
+Install the build on the emulator before sending commands. The [AppMessage key table](SettingsandConfiguration.md#appmessage-and-message-key-contract) explains numeric IDs below.
 
 #### Battery
 
@@ -157,9 +159,9 @@ Run `npm run test:js` to check how PKJS opens the Clay page, handles a save, and
 pebble emu-app-config
 ```
 
-Check the options and defaults against the [settings catalog](SettingsandConfiguration.md#settings-catalog). Confirm that the form shows the fixed theme picker and battery placement. Turn on **Sunrise / Sunset** and confirm that the fixed picker hides. On a color watch, choose a light and a dark theme. On a monochrome watch, confirm the schedule has no pair pickers. Save a change and check for the expected repaint or refresh.
+Check options and defaults against the [settings catalog](SettingsandConfiguration.md#settings-catalog). Confirm that the form shows the fixed theme picker and battery placement. Turn on **Sunrise / Sunset** and confirm that the fixed picker hides. On a color watch, choose a light and a dark theme. On a monochrome watch, confirm the schedule has no pair pickers. Save a change and check for the expected repaint or refresh.
 
-On a Health-capable watch, save a custom goal of one step. On a watch without Health, confirm the goal controls are absent. Close the form without saving and confirm the watch keeps its settings.
+On a Health-capable watch, save a custom goal of one step. On a watch without Health, confirm that no goal controls appear. Close the form without saving and confirm the watch keeps its settings.
 
 #### System Time Format
 
@@ -169,7 +171,7 @@ Select each time format in the watch's system settings. Check it at startup and 
 
 Install on a watch and connect through the Pebble app. Check that weather arrives after startup sync and that changing the companion's temperature unit reformats the current reading. Save a fixed theme, a scheduled pair, or a battery placement in Clay and check the choice after restart. For a scheduled pair, check that the light theme appears at startup and that a subsequent weather update applies the active day or night theme.
 
-For startup recovery, disconnect before C replies to `SYNC`. Confirm disconnected attempts count toward the retry limit without sending. Reconnect during the retry window to check that the reply can send. If the retries run out, use the Pebble app's resync action.
+For startup recovery, disconnect before C replies to `SYNC`. Confirm disconnected attempts count toward the retry limit without sending. Reconnect during the retry window to check that the reply can send. If all retries fail, use the Pebble app's resync action.
 
 ### Inspect a debug build
 
@@ -177,7 +179,7 @@ For layer bounds, glyph bounds, and other debug output, enable the optional `ATA
 
 ## Review the evidence
 
-Say what changed, which test or command you used, where the report or screenshots are, and what still needs a check. A successful build, send, or plan step confirms that operation. Review the screenshots or watch yourself for visual signoff.
+Say what changed, which test or command you used, where to find a report or screenshots, and what still needs a check. A successful build, send, or plan step confirms that operation. Inspect screenshots or check the watch yourself for visual signoff.
 
 ## Release Validation
 
@@ -187,7 +189,7 @@ Run the release plan to build and install the release candidate on the plan’s 
 ./aag-build-qa.sh --exec pre-release-gate
 ```
 
-Review the screenshots for battery, weather, location, Health, and display modes. The plan uses integrated `all` steps, which require Health. Use the focused checks above for Aplite and for changing battery orientation. Check the Clay page, defaults, palette changes, and settings after restart. Verify weather and location through the phone companion. Include a hardware install check when the release needs one, and record any checks you couldn't run. Use [Publishing](BuildandInstall.md#publishing) to select the upload PBW.
+Review screenshots for battery, weather, location, Health, and display modes. The plan uses integrated `all` steps, which require Health. Use focused checks above for Aplite and for changing battery orientation. Check the Clay page, defaults, palette changes, and settings after restart. Verify weather and location through the phone companion. Include a hardware install check when the release needs one, and record any checks you couldn't run. Use [Publishing](BuildandInstall.md#publishing) to select the upload PBW.
 
 ## Read Next
 

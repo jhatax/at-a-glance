@@ -1,6 +1,6 @@
 # Watchface Implementation Flow
 
-Use this map to find the source files and headers that implement watch face runtime responsibilities described in [RuntimeArchitecture](RuntimeArchitecture.md).
+Use this map to find source files and headers that implement watch face runtime responsibilities described in [RuntimeArchitecture](RuntimeArchitecture.md).
 
 ## Adjacent
 
@@ -29,7 +29,7 @@ package.json
 V               ────────────────────────────────────────────────────────────────────
 wscript
 - source globs -  JS bundle
-- publish PBW copy without the JavaScript source map
+- creates local and publish PBWs
 - optional ATAGLANCE_DEBUG hook ──────────────────> watchface_debug.h
         |                                           - debug-gate normalization
         v <────────────    Pebble OS   ────────────>
@@ -88,8 +88,8 @@ watchface.c ──────────────────────�
         |                                          |
         v                                          v
 layout_architect.c                         layout_stylist.c
-- prepares frames from layout blueprints   - fixed-theme palette lookup
-- computes the track and fixed bolt frames - font selection by role
+- prepares frames from platform constants  - fixed-theme palette lookup
+- computes track and fixed bolt frames     - font selection by role
 - relayout changes only the track frame   - shares loaded custom fonts by resource
                                            - unloads each custom font after layer teardown
         |
@@ -105,7 +105,7 @@ feature modules ─────────────────────�
      5. steps.c                                    steps.h
      6. bpm.c                                      bpm.h
      7. watchface_chrome.c                          watchface_chrome.h
-        - Location label and text layer
+        - Location label and text layers
         - horizontal-rule layer and visibility
         - Bluetooth icon layer, bitmap, and pulse
         - shared palette and teardown
@@ -126,6 +126,10 @@ substratum_computations.c ──────────────────
 - icon coordinate scaling and subframe calculations
 ────────────────────────────────────────────────────────────────────────────
 ```
+
+The architect gives each text element an enclosing frame and a content width. The renderer creates two layers at that width and offsets the second layer by one pixel. The feature module owns both layers.
+
+See [Publishing](BuildandInstall.md#publishing) for the contents and uses of each PBW.
 
 ## Feature and Documentation Organization
 
@@ -166,7 +170,7 @@ tests/js/README.md
 
 **Notes**
 
-1. Public and shared headers expose only the concepts cross-module callers need.
+1. Public and shared headers expose only concepts needed across modules.
 2. Feature module headers must not include `watchface_layout.h`.
 
 ## Debug Source Placement

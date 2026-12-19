@@ -8,24 +8,24 @@ The design came together once I picked a unit of work I could follow all the way
 
 Say I want to check a battery at 19 percent with the bar along the right margin. I write `STEP battery level=19 charging=0 orientation=1`. A matrix can reuse that same line for different emulators and display modes.
 
-The parser reads the line and checks the field names. The resolver chooses supported emulator and display pairs, converts the values to integers, and constructs a battery step for each pair. The executor runs each step against its emulator and takes a screenshot if the plan requested one. The report ties the result and screenshot back to that step.
+The parser reads the line and checks each field name. The resolver chooses supported emulator and display pairs, converts step values to integers, and constructs a battery step for each pair. The executor runs each step against its emulator and takes a screenshot if the plan requested one. The report ties the result and screenshot back to that step.
 
 ## How the architecture changed
 
 1. **Hand off the run once.** We tried having Python produce steps and send them back to zsh. That gave us two representations of the same run. The launcher now prepares the environment and passes the action and plan name to Python. Python takes the run from there, through validation, execution, and reporting.
-2. **Give each phase a question to answer.** The parser asks whether the line has the right fields. The resolver asks where the step can run. The step constructor asks whether the values make sense for that step. For battery orientation, the parser recognizes the field, the resolver turns the text into an integer, and the constructor checks that it is 0 or 1. The executor can then concentrate on running the step.
+2. **Give each phase a question to answer.** The parser asks whether the line has every required field and uses only known field names. The resolver asks where the step can run. The step constructor asks whether each value is valid for that step. For battery orientation, the parser recognizes the field, the resolver turns the text into an integer, and the constructor checks that it is 0 or 1. The executor can then concentrate on running the step.
 3. **Put repeated choices in the plan.** I used to put display mode on every step. Moving it into the preamble let a matrix reuse the same battery check on several watches. The support matrix decides which combinations can run. A suite lets me put existing plans together, and the resolver tracks which members it has already seen.
 4. **Give a step an identity that survives execution.** Use the action, its resolved values, the emulator, the display, and whether screenshots were requested. Leave out timestamps, paths, and the result. A dictionary keeps the planned order and gives me one entry per identity. The same identity can name a screenshot and match the result back to the plan.
-5. **Keep screenshots with the step that asked for them.** An early suite-wide switch made one member's screenshot policy spill over into the others. Each expanded step now carries its own request. A battery step takes one image. Bluetooth and `all` take two because I want to see the state on either side of the connection change.
+5. **Keep screenshots with the step that asked for them.** An early suite-wide switch made one member's screenshot policy spill over into other suite members. Each expanded step now carries its own request. A battery step takes one image. Bluetooth and `all` take two because I want to see the state on either side of the connection change.
 6. **Let each step know how to run itself.** A generic step was enough at first. Once battery, health, and Bluetooth needed different operations and capture points, each step type earned its own `run()` method. The executor can call that method the same way for every type.
 7. **Close the connection before restarting the emulator.** Restarting inside a Bluetooth step could leave its WebSocket open. The step now asks for a restart and returns. Leaving the adapter's `with` block closes the connection, then the worker can restart the emulator before its next step. A fresh connection for each step makes that order easy to follow.
 8. **Run different emulators in parallel.** One worker per emulator keeps its steps in order. Workers put results and step logs on a queue for one collector. If Chalk finishes before Emery, the report still reads in plan order. I use `commands.log` when I need to see what happened during execution.
-9. **Save the run once.** Early report readers were hard to change because display text and execution facts were mixed together. Now `report.json` stores the facts. The harness can rebuild `summary.md` or compare runs from those facts. The output folder name is the run ID, so I can find the matching files without maintaining a second index.
+9. **Save the run once.** Early report readers were hard to change because display text and execution facts were mixed together. Now `report.json` stores run facts. The harness can rebuild `summary.md` or compare runs from those facts. The output folder name is the run ID, so I can find files with that run ID without maintaining a second index.
 10. **Keep the harness focused on the watch face.** We considered building a general AppMessage library. Pebble Tool already let us send arbitrary messages. The useful work here was tying watch face states to reusable plans and comparable evidence.
 
-## The four phases
+## Four phases
 
-The arrows follow one run. Validation and dry-run stop after resolution. View and compare consume existing reports without executing watchface steps.
+Arrows follow one run. Validation and dry-run stop after resolution. View and compare consume existing reports without executing watchface steps.
 
 ```mermaid
 flowchart TD
@@ -124,7 +124,7 @@ awk '/^```python$/ { code = 1; next } /^```$/ && code { exit } code' LessonsLear
   PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=tools/harness_py uv run --python 3.13 python -
 ````
 
-To see what the checks catch, change the expected step count or remove `orientation` from one step in the loaded JSON before calling `from_dict()`. The first change fails a plan assertion. The second makes the report reader reject a malformed step. If I change execution or capture, I still run a real screenshot-enabled matrix and check the step order, logs, and images.
+To see what both checks catch, change the expected step count or remove `orientation` from one step in the loaded JSON before calling `from_dict()`. The first change fails a plan assertion. The second makes the report reader reject a malformed step. If I change execution or capture, I still run a real screenshot-enabled matrix and check the step order, logs, and images.
 
 ## What I'd do the same way next time
 
@@ -134,11 +134,11 @@ To see what the checks catch, change the expected step count or remove `orientat
 
 ## Adjacent
 
-- [Settled QA Harness Decisions](../qa/settled-decisions.md) records the project decisions that guided the revisions.
+- [Settled QA Harness Decisions](../qa/QAHarness-RAID_LOG.md) records project decisions that guided this work.
 - [Promise request chaining](PromiseRequestChaining.md) covers the related problem of ordering asynchronous operations in PebbleKit JS.
 
 ## Read Next
 
-- [QA Harness Implementation Flow](../qa/docs/QAHarnessImplementationFlow.md) maps the live modules, types, and call sites.
+- [QA Harness Implementation Flow](../qa/docs/QAHarnessImplementationFlow.md) maps live modules, types, and call sites.
 - [Writing Test Cases and Plans](../qa/docs/WritingTestCasesAndPlans.md) defines the executable grammar and fixtures.
 - [Validation](../docs/Validation.md) describes the evidence required for a harness change.

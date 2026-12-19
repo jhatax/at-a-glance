@@ -1,10 +1,10 @@
 # Visual Vocabulary
 
-This document defines the visual rules that preserve legibility and automatic perception across supported Pebble displays. It assigns meaning to text, icons, lines, and color, and governs composition, glyphs, palettes, and unavailable states.
+This document defines visual rules that preserve legibility and automatic perception across supported Pebble displays. It assigns meaning to text, icons, lines, and color, and governs composition, glyphs, palettes, and unavailable states.
 
 ## Adjacent
 
-- [ProductInvariants](ProductInvariants.md) defines the product properties this visual grammar must satisfy.
+- [ProductInvariants](ProductInvariants.md) defines product properties this visual grammar must satisfy.
 
 ## Visual Channels & Responsibilities
 
@@ -66,7 +66,7 @@ Present data directly. Keep each channel's meaning stable as values, states, and
 
 ## Visual Validation
 
-Validate changed glyphs, palettes, and layouts on the affected display capabilities. Inspect recognition, legibility, stable placement, and state meaning at watch scale. [Validation](Validation.md) owns the evidence requirements.
+Validate changed glyphs, palettes, and layouts on displays with affected capabilities. Inspect recognition, legibility, stable placement, and state meaning at watch scale. [Validation](Validation.md) owns requirements for evidence.
 
 ## Read Next
 

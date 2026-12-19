@@ -1,6 +1,6 @@
 # Product Invariants
 
-This document defines the product truths that must remain stable as the watch face evolves. These are acceptance properties that every implementation must satisfy. They are written to be simple to understand and verify.
+This document defines product truths that must remain stable as the watch face evolves. These are acceptance properties that every implementation must satisfy. They are written to be simple to understand and verify.
 
 ## Adjacent
 
