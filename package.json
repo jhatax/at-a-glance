@@ -183,7 +183,7 @@
           ]
         },
         {
-          "file": "images/bt_20.png",
+          "file": "images/bt_16.png",
           "name": "BT",
           "type": "bitmap",
           "targetPlatforms": [
@@ -192,7 +192,7 @@
           ]
         },
         {
-          "file": "images/bt_16.png",
+          "file": "images/bt_14.png",
           "name": "BT",
           "type": "bitmap",
           "targetPlatforms": [
