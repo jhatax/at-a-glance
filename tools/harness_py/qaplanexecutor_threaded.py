@@ -194,7 +194,6 @@ type ToProcess = ConcurrentStepResult | QAHarnessUpdate
 @dataclass
 class EmulatorExecutionState:
   emulator: str
-  pbw_path: Path
   output_root: Path
   screenshots_dir: Path
   steps: list[PlanStep]
@@ -326,7 +325,6 @@ def execute_plan_concurrently(plan: PlanDefinition) -> int:
 
   from datetime import datetime
   emulator_queues = stratify_steps_by_emulator(plan.steps)
-  from qaharnessconfig import REPO_ROOT
   # Create Queue to receive ConcurrentResult objects from steps
   results_q: Queue[ToProcess] = Queue()
 
@@ -348,14 +346,13 @@ def execute_plan_concurrently(plan: PlanDefinition) -> int:
   results_thread.start()
   threads: list[Thread] = []
   attempted_installs: list[str] = []
-  pbw_path = REPO_ROOT / "build" / "at-a-glance.pbw"
   try:
     for emulator, steps in emulator_queues.items():
       if plan_state.stop.is_set():
         break
       attempted_installs.append(emulator)
       try:
-        plan_state.pebble.install_emulator(emulator, pbw_path)
+        plan_state.pebble.install_emulator(emulator)
       except Exception as err: # noqa: BLE001
         if not plan_state.stop.is_set():
           plan_state.log_adapter_message(f"Skipping '{emulator}': emulator install failed: {err}")
@@ -364,7 +361,6 @@ def execute_plan_concurrently(plan: PlanDefinition) -> int:
         break
       emu_state = EmulatorExecutionState(
         emulator=emulator,
-        pbw_path=pbw_path,
         output_root=runtime.output_root,
         screenshots_dir=runtime.screenshots_dir,
         steps=steps,

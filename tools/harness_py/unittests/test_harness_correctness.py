@@ -271,11 +271,11 @@ class HarnessCorrectnessTests(unittest.TestCase):
   def test_pre_push_gate_contains_visual_matrix(self) -> None:
     plan = load_and_validate_plan("pre-push-gate", PLANS_ROOT)
     self.assertEqual(plan.name, "pre-push-gate")
-    self.assertEqual(len(plan.execution_configs), 18)
-    self.assertEqual(plan.step_count, 35)
+    self.assertEqual(len(plan.execution_configs), 19)
+    self.assertEqual(plan.step_count, 36)
     self.assertEqual(
       plan.expected_screenshots,
-      70,
+      72,
     )
     self.assertEqual(plan.captured_screenshots, 0)
 

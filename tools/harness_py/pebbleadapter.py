@@ -183,18 +183,19 @@ class PebbleAdapter:
         print(f"Could not stop emulator '{emulator}': {err}", file=sys.stderr)
 
   def restart_emulator(self, emulator: str) -> None:
-    from qaharnessconfig import REPO_ROOT
     _wait_or_stop(self._stop)
     PebbleAdapter.kill_emulator(emulator)
-    self.install_emulator(emulator, REPO_ROOT / "build" / "at-a-glance-publish.pbw")
+    self.install_emulator(emulator)
 
-  def install_emulator(self, emulator: str, pbw_path: Path) -> None:
+  def install_emulator(self, emulator: str) -> None:
+    from qaharnessconfig import REPO_ROOT
     from qaharnessruntime import (
       ANSI_BOLD,
       ANSI_GREEN,
       ANSI_RESET,
     )
 
+    pbw_path = REPO_ROOT / "build" / "at-a-glance-publish.pbw"
     print(f"{ANSI_GREEN}{ANSI_BOLD}Installing emulator: {emulator}{ANSI_RESET}")
     logs: list[str] = []
     with self.create_connection(emulator, logs) as connection:
@@ -209,9 +210,9 @@ class PebbleAdapter:
       finally:
         self.log_message("\n".join(logs))
 
-  def install_emulators(self, emulators: Iterable[str], pbw_path: Path) -> None:
+  def install_emulators(self, emulators: Iterable[str]) -> None:
     for emulator in emulators:
-      self.install_emulator(emulator, pbw_path)
+      self.install_emulator(emulator)
 
   @classmethod
   def build(cls, verbose: bool = False, output_path: Path | None = None) -> None:

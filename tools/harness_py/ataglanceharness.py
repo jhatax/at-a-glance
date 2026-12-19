@@ -19,10 +19,7 @@ def handle_build(verbose: bool, log_path: str | None) -> int:
 
 def _handle_install(emulators: list[str]) -> int:
   from pebbleadapter import PebbleAdapter
-  from qaharnessconfig import REPO_ROOT
-
-  pbw_path = REPO_ROOT / "build" / "at-a-glance.pbw"
-  PebbleAdapter(print).install_emulators(emulators, pbw_path)
+  PebbleAdapter(print).install_emulators(emulators)
   return 0
 
 

@@ -7,9 +7,11 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Barrier, Event
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import MagicMock, Mock, call, patch
 
+from ataglanceharness import _handle_install
 from pebbleadapter import PebbleAdapter, PebbleEmulatorConnection, PebbleTimeoutError
+from qaharnessconfig import REPO_ROOT
 from qaplanexecutor_threaded import execute_plan_concurrently
 from qaplanresolver import load_and_validate_plan
 
@@ -35,6 +37,30 @@ class TransportCancellationTests(unittest.TestCase):
     events.close.assert_called_once()
 
 
+class EmulatorInstallTests(unittest.TestCase):
+
+  def test_cli_install_and_restart_use_the_publish_bundle(self) -> None:
+    with (
+        redirect_stdout(io.StringIO()),
+        patch.object(PebbleAdapter, "create_connection") as connect,
+        patch.object(PebbleAdapter, "kill_emulator") as kill,
+        patch("pebbleadapter.ToolAppInstaller") as installer,
+        patch("pebbleadapter.APP_READY_DELAY_SECONDS", 0),
+    ):
+      connection = connect.return_value.__enter__.return_value
+      self.assertEqual(_handle_install(["emery"]), 0)
+      PebbleAdapter(Mock()).restart_emulator("emery")
+
+    publish_install = call(
+      connection,
+      str(REPO_ROOT / "build/at-a-glance-publish.pbw"),
+      quiet=True,
+    )
+    self.assertEqual(installer.call_args_list, [publish_install, publish_install])
+    self.assertEqual(installer.return_value.install.call_count, 2)
+    kill.assert_called_once_with("emery")
+
+
 class PlanExecutionFailureTests(unittest.TestCase):
 
   def setUp(self) -> None:
@@ -50,13 +76,16 @@ class PlanExecutionFailureTests(unittest.TestCase):
     connection.screenshot.side_effect = lambda path: path.touch()
     with (
         patch.object(PebbleAdapter, "install_emulator", side_effect=[OSError("install failed"),
-                                                                     None]),
+                                                                     None]) as install,
         patch.object(PebbleAdapter, "create_connection") as connect,
     ):
       connect.return_value.__enter__.return_value = connection
       self.assertEqual(execute_plan_concurrently(self.plan), 1)
 
-    self.assertEqual([call.args[0] for call in connect.call_args_list], ["flint"] * 3)
+    self.assertEqual(install.call_args_list, [call("emery"), call("flint")])
+    self.assertEqual(
+      [connection_call.args[0] for connection_call in connect.call_args_list], ["flint"] * 3
+    )
     self.shutdown.assert_called_once_with(["emery", "flint"])
     run_dir = next(self.output_root.iterdir())
     self.assertIn("Skipping 'emery'", self.stdout.getvalue())
