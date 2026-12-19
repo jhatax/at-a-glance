@@ -88,8 +88,8 @@ static void battery_bolt_update_proc(
 
 #ifdef PBL_ROUND
 static const int16_t PIE_SLICE = HELPER_SCALE_ROUND(BATTERY_TRACK_MAXDIM_PERCENT, 180, 100);
-static const uint16_t DEGREE_OFFSET = HELPER_ROUND_UP((180 - PIE_SLICE), 2);
-static const uint16_t BOTTOM_DEGREE = 180 - DEGREE_OFFSET;
+static const int16_t DEGREE_OFFSET = HELPER_ROUND_UP((180 - PIE_SLICE), 2);
+static const int16_t BOTTOM_DEGREE = DEG_TO_TRIGANGLE(180 - DEGREE_OFFSET);
 
 static void update_round_vertical_track_fill(
     Layer* layer,
@@ -116,7 +116,7 @@ static void update_round_vertical_track_fill(
       ctx,
       grect_inset(battery_track, GEdgeInsets(BATTERY_TRACK_FILL_INSET)),
       GOvalScaleModeFitCircle,
-      BATTERY_TRACK_MINDIM - 2 * BATTERY_TRACK_FILL_INSET,
+      BATTERY_TRACK_MINDIM - BATTERY_TRACK_FILL_INSET - BATTERY_TRACK_FILL_INSET,
       DEG_TO_TRIGANGLE(top),
       BOTTOM_DEGREE);
 }

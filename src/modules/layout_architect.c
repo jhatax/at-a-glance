@@ -38,8 +38,7 @@ static inline void architect_calculate_health_layout(
   }
 
   // Y: anchored at the same Y for this row
-  const int16_t face_center = HELPER_ROUND_UP(PBL_DISPLAY_WIDTH, 2);
-  const int16_t icon_x = face_center - (HELPER_SCALE_ROUND(ICON_DIMS, 3, 2) + GAP);
+  const int16_t icon_x = HELPER_ROUND_UP(PBL_DISPLAY_WIDTH, 2) - ICON_DIMS - GAP;
   const int16_t metric_x = icon_x + ICON_DIMS + GAP;
   int16_t current_row_y = Y_MARGIN;
 
@@ -48,10 +47,10 @@ static inline void architect_calculate_health_layout(
 
   // Steps Text
   surface->steps.text = (WatchfaceTextSubstratum){
-      .frame = GRect(metric_x, current_row_y, STEPS_TEXT_WIDTH + T_F_CREEP, DATA_TEXT_HEIGHT),
+      .frame = GRect(metric_x, current_row_y, HEALTH_TEXT_WIDTH + T_F_CREEP, TEXT_HEIGHT),
       .alignment = GTextAlignmentLeft,
       .font_role = WATCHFACE_FONT_ROLE_TEXT,
-      .context_width = STEPS_TEXT_WIDTH,
+      .context_width = HEALTH_TEXT_WIDTH,
   };
 
   // Progress Bar is at the bottom and starts at the icon's X and extends
@@ -64,8 +63,8 @@ static inline void architect_calculate_health_layout(
   int16_t module_w = ICON_DIMS + GAP + surface->steps.text.frame.size.w;
   // Set the x to be that of the icon so that the rect starts exactly where the
   // icon starts, which is the current value of module_x
-  // height is STEPS_PROGRESS_HEIGHT
-  surface->steps.progress = GRect(icon_x, current_row_y, module_w, STEPS_PROGRESS_HEIGHT);
+  // height is HORIZ_TRACK_HEIGHT
+  surface->steps.progress = GRect(icon_x, current_row_y, module_w, HORIZ_TRACK_HEIGHT);
 
   // BPM at the bottom of the screen
   current_row_y = PBL_DISPLAY_HEIGHT - Y_MARGIN - ICON_DIMS;
@@ -75,10 +74,10 @@ static inline void architect_calculate_health_layout(
 
   // BPM Text
   surface->bpm.text = (WatchfaceTextSubstratum){
-      .frame = GRect(metric_x, current_row_y, BPM_TEXT_WIDTH + T_F_CREEP, DATA_TEXT_HEIGHT),
+      .frame = GRect(metric_x, current_row_y, HEALTH_TEXT_WIDTH + T_F_CREEP, TEXT_HEIGHT),
       .alignment = GTextAlignmentLeft,
       .font_role = WATCHFACE_FONT_ROLE_TEXT,
-      .context_width = BPM_TEXT_WIDTH,
+      .context_width = HEALTH_TEXT_WIDTH,
   };
 }
 #endif
@@ -153,19 +152,26 @@ static inline void architect_calculate_must_have_layout(
   // This means that the BT_ICON and battery charge indicator are
   // on either side of the BATTERY_TRACK.
   module_x = HELPER_ROUND_UP((PBL_DISPLAY_WIDTH - BATTERY_TRACK_MAXWIDTH), 2);
-  surface->bt_icon = GRect(module_x - BT_ICON_DIMS, current_row_y, BT_ICON_DIMS, BATTERY_BOLT_DIMS);
-  surface->battery.bolt =
-      GRect(module_x + BATTERY_TRACK_MAXWIDTH, current_row_y, BATTERY_BOLT_DIMS, BATTERY_BOLT_DIMS);
+  surface->bt_icon = GRect(
+      module_x - BATT_BAND_ICON_DIMS,
+      current_row_y,
+      BATT_BAND_ICON_DIMS,
+      BATT_BAND_ICON_DIMS);
+  surface->battery.bolt = GRect(
+      module_x + BATTERY_TRACK_MAXWIDTH,
+      current_row_y,
+      BATT_BAND_ICON_DIMS,
+      BATT_BAND_ICON_DIMS);
 
   // The BT_ICON's rectangle needs to be set before this call
   relayout_battery(surface);
 
-  // horiz_row_offset = (next_row_h - HORIZ_RULE_HEIGHT) / 2
+  // horiz_row_offset = (next_row_h - HORIZ_TRACK_HEIGHT) / 2
   surface->horiz_rule = GRect(
       HORIZ_RULE_X,
-      current_row_y + HELPER_ROUND_UP((BATTERY_BAND_HEIGHT - HORIZ_RULE_HEIGHT), 2),
+      current_row_y + HELPER_ROUND_UP((BATTERY_BAND_HEIGHT - HORIZ_TRACK_HEIGHT), 2),
       HORIZ_RULE_WIDTH,
-      HORIZ_RULE_HEIGHT);
+      HORIZ_TRACK_HEIGHT);
 
   // Climate and Date
   current_row_y += BATTERY_BAND_HEIGHT;
@@ -175,7 +181,7 @@ static inline void architect_calculate_must_have_layout(
   // width split between climate and date is determined by CLIMATE_WIDTH_PERCENT
   module_w = HELPER_SCALE_ROUND(x_end - module_x, CLIMATE_WIDTH_PERCENT, 100);
   surface->climate.text = (WatchfaceTextSubstratum){
-      .frame = GRect(module_x, current_row_y, module_w + T_F_CREEP, DATA_TEXT_HEIGHT),
+      .frame = GRect(module_x, current_row_y, module_w + T_F_CREEP, TEXT_HEIGHT),
       .alignment = GTextAlignmentRight,
       .font_role = WATCHFACE_FONT_ROLE_TEXT,
       .context_width = module_w,
@@ -183,14 +189,14 @@ static inline void architect_calculate_must_have_layout(
 
   // Icon x is offset relative to climate (module_w above)
   // Move the icon up by the delta in size between icon and text heights
-  module_x += (module_w + GAP);
+  module_x += (module_w + GAP + GAP);
   surface->climate.icon = GRect(module_x, current_row_y - GAP, ICON_DIMS, ICON_DIMS);
 
   // Date text
   module_x += (ICON_DIMS + GAP);
   module_w = x_end - module_x - GAP;
   surface->date = (WatchfaceTextStratum){
-      .frame = GRect(module_x, current_row_y, module_w + T_F_CREEP, DATE_TEXT_HEIGHT),
+      .frame = GRect(module_x, current_row_y, module_w + T_F_CREEP, TEXT_HEIGHT),
       .alignment = GTextAlignmentCenter,
       .font_role = WATCHFACE_FONT_ROLE_DATE,
       .color_role = WATCHFACE_COLOR_ROLE_DATE,
@@ -199,11 +205,11 @@ static inline void architect_calculate_must_have_layout(
 
   // Location text Y: adding just the text_height to the previous row will suffice
   // because the climate icon has been moved up by a few pixels.
-  current_row_y += DATE_TEXT_HEIGHT;
+  current_row_y += TEXT_HEIGHT;
   module_w = HELPER_SCALE_ROUND(PBL_DISPLAY_WIDTH, LOCATION_TEXT_WIDTH_PERCENT, 100);
   module_x = HELPER_ROUND_UP((PBL_DISPLAY_WIDTH - module_w), 2);
   surface->location = (WatchfaceTextStratum){
-      .frame = GRect(module_x, current_row_y, module_w + T_F_CREEP, LOCATION_TEXT_HEIGHT),
+      .frame = GRect(module_x, current_row_y, module_w + T_F_CREEP, TEXT_HEIGHT),
       .alignment = GTextAlignmentCenter,
       .font_role = WATCHFACE_FONT_ROLE_LOCATION,
       .context_width = module_w,
