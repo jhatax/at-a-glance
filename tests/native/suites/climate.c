@@ -135,7 +135,6 @@ void substratum_renderer_draw_bitmap_in_rect(
 void substratum_renderer_mark_info_outofrange(
     GContext* ctx,
     const GRect* frame,
-    GColor color,
     GColor background) {}
 
 Layer* layer_create(
