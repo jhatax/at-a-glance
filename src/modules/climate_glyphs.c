@@ -663,11 +663,7 @@ static void draw_weather_condition_outofrange_icon(
     return;
   }
   draw_weather_cloud(ctx, frame, climate_palette, WEATHER_ICON_OUTOFRANGE);
-  substratum_renderer_mark_info_outofrange(
-      ctx,
-      frame,
-      climate_palette->outofrange,
-      climate_palette->background);
+  substratum_renderer_mark_info_outofrange(ctx, frame, climate_palette->background);
 }
 
 static WeatherIconKind get_weather_icon_kind(

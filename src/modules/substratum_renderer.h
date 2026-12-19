@@ -68,7 +68,6 @@ void substratum_renderer_draw_bitmap_in_rect(
 void substratum_renderer_mark_info_outofrange(
     GContext* ctx,
     const GRect* frame,
-    const GColor color,
     const GColor background);
 
 void substratum_renderer_draw_filled_bolt(

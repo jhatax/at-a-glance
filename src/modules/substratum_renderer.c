@@ -157,7 +157,6 @@ inline void substratum_renderer_draw_bitmap_in_rect(
 void substratum_renderer_mark_info_outofrange(
     GContext* ctx,
     const GRect* frame,
-    const GColor color,
     const GColor background) {
   if (!ctx || !frame) {
     return;
@@ -167,9 +166,9 @@ void substratum_renderer_mark_info_outofrange(
   // shared across metric and weather glyphs so missing-data affordance
   // does not drift between modules. Stroke-width set to 2.
   graphics_context_set_stroke_color(ctx, background);
-  graphics_context_set_stroke_width(ctx, FULL_OR_COMPACT(2, 1));
+  graphics_context_set_stroke_width(ctx, 2);
   substratum_renderer_draw_scaled_line_in_frame(ctx, frame, 2, 2, 25, 25);
-  graphics_context_set_stroke_color(ctx, color);
+  graphics_context_set_stroke_color(ctx, gcolor_legible_over(background));
   substratum_renderer_draw_scaled_line_in_frame(ctx, frame, 2, 2, 6, 6);
   substratum_renderer_draw_scaled_line_in_frame(ctx, frame, 11, 11, 16, 16);
   substratum_renderer_draw_scaled_line_in_frame(ctx, frame, 21, 21, 25, 25);
