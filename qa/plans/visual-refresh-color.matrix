@@ -1,0 +1,10 @@
+PREAMBLE
+  SCREENSHOTS yes
+  EMULATORS emery chalk basalt gabbro
+  # Started with oxford to see the theme change to white-black
+  THEMES oxford white-black celeste-oxford celeste-black white-oxford
+END
+
+STEPS
+  visual-refresh.steps
+END

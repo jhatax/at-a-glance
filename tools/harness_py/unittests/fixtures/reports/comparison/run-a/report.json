@@ -1,0 +1,72 @@
+{
+  "plan": "canary",
+  "started_at": "20261008T213956",
+  "output_folder": "qa-runs/run-a",
+  "run_id": "run-a",
+  "status": "passed",
+  "resolved": {
+    "expected_screenshots": 0,
+    "captured_screenshots": 0
+  },
+  "run_outputs": {
+    "root": "qa-runs/run-a",
+    "commands_log": "qa-runs/run-a/commands.log",
+    "report_json": "qa-runs/run-a/report.json",
+    "summary_md": "qa-runs/run-a/summary.md",
+    "screenshots_dir": "qa-runs/run-a/screenshots"
+  },
+  "step_count": 3,
+  "step_outputs": [
+    {
+      "step_id": "battery_emery_white_80_1_horizontal",
+      "capability": "battery",
+      "status": "passed",
+      "emulator": "emery",
+      "step_args": {
+        "display": "white",
+        "level": 80,
+        "charging": 1,
+        "orientation": 0
+      },
+      "screenshot_ctx": {
+        "expected": 0,
+        "captured": 0,
+        "paths": []
+      }
+    },
+    {
+      "step_id": "battery_emery_white_70_1_horizontal",
+      "capability": "battery",
+      "status": "passed",
+      "emulator": "emery",
+      "step_args": {
+        "display": "white",
+        "level": 70,
+        "charging": 1,
+        "orientation": 0
+      },
+      "screenshot_ctx": {
+        "expected": 0,
+        "captured": 0,
+        "paths": []
+      }
+    },
+    {
+      "step_id": "battery_emery_white_85_1_vertical",
+      "capability": "battery",
+      "status": "passed",
+      "emulator": "emery",
+      "step_args": {
+        "display": "white",
+        "level": 85,
+        "charging": 1,
+        "orientation": 1
+      },
+      "screenshot_ctx": {
+        "expected": 0,
+        "captured": 0,
+        "paths": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+PREAMBLE
+  SCREENSHOTS yes
+  EMULATORS flint
+  # Started with black then white-black to see if the theme switches
+  THEMES black white-black
+END
+
+STEPS
+  visual-refresh.steps
+END

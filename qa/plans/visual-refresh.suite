@@ -1,0 +1,4 @@
+MEMBERS
+  INCLUDE MATRIX visual-refresh-color
+  INCLUDE MATRIX visual-refresh-flint
+END

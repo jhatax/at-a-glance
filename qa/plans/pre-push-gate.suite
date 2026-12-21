@@ -1,4 +1,4 @@
 MEMBERS
-  INCLUDE MATRIX visual-refresh
+  INCLUDE SUITE visual-refresh
   INCLUDE SCENARIO smoke-bluetooth
 END

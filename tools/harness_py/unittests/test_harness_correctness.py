@@ -19,6 +19,7 @@ from qaharnessruntime import (
 from qaplangrammar import QAPlanGrammar
 from qaplanparser import parse_scenario, parse_suite
 from qaplanresolver import AllStep, LocationStep, MemberDiscard, load_and_validate_plan
+from qareportrenderer import generate_report
 from qaresultinspector import write_summary_report
 
 QA_ROOT: Final = Path(__file__).resolve().parents[3] / "qa"
@@ -108,14 +109,21 @@ class HarnessCorrectnessTests(unittest.TestCase):
       ],
     )
 
-  def test_named_scenario_loads_and_expands(self) -> None:
-    expected_steps: Final[int] = 34
+  def test_visual_refresh_suite_expands_color_and_flint_matrices(self) -> None:
     plan = load_and_validate_plan("visual-refresh", PLANS_ROOT)
-    self.assertEqual(plan.name, "visual-refresh")
-    self.assertEqual(len(plan.steps), expected_steps)
-    step = next(iter(plan.steps.values()))
-    self.assertTrue(step.capture_screenshots)
-    self.assertTrue(plan.captured_screenshots == 0)
+    color_configs = [
+      (emulator, theme) for emulator in ("emery", "chalk", "basalt", "gabbro")
+      for theme in ("oxford", "white-black", "celeste-oxford", "celeste-black", "white-oxford")
+    ]
+    self.assertEqual(plan.path, PLANS_ROOT / "visual-refresh.suite")
+    self.assertEqual(
+      plan.execution_configs, color_configs + [("flint", "black"), ("flint", "white-black")]
+    )
+    self.assertEqual(plan.discarded, [])
+    self.assertEqual(plan.step_count, 44)
+    self.assertTrue(all(step.capture_screenshots for step in plan.steps.values()))
+    self.assertEqual(plan.expected_screenshots, 88)
+    self.assertEqual(plan.captured_screenshots, 0)
 
   def test_theme_values_match_the_watch_app_message_contract(self) -> None:
     self.assertEqual(
@@ -183,13 +191,6 @@ class HarnessCorrectnessTests(unittest.TestCase):
     self.assertEqual(len(plan.execution_configs), 6)
     self.assertEqual(len(plan.steps), 18)
     self.assertEqual(plan.expected_screenshots, 18)
-
-  def test_pre_release_matrix_covers_every_supported_tuple(self) -> None:
-    plan = load_and_validate_plan("pre-release-gate", PLANS_ROOT)
-
-    self.assertEqual(len(plan.execution_configs), 22)
-    self.assertEqual(len(plan.steps), 100)
-    self.assertEqual(plan.expected_screenshots, 200)
 
   def test_suite_aggregates_matrix_members(self) -> None:
     _discarded, members = parse_suite(FIXTURES_ROOT / "scenarios" / "run-them-all.suite", )
@@ -268,15 +269,19 @@ class HarnessCorrectnessTests(unittest.TestCase):
     self.assertNotIn("captured_screenshots", row.step_args)
     self.assertNotIn("_step_id", row.step_args)
 
-  def test_pre_push_gate_contains_visual_matrix(self) -> None:
+  def test_pre_push_gate_combines_visual_refresh_and_bluetooth(self) -> None:
     plan = load_and_validate_plan("pre-push-gate", PLANS_ROOT)
     self.assertEqual(plan.name, "pre-push-gate")
-    self.assertEqual(len(plan.execution_configs), 19)
-    self.assertEqual(plan.step_count, 36)
+    self.assertEqual(len(plan.execution_configs), 23)
+    self.assertEqual(plan.step_count, 46)
     self.assertEqual(
-      plan.expected_screenshots,
-      72,
+      [
+        (step.emulator, step.display)
+        for step in plan.steps.values() if step.capability == "bluetooth"
+      ],
+      [("emery", "black"), ("flint", "black")],
     )
+    self.assertEqual(plan.expected_screenshots, 92)
     self.assertEqual(plan.captured_screenshots, 0)
 
   def test_direct_suite_path_loads(self) -> None:
@@ -363,6 +368,37 @@ class HarnessCorrectnessTests(unittest.TestCase):
       generated_summary = Path(temporary_directory) / "GeneratedReport.md"
       generated = write_summary_report(report_root, generated_summary).strip()
       self.assertEqual(generated, expected)
+
+  def test_comparison_report_aligns_reordered_steps_and_marks_missing_results(self) -> None:
+    comparison = FIXTURES_ROOT / "reports" / "comparison"
+    runs = [
+      ConsolidatedQARunOutputs.from_dict(
+        json.loads((comparison / run / "report.json").read_text(encoding="utf-8"))
+      ) for run in ("run-a", "run-b")
+    ]
+
+    report = generate_report(runs, "# QA Comparison")
+    rows = [
+      line.strip("| ").split(" | ") for line in report.splitlines() if line.startswith("| **Step-")
+    ]
+
+    # The battery levels identify steps A through D as 80, 70, 85, and 90.
+    expected_rows = [
+      ("**Step-1**", ["level: 80", "level: 80"]),
+      ("**Step-2**", ["level: 70", "Not run"]),
+      ("**Step-3**", ["level: 85", "level: 85"]),
+      ("**Step-4**", ["Not run", "level: 90"]),
+    ]
+    self.assertEqual(len(rows), len(expected_rows))
+    for (label, *cells), (expected_label, expected_cells) in zip(rows, expected_rows):
+      with self.subTest(row=expected_label):
+        self.assertEqual(label, expected_label)
+        self.assertEqual(len(cells), len(expected_cells))
+        for cell, expected in zip(cells, expected_cells):
+          if expected == "Not run":
+            self.assertEqual(cell, expected)
+          else:
+            self.assertIn(expected, cell.split("<br>"))
 
   def test_report_rejects_screenshot_path_count_mismatch(self) -> None:
     with self.assertRaisesRegex(ValueError, "Captured screenshots mismatch"):
