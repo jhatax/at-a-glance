@@ -192,16 +192,41 @@ bool substratum_renderer_create_text_layers(
   const int16_t h = frame.size.h;
   const int16_t y = frame.origin.y;
   int16_t x = frame.origin.x;
-
+  uint8_t created = 0;
+  // Initialize array with NULL TextLayer*
+  memset(layers, 0, sizeof(TextLayer*) * count);
   for (uint8_t i = 0; i < count; ++i) {
-    layers[i] = text_layer_create(GRect(x + i, y, text_w, h));
-    if (!layers[i] || (text_w + i) > frame_w) return false;
-    text_layer_set_background_color(layers[i], GColorClear);
-    text_layer_set_font(layers[i], font);
-    text_layer_set_text_alignment(layers[i], text->alignment);
-    layer_add_child(parent, text_layer_get_layer(layers[i]));
+    if ((text_w + i) <= frame_w) {
+      TextLayer* layer = text_layer_create(GRect(x + i, y, text_w, h));
+      if (!layer) {
+        // All layers must be created else this is incomplete
+        break;
+      }
+      layers[i] = layer;
+      ++created;
+    } else {
+      break;
+    }
   }
-  return true;
+  if (count != created) {
+    for (uint8_t i = 0; i < count; ++i) {
+      TextLayer* curr = layers[i];
+      if (curr) {
+        text_layer_destroy(layers[i]);
+        layers[i] = NULL;
+      }
+    }
+    return false;
+  } else {
+    for (uint8_t i = 0; i < count; ++i) {
+      TextLayer* layer = layers[i];
+      text_layer_set_background_color(layer, GColorClear);
+      text_layer_set_font(layer, font);
+      text_layer_set_text_alignment(layer, text->alignment);
+      layer_add_child(parent, text_layer_get_layer(layer));
+    }
+    return true;
+  }
 }
 
 Layer* substratum_renderer_create_icon_layer(
