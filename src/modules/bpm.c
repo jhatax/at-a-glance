@@ -9,7 +9,7 @@
 #define BPM_MIN 1
 #define BPM_EXTREME 120
 #define BPM_HIGH 100
-#define BPM_MAX 220
+#define BPM_MAX 480
 #define BPM_IN_RANGE(bpm) HELPER_VALUE_IN_RANGE((bpm), BPM_MIN, BPM_MAX)
 
 #define BPM_ICON_INITIAL_COLOR GColorBlack
@@ -239,7 +239,6 @@ void bpm_module_destroy() {
   s_bpm_color = WATCHFACE_UNINITIALIZED_TEXT_COLOR;
   s_bpm_icon_color = BPM_ICON_INITIAL_COLOR;
   s_bpm_buffer[0] = '\0';
-  memset(&s_bpm_buffer, 0, sizeof(s_bpm_buffer));
 }
 
 void bpm_module_refresh(
