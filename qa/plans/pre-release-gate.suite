@@ -1,0 +1,5 @@
+MEMBERS
+  INCLUDE MATRIX pre-release-color
+  INCLUDE MATRIX pre-release-monochrome
+  INCLUDE MATRIX pre-release-aplite
+END

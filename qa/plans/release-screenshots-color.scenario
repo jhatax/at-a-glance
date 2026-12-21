@@ -1,0 +1,10 @@
+PREAMBLE
+  SCREENSHOTS yes
+  EMULATORS gabbro emery chalk basalt
+  THEMES white black celeste oxford
+END
+
+EXECUTE
+  STEP all bpm=101 steps=1100 level=72 charging=1 temp=0 code=68 is_day=0 location=SEATTLE connected=1 orientation=1
+  STEP all bpm=101 steps=1100 level=72 charging=1 temp=0 code=68 is_day=0 location=SEATTLE connected=1 orientation=0
+END

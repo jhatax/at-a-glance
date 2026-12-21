@@ -1,0 +1,6 @@
+EXECUTE
+  STEP weather temp=320 code=2 is_day=0
+  STEP location location="San Francisco"
+  STEP weather temp=190 code=1 is_day=0
+  STEP location location="New York City"
+END

@@ -279,10 +279,31 @@ class HarnessCorrectnessTests(unittest.TestCase):
         (step.emulator, step.display)
         for step in plan.steps.values() if step.capability == "bluetooth"
       ],
-      [("emery", "black"), ("flint", "black")],
+      [
+        ("emery", "black"),
+        ("flint", "black"),
+      ],
     )
     self.assertEqual(plan.expected_screenshots, 92)
     self.assertEqual(plan.captured_screenshots, 0)
+
+  def test_pre_release_gate_preserves_supported_coverage_without_discards(self) -> None:
+    plan = load_and_validate_plan("pre-release-gate", PLANS_ROOT)
+    self.assertEqual(plan.path, PLANS_ROOT / "pre-release-gate.suite")
+    self.assertEqual(plan.discarded, [])
+    self.assertEqual(len(plan.execution_configs), 18)
+    self.assertEqual(plan.step_count, 120)
+    self.assertEqual(plan.expected_screenshots, 152)
+
+    for emulator, theme in plan.execution_configs:
+      with self.subTest(emulator=emulator, theme=theme):
+        capabilities = [
+          step.capability for step in plan.steps.values()
+          if (step.emulator, step.display) == (emulator, theme)
+        ]
+        updates = ["weather", "location", "weather", "location"]
+        expected = updates if emulator == "aplite" else ["all", "health", *updates, "all"]
+        self.assertEqual(capabilities, expected)
 
   def test_direct_suite_path_loads(self) -> None:
     path = PLANS_ROOT / "pre-push-gate.suite"

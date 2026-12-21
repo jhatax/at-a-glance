@@ -1,0 +1,13 @@
+PREAMBLE
+  SCREENSHOTS yes
+  EMULATORS aplite
+  THEMES white black
+END
+
+EXECUTE
+  STEP battery level=72 charging=1 orientation=1
+  STEP weather temp=0 code=68 is_day=0
+  STEP location location=SEATTLE
+  STEP bluetooth connected=1
+  STEP battery level=72 charging=1 orientation=0
+END

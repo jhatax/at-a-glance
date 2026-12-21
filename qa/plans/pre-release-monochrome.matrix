@@ -1,0 +1,11 @@
+PREAMBLE
+  SCREENSHOTS yes
+  EMULATORS diorite flint
+  THEMES white-black black
+END
+
+STEPS
+  pre-release-start.steps
+  pre-release-updates.steps
+  pre-release-finish.steps
+END

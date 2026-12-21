@@ -1,7 +1,7 @@
 PREAMBLE
   SCREENSHOTS yes
-  EMULATORS gabbro emery chalk flint
-  THEMES white black celeste oxford
+  EMULATORS flint diorite
+  THEMES white black
 END
 
 EXECUTE

@@ -1,0 +1,5 @@
+MEMBERS
+  INCLUDE SCENARIO release-screenshots-color
+  INCLUDE SCENARIO release-screenshots-mono
+  INCLUDE SCENARIO release-screenshots-aplite
+END

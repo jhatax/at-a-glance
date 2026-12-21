@@ -1,0 +1,4 @@
+EXECUTE
+  STEP all temp=265 code=0 is_day=1 level=19 charging=0 bpm=101 steps=8000 location=Oakland connected=1 orientation=0
+  STEP health bpm=71 steps=11000
+END

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture and prepare the screenshot galleries in README and User Interface."""
+"""Prepare release screenshots and refresh the README and User Interface galleries."""
 
 import argparse
 import json
@@ -57,8 +57,11 @@ def prepare_image(magick, platform, source, target):
     ]
   elif platform == "flint":
     options = ["-shave", "1x1", "+repage"]
-  else:
+  elif platform == "emery":
     options = ["-modulate", "120,100,100"]
+  else:
+    shutil.copyfile(source, target)
+    return
   subprocess.run([magick, source, *options, target], check=True)
 
 
@@ -71,22 +74,28 @@ def prepare_run(magick, run_dir):
   selections = {}
   for step in report["step_outputs"]:
     platform = step["emulator"]
-    theme, gallery_theme = GALLERY_THEMES[platform]
-    paths = [Path(path).resolve() for path in step["screenshot_ctx"]["paths"]]
-    if step["status"] != "passed" or len(paths) != 2:
-      raise ValueError(f"Expected two captures for passing step {step['step_id']}")
+    screenshots = step["screenshot_ctx"]
+    paths = [Path(path).resolve() for path in screenshots["paths"]]
+    expected = screenshots["expected"]
+    if step["status"] != "passed" or not (0 < expected == len(paths) == screenshots["captured"]):
+      raise ValueError(
+        f"Incomplete captures for step {step['step_id']}: expected {expected}, found {len(paths)}"
+      )
     for path in paths:
       if path.parent != run_dir / "screenshots" or path.suffix != ".png" or not path.is_file():
         raise ValueError(f"Invalid screenshot path: {path}")
       if path.name in sources:
         raise ValueError(f"Duplicate screenshot: {path}")
       sources[path.name] = (platform, path)
+    if platform not in GALLERY_THEMES or step["capability"] != "all":
+      continue
+    theme, gallery_theme = GALLERY_THEMES[platform]
     if step["step_args"]["display"] == theme:
       suffix = ORIENTATION_SUFFIX[step["step_args"]["orientation"]]
       target = f"at-a-glance-{platform}-{gallery_theme}{suffix}.png"
       if target in selections:
         raise ValueError(f"Duplicate gallery image: {target}")
-      selections[target] = paths[1].name
+      selections[target] = paths[-1].name
 
   totals = report["resolved"]
   if len(sources) != totals["expected_screenshots"] or len(sources

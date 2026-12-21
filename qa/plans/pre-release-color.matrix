@@ -1,0 +1,11 @@
+PREAMBLE
+  SCREENSHOTS yes
+  EMULATORS basalt chalk emery gabbro
+  THEMES white-black celeste-oxford black
+END
+
+STEPS
+  pre-release-start.steps
+  pre-release-updates.steps
+  pre-release-finish.steps
+END

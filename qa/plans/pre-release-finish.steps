@@ -1,0 +1,3 @@
+EXECUTE
+  STEP all temp=-265 code=77 is_day=1 level=100 charging=1 bpm=121 steps=11000 location="LÀs-_ÿegasÿÅÉÑØ" connected=1 orientation=1
+END

@@ -33,7 +33,17 @@ npm run test:harness
 
 The [Native C guide](../tests/native/README.md) shows how to select a platform or case and inspect calculated geometry. The [JS guide](../tests/js/README.md) shows how to test simulated companion events and outgoing messages. The [QA guide](../qa/README.md) explains the Python suite and emulator runs.
 
-`npm test` runs those three suites and then invokes `test:smoke` for `visual-refresh`. Make sure the shell can find `aag-build-qa.sh` on `PATH` for the npm smoke script. You can also run the plan directly with `./aag-build-qa.sh --exec visual-refresh`. The harness builds the watch face before installing it on plan emulators.
+### Before running `npm test`
+
+`npm test` runs the three unit suites and then runs the `visual-refresh` emulator plan. The harness runs `pebble wipe` before it resolves the plan, builds the watch face, or installs it. Run the individual unit suites above if you need to keep your emulator state.
+
+The npm smoke script looks up `aag-build-qa.sh` on `PATH`. From the repository root, run the full sequence with the repository on `PATH` for this invocation:
+
+```sh
+PATH="$PWD:$PATH" npm test
+```
+
+You can also run the plan directly with `./aag-build-qa.sh --exec visual-refresh`. A real run of that command also wipes emulator state.
 
 ## Validation of Watch Face Functionality
 
@@ -44,12 +54,12 @@ The [Native C guide](../tests/native/README.md) shows how to select a platform o
 | `canary` | Get a quick integrated check on Emery with both battery orientations and connection states. |
 | `qa-smoke` | Check integrated inputs with Bluetooth connected on Emery, Chalk, and Flint in white and black modes. |
 | [`190_features`](../qa/plans/190_features.scenario) | Review location, charging, orientation, scheduled themes, and connection states together on Emery, Chalk, and Gabbro. |
-| [`visual-refresh`](../qa/plans/visual-refresh.matrix) | Review both battery orientations while charging and connected, across supported scheduled themes on Emery, Chalk, Basalt, Flint, and Gabbro. |
+| [`visual-refresh`](../qa/plans/visual-refresh.suite) | Review both battery orientations while charging and connected, across supported scheduled themes on Emery, Chalk, Basalt, Flint, and Gabbro. |
 | [`smoke-bolt`](../qa/plans/smoke-bolt.scenario) | Check charging and thunderstorm bolts across battery orientations and day/night transitions with the white-black schedule. |
 | [`smoke-weather`](../qa/plans/smoke-weather.scenario) | Review weather glyphs in supported fixed themes on Emery, Chalk, Gabbro, Flint, and Basalt. |
 | `pre-push-gate` | Run `visual-refresh` and `smoke-bluetooth` together. |
-| `pre-release-gate` | Run representative watch face states across the release matrix. |
-| [`release-screenshots`](../qa/plans/release-screenshots.scenario) | Capture both battery orientations in each supported fixed theme on Gabbro, Emery, Chalk, and Flint. |
+| [`pre-release-gate`](../qa/plans/pre-release-gate.suite) | Run representative watch face states across all seven release emulators. |
+| [`release-screenshots`](../qa/plans/release-screenshots.suite) | Capture both battery orientations in each supported fixed theme on Gabbro, Emery, Chalk, Basalt, Aplite, Diorite, and Flint. |
 
 Preview the plan and check any discards before running it. For example:
 
@@ -62,19 +72,21 @@ Discards still require confirmation with `--force`. Follow the [QA README](../qa
 
 #### Prepare gallery captures
 
-Run `./aag-build-qa.sh --exec release-screenshots` once. The plan captures both vertical and horizontal battery orientations in the same run.
-
-Select `oxford` for Gabbro, `white` for Emery, `celeste` for Chalk, and `black` for Flint. Use the second screenshot from each selected step, one per platform and orientation. Copy both Flint images as captured. Save working copies of both orientations for Gabbro, Emery, and Chalk, then process them with ImageMagick.
+Install ImageMagick and run [release-prep.py](../tools/release-prep.py) from the repository root. It runs `release-screenshots` for both battery orientations. The harness asks you to confirm any capability discards before continuing.
 
 ```sh
-magick gabbro-raw.png -alpha on -fill none \
-  -draw 'alpha 0,0 floodfill alpha 259,0 floodfill alpha 0,259 floodfill alpha 259,259 floodfill' gabbro.png
-magick chalk-raw.png -alpha on -fill none \
-  -draw 'alpha 0,0 floodfill alpha 179,0 floodfill alpha 0,179 floodfill alpha 179,179 floodfill' chalk.png
-magick emery-raw.png -level '0%,39.2%' emery.png
+brew install imagemagick
+brew info imagemagick
+python3 tools/release-prep.py
 ```
 
-Review transparent corners on Gabbro and Chalk and the brighter white background on Emery. Copy finished images over matching files in the [watch face gallery](UserInterface.md#watch-face).
+To use captures from a passing run you've already inspected, replace `RUN_ID` with its run directory name:
+
+```sh
+python3 tools/release-prep.py --run-dir qa/qa-runs/RUN_ID
+```
+
+The script saves captures from all seven emulators in the run's `release-ready/` folder. It copies Aplite, Basalt, and Diorite captures as recorded. It masks the outer corners on Chalk and Gabbro, crops one pixel from each Flint edge, and increases Emery brightness by 20%. It selects the second capture in each battery orientation for Gabbro Oxford, Emery White, Chalk Celeste, and Flint Black. Review the eight images in the [watch face gallery](UserInterface.md#watch-face), which shares those files with the README.
 
 ### Check a specific behavior
 
@@ -149,7 +161,7 @@ pebble send-app-message --emulator emery --int 10020=0
 pebble send-app-message --emulator emery --int 10021=0
 ```
 
-Each override applies to one health refresh. BPM accepts 1 through 220 and steps accept 1 through 100,000. Zero or another out-of-range value clears the queued override and refreshes from HealthService.
+Each override applies to one health refresh. BPM accepts 1 through 480 and steps accept 1 through 100,000. Zero or another out-of-range value clears the queued override and refreshes from HealthService.
 
 #### Config Page
 
@@ -189,7 +201,7 @@ Run the release plan to build and install the release candidate on the plan’s 
 ./aag-build-qa.sh --exec pre-release-gate
 ```
 
-Review screenshots for battery, weather, location, Health, and display modes. The plan uses integrated `all` steps, which require Health. Use focused checks above for Aplite and for changing battery orientation. Check the Clay page, defaults, palette changes, and settings after restart. Verify weather and location through the phone companion. Include a hardware install check when the release needs one, and record any checks you couldn't run. Use [Publishing](BuildandInstall.md#publishing) to select the upload PBW.
+Review screenshots for battery, weather, location, Health, and display modes. The suite runs weather and location updates on all seven emulators. It also runs integrated states with both battery orientations and an individual Health update on Health-capable emulators. Use focused checks above to check battery orientation on Aplite. Check the Clay page, defaults, palette changes, and settings after restart. Verify weather and location through the phone companion. Include a hardware install check when the release needs one, and record any checks you couldn't run. Use [Publishing](BuildandInstall.md#publishing) to select the upload PBW.
 
 ## Read Next
 

@@ -1,9 +1,0 @@
-EXECUTE
-  STEP all temp=265 code=0 is_day=1 level=19 charging=0 bpm=101 steps=8000 location=Oakland connected=1 orientation=0
-  STEP health bpm=71 steps=11000
-  STEP weather temp=320 code=2 is_day=0
-  STEP location location="San Francisco"
-  STEP weather temp=190 code=1 is_day=0
-  STEP location location="New York City"
-  STEP all temp=-265 code=77 is_day=1 level=100 charging=1 bpm=121 steps=11000 location="LÀs-_ÿegasÿÅÉÑØ" connected=1 orientation=1
-END

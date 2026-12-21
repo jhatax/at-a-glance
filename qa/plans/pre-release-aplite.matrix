@@ -1,0 +1,9 @@
+PREAMBLE
+  SCREENSHOTS yes
+  EMULATORS aplite
+  THEMES white-black black
+END
+
+STEPS
+  pre-release-updates.steps
+END
