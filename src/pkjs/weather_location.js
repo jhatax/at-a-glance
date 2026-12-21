@@ -1,6 +1,6 @@
 const REQUEST_TIMEOUT = 15 * 1000;
 const GEO_REQUEST_AGE = 10 * 60 * 1000;
-const MAX_LOCATION_STRING_LENGTH = 15;
+const MAX_LOCATION_UTF8_BYTES = 34;
 const WEATHER_UPDATE_INTERVAL_MS = 30 * 60 * 1000;
 
 const location_request_options = {
@@ -8,6 +8,19 @@ const location_request_options = {
   maximumAge: GEO_REQUEST_AGE,
   enableHighAccuracy: false,
 };
+
+function truncateLocationName(name) {
+  let location = '';
+  let bytes = 0;
+  for (const character of name) {
+    // Each percent escape represents one UTF-8 byte.
+    const characterBytes = encodeURIComponent(character).replace(/%[0-9A-F]{2}/g, 'x').length;
+    if (bytes + characterBytes > MAX_LOCATION_UTF8_BYTES) break;
+    location += character;
+    bytes += characterBytes;
+  }
+  return location;
+}
 
 function areEqualObjects(objA, objB) {
   if (!objA || !objB || typeof objA !== 'object' || typeof objB !== 'object') {
@@ -95,22 +108,17 @@ function createRefreshController(requestQ, sendPayload) {
             reject('Location changed during lookup');
             return;
           }
-          resolve(
-            (
-              address.neighbourhood ||
-              address.suburb ||
-              address.village ||
-              address.borough ||
-              address.town ||
-              address.city ||
-              address.county ||
-              address.state ||
-              ''
-            )
-              .trim()
-              .slice(0, MAX_LOCATION_STRING_LENGTH)
-              .toUpperCase()
-          );
+          const name =
+            address.neighbourhood ||
+            address.suburb ||
+            address.village ||
+            address.borough ||
+            address.town ||
+            address.city ||
+            address.county ||
+            address.state ||
+            '';
+          resolve(truncateLocationName(name.trim().toUpperCase()));
         } catch (e) {
           reject('Location fetch error: (' + e.code + '): ' + e.message);
         }
@@ -143,7 +151,12 @@ function createRefreshController(requestQ, sendPayload) {
             is_day = is_day === 0 || is_day === 1 ? is_day : useWallClockForIsDay();
             let temp = info.temperature_2m;
             let code = info.weather_code;
-            if (Number.isFinite(temp * 10) && Number.isFinite(code) && code >= 0) {
+            if (
+              Number.isFinite(temp) &&
+              Number.isFinite(temp * 10) &&
+              Number.isFinite(code) &&
+              code >= 0
+            ) {
               resolve({
                 TEMPERATURE: Math.round(info.temperature_2m * 10),
                 WEATHER_CONDITION: info.weather_code,
@@ -177,14 +190,14 @@ function createRefreshController(requestQ, sendPayload) {
         if (Object.keys(payload).length) {
           // Use promise adoption to chain this promise's execution to the request for
           // location, climate, and lookup. This ensures no out of order execution.
-          return new Promise((resolve, reject) =>
+          return new Promise((resolve) =>
             sendPayload({
               payload: payload,
               success: () => {
                 lastKnownClimate = Object.assign({}, cli);
                 resolve();
               },
-              failure: reject,
+              failure: resolve,
             })
           );
         }
@@ -202,14 +215,14 @@ function createRefreshController(requestQ, sendPayload) {
         }
 
         if (Object.keys(payload).length) {
-          return new Promise((resolve, reject) =>
+          return new Promise((resolve) =>
             sendPayload({
               payload: payload,
               success: () => {
                 lastKnownPin = pin;
                 resolve();
               },
-              failure: reject,
+              failure: resolve,
             })
           );
         }
