@@ -9,16 +9,21 @@ Use the QA harness to put a watch face build through a repeatable set of states 
 
 ## Run a plan
 
-After [developer setup](../docs/BuildandInstall.md#developer-setup), preview `canary` from the repository root, then run it.
+After [developer setup](../docs/BuildandInstall.md#developer-setup), preview `canary` from the repository root. The preview preserves emulator state.
 
 ```sh
 ./aag-build-qa.sh --exec canary --dry-run
+```
+
+Look for two steps on Emery and four expected screenshots. Check whether the preview lists any discarded items.
+
+If the preview looks right, run the plan. This clears saved state for every emulator in the active SDK before the build or any confirmation prompt.
+
+```sh
 ./aag-build-qa.sh --exec canary
 ```
 
-Canary runs two steps on Emery and expects four screenshots. The preview lists executable steps and any discarded items without changing emulator state.
-
-A real run wipes emulator state before plan resolution and confirmation. Once the plan proceeds, the harness builds and installs the watch face. Use `--force` to skip the normal prompt. Discarded items still require confirmation.
+The harness builds and installs the publish PBW. Use `--force` to skip the normal prompt. Discarded items still require confirmation.
 
 Find a plan or validate one you're editing:
 
@@ -58,18 +63,32 @@ The shell launcher prepares the environment and hands the action and plan name t
 
 ## Add a plan or test the harness
 
-Start with a scenario for a focused check. Use a matrix to reuse steps across displays or emulators, and a suite to run several existing plans together. Keep plans in `qa/plans/`, validate the plan, and review its resolved steps before you run it. [Writing Test Cases and Plans](docs/WritingTestCasesAndPlans.md) has an example of each.
+### Add a plan
 
-Run Python unit tests when you change the harness itself:
+Choose a scenario for one check, a matrix to run the same steps across displays or emulators, or a suite to run existing plans together.
+
+1. Save your plan in `qa/plans/`. If you’re starting from scratch, copy the [weather-preview scenario](docs/WritingTestCasesAndPlans.md#write-and-preview-a-scenario) and change the inputs you want to test.
+2. Validate the plan from the repository root. Use its filename without the extension.
+
+   ```sh
+   ./aag-build-qa.sh --validate weather-preview
+   ```
+
+3. Check which steps will run and how many screenshots to expect. The example scenario should show one weather step on Emery and one expected screenshot. If the preview lists a discard you didn’t expect, fix the plan and validate again.
+4. Once the preview looks right, [run the plan](#run-a-plan) with its name and [open the results](#read-results).
+
+### Test a harness change
+
+Run Python unit tests when you change the harness itself. They load Pebble Tool and the active SDK through the adapter. Complete [developer setup](../docs/BuildandInstall.md#developer-setup) before running them. The unit tests use test doubles for emulator operations.
 
 ```sh
 npm run test:harness
 ```
 
-To run one case, pass its full name to `unittest`.
+To run one case, pass its full name to `unittest`. This example checks that a location scenario expands into the expected steps.
 
 ```sh
-PYTHONPATH=tools/harness_py uv run --python 3.13 python -m unittest unittests.test_harness_correctness.HarnessCorrectnessTests.test_named_scenario_loads_and_expands
+PYTHONPATH=tools/harness_py uv run --python 3.13 python -m unittest unittests.test_harness_correctness.HarnessCorrectnessTests.test_location_scenario_loads_and_expands
 ```
 
 Plan and report fixtures live under `tools/harness_py/unittests/fixtures/`. For an execution change, also run a real plan that exercises the changed path and review its artifacts. See [Check a harness change](docs/QAHarnessImplementationFlow.md#check-a-harness-change) for applicable checks.

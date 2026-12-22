@@ -33,7 +33,7 @@ npm run test:native -- --suite settings --case legacy_migration --platform flint
 
 `--case` takes an exact name and requires a suite. Use `--platform` to select a platform or `all`. Use `--health health`, `--health no-health`, or `--health both` to override the matrix's Health selection. Focused runs build selected suites and their declared dependencies.
 
-Choose the suite by the behavior you're checking. `settings` covers validation and persistence, `parser` reads message tuples, `comms` tests delivery and retries, and `runtime` checks refresh and repaint dispatch. Use `layout` for calculated bounds, `climate` for temperature text, and `helpers` for shared computations.
+Choose the suite by the behavior you're checking. `settings` covers validation and persistence, `parser` reads message tuples, and `comms` tests delivery and retries. Use `runtime` for event routing and repaint decisions, `renderer` for text-layer setup and cleanup, `layout` for calculated bounds, `climate` for temperature text, and `helpers` for shared computations.
 
 Run all seven platforms with both Health variants when you change compile-time behavior, persistence layout, geometry, mocks, or the runner. That builds 14 configurations. Health variants exercise conditional code, including combinations that exist only in tests.
 
@@ -90,7 +90,10 @@ The runner selects suites and configurations, generates Clar registration once, 
 
 The climate suite also exercises the production dispatcher. Its cases cover clock snapshots, Location fallback and repaint, rule visibility, and Bluetooth redraw without a second disconnect pulse. See the [dispatch flow](../../docs/RuntimeArchitecture.md#2-runtime-event-flow).
 
-The communications suite connects the real handler, parser, runtime boundary, and settings code. It uses AppMessage constants from the host shim. Check the manifest and generated keys when validating delivery. The normal watch face build checks the target SDK and ARM toolchain. [Settings and Configuration](../../docs/SettingsandConfiguration.md#appmessage-and-message-key-contract) owns the message-key contract.
+When you change how the watch handles an AppMessage, start with `npm run test:native -- --suite comms`. It runs the watch's message handler on your computer using stand-ins for Pebble APIs.
+
+- Changed a message key? Check the manifest against the generated keys and run `pebble build` to compile against the target SDK. [AppMessage key contract](../../docs/SettingsandConfiguration.md#appmessage-and-message-key-contract)
+- Changed how a message is delivered? Send it to an emulator or watch and check that it takes effect. [Validation checks](../../docs/Validation.md#check-a-specific-behavior)
 
 ### Flat run list
 
@@ -105,19 +108,28 @@ The runner reads rows in order and uses the platform and Health variant to find 
 
 ## Add a case
 
-Open the file in `suites/` that owns the behavior. Add a non-static `test_<suite>__<case>(void)` function. Use the filename without `.c` as the suite name. The double underscore separates it from the case name.
+1. Open the file in `suites/` that covers the behavior. Add a non-static `test_<suite>__<case>(void)` function. Use the filename without `.c` as the suite name and put two underscores before the case name.
+2. Set up the inputs, call the production function, and check the result. This example for `suites/settings.c` checks that an invalid battery orientation leaves the current choice in place.
 
-For example, a case in `suites/settings.c` can check that an invalid battery orientation leaves the accepted value in place:
+   ```c
+   void test_settings__rejects_invalid_battery_orientation(void) {
+     WatchfaceSettings settings = {.battery_orientation = BATTERY_ORIENTATION_VERTICAL};
+     cl_assert(!settings_set_battery_orientation(&settings, BATTERY_ORIENTATION_MAX + 1));
+     cl_assert_equal_i(BATTERY_ORIENTATION_VERTICAL, settings.battery_orientation);
+   }
+   ```
 
-```c
-void test_settings__rejects_invalid_battery_orientation(void) {
-  WatchfaceSettings settings = {.battery_orientation = BATTERY_ORIENTATION_VERTICAL};
-  cl_assert(!settings_set_battery_orientation(&settings, BATTERY_ORIENTATION_MAX + 1));
-  cl_assert_equal_i(BATTERY_ORIENTATION_VERTICAL, settings.battery_orientation);
-}
-```
+3. List the suite and check that your case appears. Then run that case on its own. After adding the example above, you’d run:
 
-Set up test inputs, call production code, and assert the result. Use `test_context()` when a failure needs to identify which input was under test. Keep the function declaration present in every configuration so Clar can discover it. Put capability guards inside the case and call `test_skip("reason")` when it cannot run. List the suite, run the new case, then run the commit matrix.
+   ```sh
+   npm run test:native -- --suite settings --list
+   npm run test:native -- --suite settings --case rejects_invalid_battery_orientation
+   ```
+
+4. When the case passes, run the commit matrix with `npm run test:native`.
+
+- Use `test_context()` when the failure message needs to show which input was under test.
+- Keep the function available in every build so Clar can find it. Put capability checks inside the case and call `test_skip("reason")` on builds where the case can’t run.
 
 ### Organize a suite
 
@@ -127,9 +139,17 @@ Use `test_<suite>__initialize(void)` and `test_<suite>__cleanup(void)` for setup
 
 ### Add a suite or mock
 
-Create `suites/<suite>.c` and list its production sources in the suite-to-source table in `run.sh`. A case added to an existing suite needs a table change only when it adds a dependency. Use an empty branch for a suite without production sources. Give each suite a distinct name. Clar's selection can overlap for names such as `foo` and `foo_bar`, so the runner rejects that combination.
+**Add a suite**
 
-Include `test_runner.h` for assertions and diagnostics. Add dependency replacements to the relevant section of `test_mocks.c/.h`, with direct controls and observations for tests that use them. Add SDK declarations to `include/pebble.h` when the compiled code needs them.
+1. Create `suites/<suite>.c` and include `test_runner.h` for assertions and failure details. Pick a distinct suite name. The runner rejects pairs such as `foo` and `foo_bar` because Clar’s filters can match both.
+2. Add the suite to the source table in [`run.sh`](run.sh). List the production files it needs. If it needs none, leave the entry empty. For an existing suite, update the entry when a new case adds a dependency.
+3. Add the first case, list the suite to check discovery, and run it as shown above.
+
+**Add a mock**
+
+1. Add the stand-in to the relevant part of `test_mocks.c` and expose the inputs and results your cases need in `test_mocks.h`.
+2. If the production code needs an SDK declaration the tests don’t have yet, add it to `include/pebble.h`.
+3. Run the cases that use the mock, then run the [full matrix](#run-tests) to check both Health variants on every platform.
 
 ## Check discovery and the runner
 

@@ -29,7 +29,7 @@ Run the preview from the repository root:
 ./aag-build-qa.sh --validate weather-preview
 ```
 
-Look for one executable step and one expected screenshot. Once you have a build, run `./aag-build-qa.sh --exec weather-preview` and review the result. See [Run a plan](../README.md#run-a-plan) for dry-runs, confirmation, and finding the report.
+Look for one executable step and one expected screenshot. Run `./aag-build-qa.sh --exec weather-preview` to wipe emulator state, build, install, and capture the step. See [Run a plan](../README.md#run-a-plan) for confirmation and [Read results](../README.md#read-results) for the report.
 
 ## Reuse steps in a matrix
 

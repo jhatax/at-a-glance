@@ -27,7 +27,7 @@ node --test --test-name-pattern='weather retries reuse their payload' tests/js/w
 
 | File | Responsibility |
 | --- | --- |
-| [`index.test.js`](index.test.js) | Startup handshake, plugin or polling selection, settings events and outgoing settings, and queue behavior during retries. |
+| [`index.test.js`](index.test.js) | Startup handshake, plugin or polling selection, settings events, watch-to-Clay settings round trips, polling place-name limits, and queue behavior during retries. |
 | [`weather_location.test.js`](weather_location.test.js) | Plugin subscriptions, weather and location payloads, temperature preferences, fallback, duplicate suppression, and retry behavior. |
 | [`harness.js`](harness.js) | Loads the production entry point in a fresh JS context for each `createHarness()` call. Supplies simulated Pebble events, plugin subscriptions, AppMessage callbacks, time, and Clay. |
 
@@ -39,6 +39,17 @@ The Clay stub lets tests check how PKJS handles configuration events and sends s
 
 ## Add a case
 
-Add a named `test()` to the file that owns the behavior. Create a fresh harness inside the case and drive it with a Pebble event or a plugin's `onData` callback. For a plugin case, `await harness.sync()` supplies the watch's reply so PKJS registers its subscriptions. Use `await settlePromises()` after input that queues work, then check outgoing packets, including any send that should be suppressed.
+1. Add a named `test()` to the file that covers the behavior.
+2. Call `createHarness()` inside the test. If you’re testing a plugin, call `await harness.sync()` so PKJS gets the watch’s reply and subscribes.
+3. Send the Pebble event or call the plugin’s `onData` callback. If the input queues work, call `await settlePromises()`.
+4. Check `harness.messages` for what was sent and in what order. If you expect a send to be skipped, check that it’s missing.
 
-The harness acknowledges sends by default. For an ordering or retry case, use `createHarness({ autoAcknowledge: false })`. For example, in the settings retry case, `await harness.settleMessage(false)` fails the first send. The test submits the second settings change and checks that it waits. `await harness.fireTimer(1000)` runs the first retry without waiting a real second. `await harness.settleMessage()` acknowledges the retry and lets the second send proceed.
+### Test a retry or send order
+
+The harness acknowledges sends by default. To control when a send succeeds or fails, follow the [settings retry case](index.test.js#L504).
+
+1. Create the harness with `createHarness({ autoAcknowledge: false })` and call `await harness.sync()`.
+2. Submit the first settings change and call `await settlePromises()`. Fail the pending send with `await harness.settleMessage(false)`.
+3. Submit the second change, call `await settlePromises()`, and check that it hasn’t been sent.
+4. Call `await harness.fireTimer(1000)` to run the first retry. Check that it sends the first change again.
+5. Call `await harness.settleMessage()` to acknowledge the retry. Check that the second change now sends, then acknowledge it too.

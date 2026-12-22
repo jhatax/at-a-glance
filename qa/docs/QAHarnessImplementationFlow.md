@@ -16,7 +16,7 @@ The launcher prepares the environment. Python owns the plan from the moment it r
 ```text
 aag-build-qa.sh
   -> tools/harness_shell/commandhandler.sh calls prepare_reset_actions()
-       -> runtimehelper.sh runs pebble wipe
+       -> runtimehelper.sh calls pebble_wipe()
        -> after the wipe succeeds, hand off the action and plan name
        -> ataglanceharness.py dispatches the Python command
             -> qaplanexecutor_threaded.py coordinates the run
@@ -56,8 +56,7 @@ Suites can contain suites, matrices, and plans. [`qaplanresolver.py`](../../tool
 - The harness reports discards before execution and asks for confirmation after resolution. `--force` skips the prompt when the plan has no discards.
 - Validation, step listing, and dry runs resolve the plan through the inspection path, which skips the shell wipe.
 
-- For the `qa-smoke` matrix, two templates across six pairs become **twelve** executable steps.
-  - Screenshots are calculated based on step-types as configured.
+The `qa-smoke` matrix expands two templates across six emulator and display pairs. Each pair contributes two captures from the `all` step and one from the battery step, for twelve steps and eighteen captures.
 
 ### 3. Run plan steps
 
