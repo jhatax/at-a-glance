@@ -103,21 +103,75 @@ function calculateStepsGoal(settings) {
 Pebble.addEventListener('showConfiguration', () => {
   clay.meta.activeWatchInfo = watch;
   // The watch must be able to save and apply these settings before Clay offers them.
-  clay.meta.userData.followPebbleAvailable = ['THEME_SCHEDULE', 'LIGHT_THEME', 'DARK_THEME'].every(
+  clay.meta.userData.followPebbleAvailable = ['THEME_MIXED', 'LIGHT_THEME', 'DARK_THEME'].every(
     (key) => Number.isInteger(messageKeys[key])
   );
   Pebble.openURL(clay.generateUrl());
 });
 
 Pebble.addEventListener('appmessage', (env) => {
-  if (env && env.payload && env.payload.SYNC === 1) {
-    if (typeof Pebble.subscribeToSource === 'function') {
-      subscribeToTemperatureUnit();
-      subscribeToWeatherLocation();
-    } else {
-      if (!startUpdateLoop) startUpdateLoop = createRefreshController(requestQ, sendPayload);
-      if (typeof startUpdateLoop === 'function') startUpdateLoop();
+  if (env && env.payload) {
+    let val = env.payload.SYNC;
+    if (typeof val === 'number' && val === 1) {
+      if (typeof Pebble.subscribeToSource === 'function') {
+        subscribeToTemperatureUnit();
+        subscribeToWeatherLocation();
+      } else {
+        if (!startUpdateLoop) startUpdateLoop = createRefreshController(requestQ, sendPayload);
+        if (typeof startUpdateLoop === 'function') startUpdateLoop();
+      }
     }
+    var claySettings = {};
+    try {
+      let stored = localStorage.getItem('clay-settings');
+      if (stored) {
+        claySettings = JSON.parse(stored);
+      }
+      let updated = false;
+
+      val = env.payload.THEME;
+      if (typeof val === 'number') {
+        claySettings['THEME'] = val;
+        claySettings['THEME_MIXED'] = false;
+        claySettings['LIGHT_THEME'] = '';
+        claySettings['DARK_THEME'] = '';
+        updated = true;
+      } else {
+        val = env.payload.THEME_MIXED;
+        if (typeof val === 'number') {
+          let light = env.payload.LIGHT_THEME;
+          let dark = env.payload.DARK_THEME;
+          if (typeof light === 'number' && typeof dark === 'number') {
+            claySettings['THEME_MIXED'] = true;
+            claySettings['LIGHT_THEME'] = light;
+            claySettings['DARK_THEME'] = dark;
+            claySettings['THEME'] = '';
+            updated = true;
+          }
+        }
+      }
+      val = env.payload.BATTERY_ORIENTATION;
+      if (typeof val === 'number') {
+        claySettings['BATTERY_ORIENTATION'] = val;
+        updated = true;
+      }
+      val = env.payload.STEPS_GOAL;
+      if (typeof val === 'number') {
+        if ([4000, 6000, 8000, 10000, 12000, 15000, 20000].includes(val)) {
+          claySettings['STEPS_GOAL_PRESET'] = val;
+          claySettings['STEPS_GOAL_CUSTOM'] = '';
+          updated = true;
+        } else {
+          claySettings['STEPS_GOAL_CUSTOM'] = val;
+          claySettings['STEPS_GOAL_PRESET'] = '';
+          updated = true;
+        }
+      }
+      // Write back to localStorage so Clay picks it up on next 'showConfiguration'
+      if (updated) {
+        localStorage.setItem('clay-settings', JSON.stringify(claySettings));
+      }
+    } catch (_) {}
   }
 });
 
@@ -131,58 +185,60 @@ Pebble.addEventListener('webviewclosed', (env) => {
   // so, messageKeys.KEY_NAME
   var dict = clay.getSettings(env.response);
 
-  if (supportsHealth()) {
-    dict[messageKeys.STEPS_GOAL] = calculateStepsGoal(dict);
-  } else {
-    delete dict[messageKeys.STEPS_GOAL];
-    delete dict[messageKeys.HR_SAMPLE_MINUTES];
+  if (dict) {
+    if (supportsHealth()) {
+      dict[messageKeys.STEPS_GOAL] = calculateStepsGoal(dict);
+    } else {
+      delete dict[messageKeys.STEPS_GOAL];
+      delete dict[messageKeys.HR_SAMPLE_MINUTES];
+    }
+    // Always delete these keys
+    delete dict[messageKeys.STEPS_GOAL_PRESET];
+    delete dict[messageKeys.STEPS_GOAL_CUSTOM];
+
+    if (dict[messageKeys.THEME_MIXED]) {
+      // For a scheduled theme switch, LIGHT_THEME and DARK_THEME are only set for color devices.
+      // For Monochrome, there is only one theme, THEME_MIXED_BW_WB.
+      if (dict[messageKeys.DARK_THEME] && dict[messageKeys.LIGHT_THEME]) {
+        let dt = dict[messageKeys.DARK_THEME];
+        let lt = dict[messageKeys.LIGHT_THEME];
+        // if these are numbers
+        if (
+          typeof dt === 'number' &&
+          typeof lt === 'number' &&
+          Number.isFinite(dt) &&
+          Number.isFinite(lt)
+        )
+          dict[messageKeys.THEME] = lt | dt;
+      } else dict[messageKeys.THEME] = THEME_MIXED_BW_WB;
+      // For Monochrome devices
+    }
+
+    delete dict[messageKeys.THEME_MIXED];
+    delete dict[messageKeys.DARK_THEME];
+    delete dict[messageKeys.LIGHT_THEME];
+
+    if (dict[messageKeys.THEME] !== undefined) {
+      const theme = dict[messageKeys.THEME];
+      dict[messageKeys.THEME] = typeof theme === 'number' ? theme : THEME_DEFAULT;
+    }
+
+    if (dict[messageKeys.BATTERY_ORIENTATION] !== undefined) {
+      const batt_or = dict[messageKeys.BATTERY_ORIENTATION];
+      dict[messageKeys.BATTERY_ORIENTATION] =
+        1 === batt_or || 0 === batt_or
+          ? batt_or
+          : ['chalk', 'gabbro'].includes(watch.platform)
+            ? 1
+            : 0;
+    }
+
+    requestQ.enqueue(() => {
+      return new Promise((resolve) =>
+        sendPayload({ payload: dict, success: resolve, failure: resolve })
+      );
+    });
   }
-  // Always delete these keys
-  delete dict[messageKeys.STEPS_GOAL_PRESET];
-  delete dict[messageKeys.STEPS_GOAL_CUSTOM];
-
-  if (dict[messageKeys.THEME_SCHEDULE]) {
-    // For a scheduled theme switch, LIGHT_THEME and DARK_THEME are only set for color devices.
-    // For Monochrome, there is only one theme, THEME_MIXED_BW_WB.
-    if (dict[messageKeys.DARK_THEME] && dict[messageKeys.LIGHT_THEME]) {
-      let dt = dict[messageKeys.DARK_THEME];
-      let lt = dict[messageKeys.LIGHT_THEME];
-      // if these are numbers
-      if (
-        typeof dt === 'number' &&
-        typeof lt === 'number' &&
-        Number.isFinite(dt) &&
-        Number.isFinite(lt)
-      )
-        dict[messageKeys.THEME] = lt | dt;
-    } else dict[messageKeys.THEME] = THEME_MIXED_BW_WB;
-    // For Monochrome devices
-  }
-
-  delete dict[messageKeys.THEME_SCHEDULE];
-  delete dict[messageKeys.DARK_THEME];
-  delete dict[messageKeys.LIGHT_THEME];
-
-  if (dict[messageKeys.THEME] !== undefined) {
-    const theme = dict[messageKeys.THEME];
-    dict[messageKeys.THEME] = typeof theme === 'number' ? theme : THEME_DEFAULT;
-  }
-
-  if (dict[messageKeys.BATTERY_ORIENTATION] !== undefined) {
-    const batt_or = dict[messageKeys.BATTERY_ORIENTATION];
-    dict[messageKeys.BATTERY_ORIENTATION] =
-      1 === batt_or || 0 === batt_or
-        ? batt_or
-        : ['chalk', 'gabbro'].includes(watch.platform)
-          ? 1
-          : 0;
-  }
-
-  requestQ.enqueue(() => {
-    return new Promise((resolve) =>
-      sendPayload({ payload: dict, success: resolve, failure: resolve })
-    );
-  });
 });
 
 Pebble.addEventListener('ready', () =>
@@ -431,7 +487,7 @@ function configureClayThemes() {
   }
 
   clayConfig.on(clayConfig.EVENTS.AFTER_BUILD, function () {
-    var followPebble = clayConfig.getItemByMessageKey('THEME_SCHEDULE');
+    var followPebble = clayConfig.getItemByMessageKey('THEME_MIXED');
     var fixedTheme = clayConfig.getItemByMessageKey('THEME');
     var lightTheme = clayConfig.getItemByMessageKey('LIGHT_THEME');
     var darkTheme = clayConfig.getItemByMessageKey('DARK_THEME');

@@ -145,6 +145,46 @@ test('a phone without the Plugins API polls after SYNC and again after 30 minute
   ]);
 });
 
+test('polling keeps complete UTF-8 characters within the location byte budget', async () => {
+  for (const [city, expected] of [
+    [' San Juan Capistrano ', 'SAN JUAN CAPISTRANO'],
+    ['a'.repeat(32) + 'éz', 'A'.repeat(32) + 'É'],
+    ['a'.repeat(33) + 'éz', 'A'.repeat(33)],
+    ['a'.repeat(33) + 'ß', 'A'.repeat(33) + 'S'],
+    ['a'.repeat(30) + '😀z', 'A'.repeat(30) + '😀'],
+    ['a'.repeat(31) + '😀z', 'A'.repeat(31)],
+  ]) {
+    const harness = createHarness({
+      pluginsAvailable: false,
+      navigator: {
+        geolocation: {
+          getCurrentPosition(success) {
+            success({ coords: { latitude: 45, longitude: -120 } });
+          },
+        },
+      },
+      XMLHttpRequest: class {
+        open(_method, url) {
+          this.host = new URL(url).hostname;
+        }
+        setRequestHeader() {}
+        send() {
+          this.status = 200;
+          this.responseText = JSON.stringify(
+            this.host === 'api.open-meteo.com'
+              ? { current: { temperature_2m: 20, weather_code: 0, is_day: 1 } }
+              : { address: { city } }
+          );
+          this.onload();
+        }
+      },
+    });
+    await harness.sync();
+
+    assert.deepEqual(harness.messages.at(-1), { MAYBE_CURRENT_LOCATION: expected }, city);
+  }
+});
+
 test('plugin source errors leave both subscriptions active without starting polling', async () => {
   const harness = createHarness();
   await harness.sync();
@@ -193,7 +233,7 @@ function buildThemeControls(configuration, displayCapability) {
     if (item.capabilities && !item.capabilities.includes(displayCapability)) continue;
     assert.equal(controls.has(item.messageKey), false, 'Duplicate Clay item ' + item.messageKey);
     controls.set(item.messageKey, {
-      value: item.defaultValue,
+      value: configuration.savedSettings[item.messageKey] ?? item.defaultValue,
       visible: true,
       get() {
         return this.value;
@@ -215,10 +255,7 @@ function buildThemeControls(configuration, displayCapability) {
 }
 
 for (const [label, messageKeyOverrides] of [
-  [
-    'missing theme keys',
-    { THEME_SCHEDULE: undefined, LIGHT_THEME: undefined, DARK_THEME: undefined },
-  ],
+  ['missing theme keys', { THEME_MIXED: undefined, LIGHT_THEME: undefined, DARK_THEME: undefined }],
   ['an incomplete set of theme keys', { DARK_THEME: undefined }],
 ]) {
   test('Clay keeps the fixed-theme picker with ' + label, () => {
@@ -252,17 +289,17 @@ for (const [platform, displayCapability, minor] of [
     const controls = buildThemeControls(configuration, displayCapability);
     const visible = () => [...controls].filter(([, item]) => item.visible).map(([key]) => key);
     const pickers = displayCapability === 'COLOR' ? ['LIGHT_THEME', 'DARK_THEME'] : [];
-    const schedule = controls.get('THEME_SCHEDULE');
-    assert.deepEqual([...controls.keys()], ['THEME_SCHEDULE', ...pickers, 'THEME']);
-    assert.deepEqual(visible(), ['THEME_SCHEDULE', 'THEME']);
+    const schedule = controls.get('THEME_MIXED');
+    assert.deepEqual([...controls.keys()], ['THEME_MIXED', ...pickers, 'THEME']);
+    assert.deepEqual(visible(), ['THEME_MIXED', 'THEME']);
 
     schedule.value = true;
     schedule.change();
-    assert.deepEqual(visible(), ['THEME_SCHEDULE', ...pickers]);
+    assert.deepEqual(visible(), ['THEME_MIXED', ...pickers]);
 
     schedule.value = false;
     schedule.change();
-    assert.deepEqual(visible(), ['THEME_SCHEDULE', 'THEME']);
+    assert.deepEqual(visible(), ['THEME_MIXED', 'THEME']);
   });
 }
 
@@ -274,7 +311,7 @@ for (const platform of ['aplite', 'diorite', 'flint']) {
 
     for (const enabled of [true, false]) {
       harness.emit('webviewclosed', {
-        response: JSON.stringify({ THEME_SCHEDULE: enabled, THEME: 4 }),
+        response: JSON.stringify({ THEME_MIXED: enabled, THEME: 4 }),
       });
       await settlePromises();
     }
@@ -297,7 +334,7 @@ test('scheduled themes ignore numeric strings in either Clay picker', async () =
   ]) {
     harness.emit('webviewclosed', {
       response: JSON.stringify({
-        THEME_SCHEDULE: 1,
+        THEME_MIXED: 1,
         THEME: 4,
         LIGHT_THEME: lightTheme,
         DARK_THEME: darkTheme,
@@ -379,6 +416,90 @@ test('saving settings omits the step goal on a watch without Health', async () =
 
   assert.deepEqual(harness.messages, [{ [THEME]: 1 }]);
 });
+
+function saveClayValues(harness, configuration, keys, selections = {}) {
+  const items = configuration.config.flatMap(({ items }) => items || []);
+  const response = Object.fromEntries(
+    keys.map((key) => {
+      const item = items.find(({ messageKey }) => messageKey === key);
+      const value = selections[key] ?? configuration.savedSettings[key] ?? item.defaultValue;
+      // Clay loads an absent value from the form default and serializes an empty integer as 0.
+      const serialized =
+        item.serializeValueAs === 'integer' ? Number.parseInt(value, 10) || 0 : value;
+      return [key, serialized];
+    })
+  );
+  harness.emit('webviewclosed', { response: JSON.stringify(response) });
+}
+
+test('fresh Clay saves the selected preset before the watch replies to SYNC', async () => {
+  const harness = createHarness({ watchInfo: { platform: 'emery', firmware: { major: 4 } } });
+  harness.emit('ready');
+  await settlePromises();
+  harness.emit('showConfiguration');
+
+  saveClayValues(harness, harness.configurations[0], ['STEPS_GOAL_PRESET', 'STEPS_GOAL_CUSTOM'], {
+    STEPS_GOAL_PRESET: 8000,
+  });
+  await settlePromises();
+
+  assert.deepEqual(harness.messages, [{ SYNC: 1 }, { [harness.messageKeys.STEPS_GOAL]: 8000 }]);
+});
+
+for (const [label, initialClaySettings, goal] of [
+  [
+    'preset replaces a saved custom goal',
+    { STEPS_GOAL_PRESET: '', STEPS_GOAL_CUSTOM: 12345 },
+    8000,
+  ],
+  [
+    'custom goal replaces a saved preset',
+    { STEPS_GOAL_PRESET: 6000, STEPS_GOAL_CUSTOM: '' },
+    12345,
+  ],
+]) {
+  test('watch-to-Clay round trip: ' + label, async () => {
+    const harness = createHarness({
+      watchInfo: { platform: 'emery', firmware: { major: 4 } },
+      initialClaySettings,
+    });
+    harness.emit('appmessage', { payload: { STEPS_GOAL: goal } });
+    harness.emit('showConfiguration');
+
+    saveClayValues(harness, harness.configurations[0], ['STEPS_GOAL_PRESET', 'STEPS_GOAL_CUSTOM']);
+    await settlePromises();
+
+    assert.deepEqual(harness.messages, [{ [harness.messageKeys.STEPS_GOAL]: goal }]);
+  });
+}
+
+for (const [platform, displayCapability, scheduledTheme] of [
+  ['emery', 'COLOR', { THEME_MIXED: true, LIGHT_THEME: 2, DARK_THEME: 8 }],
+  ['flint', 'BW', { THEME_MIXED: true }],
+]) {
+  test('watch-to-Clay round trip restores a fixed theme on ' + platform, async () => {
+    const harness = createHarness({
+      watchInfo: { platform, firmware: { major: 4 } },
+      initialClaySettings: { THEME: 1, ...scheduledTheme },
+    });
+    harness.emit('appmessage', { payload: { THEME: 4 } });
+    harness.emit('showConfiguration');
+
+    const [configuration] = harness.configurations;
+    saveClayValues(harness, configuration, ['THEME', ...Object.keys(scheduledTheme)]);
+    await settlePromises();
+
+    const controls = buildThemeControls(configuration, displayCapability);
+    assert.deepEqual(
+      {
+        scheduled: controls.get('THEME_MIXED').get(),
+        fixedPickerVisible: controls.get('THEME').visible,
+        themeSent: harness.messages[0][harness.messageKeys.THEME],
+      },
+      { scheduled: false, fixedPickerVisible: true, themeSent: 4 }
+    );
+  });
+}
 
 test('settings saves remain ordered while an earlier save retries', async () => {
   const harness = createHarness({ autoAcknowledge: false });

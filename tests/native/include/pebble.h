@@ -68,22 +68,25 @@ int persist_write_data(
     size_t size);
 status_t persist_delete(uint32_t key);
 
-// Manifest-backed keys referenced by the production parser.
+// Manifest-backed keys used by the parser and communications handler.
 enum {
   MESSAGE_KEY_TEMP_UNIT = 10001,
   MESSAGE_KEY_TEMPERATURE = 10002,
   MESSAGE_KEY_WEATHER_CONDITION = 10003,
   MESSAGE_KEY_IS_DAY = 10004,
-  MESSAGE_KEY_THEME = 10006,
-  MESSAGE_KEY_STEPS_GOAL = 10008,
-  MESSAGE_KEY_MAYBE_CURRENT_LOCATION = 10011,
-  MESSAGE_KEY_SYNC = 10012,
-  MESSAGE_KEY_BATTERY_ORIENTATION = 10013,
+  MESSAGE_KEY_THEME = 10005,
+  MESSAGE_KEY_STEPS_GOAL = 10006,
+  MESSAGE_KEY_MAYBE_CURRENT_LOCATION = 10009,
+  MESSAGE_KEY_SYNC = 10010,
+  MESSAGE_KEY_BATTERY_ORIENTATION = 10011,
+  MESSAGE_KEY_LIGHT_THEME = 10012,
+  MESSAGE_KEY_DARK_THEME = 10013,
+  MESSAGE_KEY_THEME_MIXED = 10014,
 };
 
 // Evaluate log arguments so warning checks match the production build.
 #define APP_LOG(...) test_app_log(__VA_ARGS__)
-enum { APP_LOG_LEVEL_WARNING, APP_LOG_LEVEL_ERROR, APP_LOG_LEVEL_DEBUG };
+enum { APP_LOG_LEVEL_INFO, APP_LOG_LEVEL_WARNING, APP_LOG_LEVEL_ERROR, APP_LOG_LEVEL_DEBUG };
 void test_app_log(
     int level,
     const char* format,
@@ -222,6 +225,16 @@ DictionaryResult dict_write_uint8(
     DictionaryIterator* iter,
     uint32_t key,
     uint8_t value);
+DictionaryResult dict_write_int8(
+    DictionaryIterator* iter,
+    uint32_t key,
+    int8_t value);
+DictionaryResult dict_write_uint32(
+    DictionaryIterator* iter,
+    uint32_t key,
+    uint32_t value);
+void* app_message_set_context(void* context);
+void* app_message_get_context(void);
 AppMessageResult app_message_open(
     uint32_t inbox_size,
     uint32_t outbox_size);
@@ -261,10 +274,11 @@ typedef uint32_t ResHandle;
 #define FONT_KEY_LECO_60_NUMBERS_AM_PM "RESOURCE_ID_FONT_LECO_60_NUMBERS_AM_PM"
 
 enum {
-  RESOURCE_ID_FONT_TIME_48 = 1,
+  RESOURCE_ID_FONT_TIME_44 = 1,
   RESOURCE_ID_FONT_TIME_64,
   RESOURCE_ID_FONT_TIME_72,
-  RESOURCE_ID_FONT_TEXT_15,
+  RESOURCE_ID_FONT_TEXT_14,
+  RESOURCE_ID_FONT_TEXT_18,
   RESOURCE_ID_FONT_TEXT_20,
   RESOURCE_ID_BT,
 };

@@ -20,6 +20,7 @@ function createHarness({
   now = 0,
   watchInfo,
   configurationUrl,
+  initialClaySettings = {},
   messageKeyOverrides,
   navigator,
   XMLHttpRequest,
@@ -31,6 +32,7 @@ function createHarness({
   const configurations = [];
   const pendingSends = [];
   const timers = new Map();
+  const storage = new Map([['clay-settings', JSON.stringify(initialClaySettings)]]);
   let nextTimerId = 1;
   const messageKeys = { ...manifestMessageKeys, ...messageKeyOverrides };
 
@@ -67,12 +69,16 @@ function createHarness({
     Pebble,
     navigator,
     XMLHttpRequest,
+    localStorage: {
+      getItem: (key) => storage.get(key) ?? null,
+      setItem: (key, value) => storage.set(key, String(value)),
+    },
     Date: class extends Date {
       static now() {
         return now;
       }
     },
-    console: { log() {} },
+    console,
     require(name) {
       switch (name) {
         case '@rebble/clay':
@@ -88,6 +94,7 @@ function createHarness({
                 config: structuredClone(this.config),
                 customFn: this.customFn,
                 meta: structuredClone(this.meta),
+                savedSettings: JSON.parse(storage.get('clay-settings')),
               });
               return configurationUrl;
             }

@@ -10,7 +10,7 @@
       {
         "type": "toggle",
         "group": "followPebble",
-        "messageKey": "THEME_SCHEDULE",
+        "messageKey": "THEME_MIXED",
         "label": "Sunrise / Sunset",
         "description": "Switch to Light at Sunrise, Dark at Sunset",
         "defaultValue": false
@@ -144,7 +144,6 @@
         "messageKey": "STEPS_GOAL_CUSTOM",
         "serializeValueAs": "integer",
         "label": "Enter a Daily Steps Goal",
-        "defaultValue": 1,
         "description": "Enter a value between 1 and 32,000 to override the preset goal.",
         "attributes": {
           "type": "number",

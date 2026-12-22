@@ -164,7 +164,8 @@ void test_settings__current_takes_precedence(
   settings.temp_unit = TEMP_UNIT_DEFAULT;
   settings_load(&settings);
   cl_assert_equal_i(THEME_B_ON_W, settings.theme);
-  cl_assert_equal_i(0, test_storage_write_calls);
+  cl_assert(persist_exists(CURRENT_KEY) && !persist_exists(LEGACY_KEY));
+  cl_assert(test_storage_write_calls == 0 && test_storage_delete_calls == 1);
 }
 
 void test_settings__legacy_read_failure(
@@ -180,31 +181,57 @@ void test_settings__legacy_read_failure(
       WatchfaceSettings settings;
       settings_load(&settings);
       check_defaults(&settings);
-      cl_assert(!persist_exists(CURRENT_KEY));
-      cl_assert_equal_i(failures[j] < 0, persist_exists(key));
-      cl_assert_equal_i(failures[j] > 0, test_storage_delete_calls);
-      cl_assert_equal_i(0, test_storage_write_calls);
+      cl_assert(persist_exists(key) && !persist_exists(CURRENT_KEY));
+      cl_assert(test_storage_write_calls == 0 && test_storage_delete_calls == 0);
     }
   }
+}
+
+void test_settings__legacy_read_failure_uses_older_record(
+    void) {
+  test_storage_reset();
+  uint8_t newer_record[sizeof(legacy_1_8_record)];
+  memcpy(newer_record, legacy_1_8_record, sizeof(newer_record));
+  // Give key 3 a different theme so the test can identify which record was loaded.
+  newer_record[1] = 0;
+  test_storage_seed(LEGACY_1_8_KEY, newer_record, sizeof(newer_record));
+  test_storage_seed(LEGACY_KEY, legacy_record, sizeof(legacy_record));
+  test_storage_next_read_result = -1;
+
+  WatchfaceSettings settings;
+  settings_load(&settings);
+
+  check_saved_values(&settings);
+  cl_assert_equal_i(2, test_storage_read_calls);
+  cl_assert(persist_exists(CURRENT_KEY));
+  cl_assert(!persist_exists(LEGACY_1_8_KEY) && !persist_exists(LEGACY_KEY));
+  cl_assert(test_storage_write_calls == 1 && test_storage_delete_calls == 2);
 }
 
 void test_settings__migration_write_failure(
     void) {
   const int failures[] = {-1, 1};
-  for (size_t i = 0; i < ARRAY_LENGTH(failures); ++i) {
-    test_context("failures row=%zu", i);
-    test_storage_reset();
-    test_storage_seed(LEGACY_KEY, legacy_record, sizeof(legacy_record));
-    test_storage_write_result = failures[i];
-    WatchfaceSettings settings;
-    settings_load(&settings);
-    check_saved_values(&settings);
-    cl_assert(persist_exists(LEGACY_KEY) && !persist_exists(CURRENT_KEY));
-    cl_assert(memcmp(test_storage_bytes(LEGACY_KEY), legacy_record, sizeof(legacy_record)) == 0);
-    test_storage_write_result = NORMAL_IO;
-    settings_load(&settings);
-    check_saved_values(&settings);
-    cl_assert(!persist_exists(LEGACY_KEY) && persist_exists(CURRENT_KEY));
+  for (size_t i = 0; i < ARRAY_LENGTH(legacy_cases); ++i) {
+    uint32_t key = legacy_cases[i].key;
+    const uint8_t* record = legacy_cases[i].record;
+    size_t size = legacy_cases[i].size;
+    for (size_t j = 0; j < ARRAY_LENGTH(failures); ++j) {
+      test_context("legacy key=%u write result=%d", (unsigned)key, failures[j]);
+      test_storage_reset();
+      test_storage_seed(key, record, size);
+      test_storage_write_result = failures[j];
+      WatchfaceSettings settings;
+      settings_load(&settings);
+      check_saved_values(&settings);
+      cl_assert(persist_exists(key) && !persist_exists(CURRENT_KEY));
+      cl_assert_equal_i(size, persist_get_size(key));
+      cl_assert(memcmp(test_storage_bytes(key), record, size) == 0);
+
+      test_storage_write_result = NORMAL_IO;
+      settings_load(&settings);
+      check_saved_values(&settings);
+      cl_assert(!persist_exists(key) && persist_exists(CURRENT_KEY));
+    }
   }
 }
 
@@ -212,21 +239,27 @@ void test_settings__current_read_failure(
     void) {
   const int failures[] = {-1, 1};
   for (size_t i = 0; i < ARRAY_LENGTH(failures); ++i) {
-    test_context("failures row=%zu", i);
+    test_context("current read result=%d", failures[i]);
     test_storage_reset();
+    test_storage_seed(LEGACY_KEY, legacy_record, sizeof(legacy_record));
+    test_storage_seed(LEGACY_1_8_KEY, legacy_1_8_record, sizeof(legacy_1_8_record));
     WatchfaceSettings settings = saved_settings();
     seed_current_record(&settings);
-    test_storage_read_result = failures[i];
+    test_storage_next_read_result = failures[i];
     settings_load(&settings);
     check_defaults(&settings);
     cl_assert(persist_exists(CURRENT_KEY));
+    cl_assert(persist_exists(LEGACY_KEY) && persist_exists(LEGACY_1_8_KEY));
     cl_assert(test_storage_write_calls == 0 && test_storage_delete_calls == 0);
-    test_storage_read_result = NORMAL_IO;
+    cl_assert_equal_i(1, test_storage_read_calls);
+
     memset(&settings, 0xff, sizeof(settings));
     settings.temp_unit = TEMP_UNIT_DEFAULT;
     settings_load(&settings);
     check_saved_values(&settings);
-    cl_assert(test_storage_write_calls == 0 && test_storage_delete_calls == 0);
+    cl_assert_equal_i(2, test_storage_read_calls);
+    cl_assert(!persist_exists(LEGACY_KEY) && !persist_exists(LEGACY_1_8_KEY));
+    cl_assert(test_storage_write_calls == 0 && test_storage_delete_calls == 2);
   }
 }
 
@@ -273,8 +306,27 @@ void test_settings__invalid_record_size(
     test_storage_seed(CURRENT_KEY, record, sizes[i]);
     settings_load(&settings);
     check_defaults(&settings);
-    cl_assert_equal_i(valid_size, persist_get_size(CURRENT_KEY));
-    cl_assert(test_storage_write_calls == 1 && test_storage_delete_calls == 1);
+    cl_assert(!persist_exists(CURRENT_KEY));
+    cl_assert(test_storage_write_calls == 0 && test_storage_delete_calls == 1);
+  }
+}
+
+void test_settings__invalid_record_size_migrates_legacy(
+    void) {
+  const uint8_t malformed = 0;
+  for (size_t i = 0; i < ARRAY_LENGTH(legacy_cases); ++i) {
+    uint32_t key = legacy_cases[i].key;
+    test_context("legacy key=%u", (unsigned)key);
+    test_storage_reset();
+    test_storage_seed(CURRENT_KEY, &malformed, sizeof(malformed));
+    test_storage_seed(key, legacy_cases[i].record, legacy_cases[i].size);
+
+    WatchfaceSettings settings;
+    settings_load(&settings);
+
+    check_saved_values(&settings);
+    cl_assert(persist_exists(CURRENT_KEY) && !persist_exists(key));
+    cl_assert(test_storage_write_calls == 1 && test_storage_delete_calls == 2);
   }
 }
 

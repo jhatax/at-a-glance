@@ -27,16 +27,22 @@
 #define MESSAGE_SEND_RETRY_MS 1000
 #define MAX_ATTEMPTS 4
 
-static uint8_t s_weather_sync_attempts = 0;
-static AppTimer** s_retry_timer = NULL;
+typedef struct {
+  uint8_t attempts;
+  AppTimer* timer;
+} MessageContainer;
 
-static uint8_t s_init_attempts = 1;
-static AppTimer* s_init_timer = NULL;
+static MessageContainer sync_msg = {0};
+static MessageContainer settings_msg = {0};
+static MessageContainer init_msg = {0};
 
 void attempt_inbox_initialization(void* context);
-static void respond_to_sync(void* context);
-static void try_refresh(void* context);
-static void schedule_retry(void* context);
+static void respond_to_sync();
+static void send_settings();
+static void try_sync(void* context);
+static void try_settings_send(void* context);
+static void retry_sync();
+static void retry_settings_send();
 
 // AppMessage initialization.
 uint32_t app_message_inbox_size() {
@@ -51,7 +57,8 @@ uint32_t app_message_inbox_size() {
   // 6. STEPS_GOAL | 10006 | sizeof(int32_t)
   // STEPS_GOAL_CUSTOM (7) and STEPS_GOAL_PRESET (8) do not cross the JS<->C boundary
   // these two are processed in the handler for WebViewClosed.
-  // 7. MAYBE_CURRENT_LOCATION | 10009 | 15 Latin-1 characters, up to 31 UTF-8 bytes
+  // 7. MAYBE_CURRENT_LOCATION | 10009 | WATCHFACE_EVENT_LOCATION_BUFFER_SIZE, including the
+  // terminator
   // 8. SYNC | 10010 | sizeof(int32_t)
   // 9. BATTERY_ORIENTATION | 10011 | APP_MESSAGE_CONFIG_VALUE_SIZE
   //
@@ -86,46 +93,42 @@ uint32_t app_message_inbox_size() {
 #endif
 }
 
-void initialize_inbox_outbox(
-    AppTimer** retry_timer) {
-  if (retry_timer) {
-    s_retry_timer = retry_timer;
+void initialize_inbox_outbox() {
+  if (init_msg.timer) {
+    app_timer_cancel(init_msg.timer);
+    init_msg.timer = NULL;
   }
-  if (s_init_timer) {
-    app_timer_cancel(s_init_timer);
-    s_init_timer = NULL;
-  }
-  s_init_attempts = 1;
-  attempt_inbox_initialization(&s_init_attempts);
+  init_msg.attempts = 0;
+
+  attempt_inbox_initialization(NULL);
 }
 
 void attempt_inbox_initialization(
-    void* context) {
-  if (!context) {
-    return;
+    void* ctx) {
+  // We got here because we were called -> by initialize_inbox_outbox or a timer fired
+  // therefore, we should reset the timer to NULL
+  if (init_msg.timer) {
+    app_timer_cancel(init_msg.timer);
+    init_msg.timer = NULL;
   }
-  uint8_t* attempts = (uint8_t*)context;
-  uint32_t inbox_size = HELPER_MAX(APP_MESSAGE_INBOX_SIZE_MINIMUM, app_message_inbox_size());
+  // Record this as an attempt
+  ++(init_msg.attempts);
   AppMessageResult result = app_message_open(
       HELPER_MAX(APP_MESSAGE_INBOX_SIZE_MINIMUM, app_message_inbox_size()),
       APP_MESSAGE_OUTBOX_SIZE_MINIMUM);
-
-  // We got here because we were called -> by initialize_inbox_outbox or a timer fired
-  // therefore, we should reset s_init_timer to NULL
-  s_init_timer = NULL;
   if (result != APP_MSG_OK) {
-    APP_LOG(
-        APP_LOG_LEVEL_WARNING,
-        "AppMessage open failed: result=%d inbox=%lu",
-        result,
-        inbox_size);
-    APP_LOG(APP_LOG_LEVEL_WARNING, "AppMessage sizes: outbox=%d", APP_MESSAGE_OUTBOX_SIZE);
-    ++(*attempts);
-    if (*attempts <= MAX_ATTEMPTS) {
-      s_init_timer = app_timer_register(
-          *attempts * MESSAGE_SEND_RETRY_MS,
+    // Retry up to 4-times
+    if (init_msg.attempts < MAX_ATTEMPTS) {
+      init_msg.timer = app_timer_register(
+          init_msg.attempts * MESSAGE_SEND_RETRY_MS,
           attempt_inbox_initialization,
-          context);
+          NULL);
+    } else {
+      // This means no more attempts should be made
+      if (init_msg.timer) {
+        app_timer_cancel(init_msg.timer);
+        init_msg.timer = NULL;
+      }
     }
     return;
   }
@@ -149,7 +152,7 @@ void inbox_received_handler(
     return;
   }
   if (parse_PKJS_sync(iter)) {
-    respond_to_sync(context);
+    respond_to_sync();
   }
 
   // Sometimes, PKJS can coalesce messages, so don't assume
@@ -182,110 +185,170 @@ void inbox_received_handler(
   // We should persist only if a setting has changed vs. all the time.
   // Additionally, check whether a new refresh cycle needs to be initiated
   // We don't need to inform PKJS because that layer has its own copy of settings
-  if (data.settings_changed) {
-    settings_save(settings);
-  }
+  if (data.settings_changed && settings_save(settings)) send_settings();
 }
 
-// Mechanism to request a single refresh of climate and location
-static void respond_to_sync(
-    void* context) {
-  if (s_retry_timer && *s_retry_timer) {
-    app_timer_cancel(*s_retry_timer);
-    *s_retry_timer = NULL;
-  }
+static bool write_setting_to_dict(
+    DictionaryIterator* iter) {
+  if (!iter) return false;
 
-  s_weather_sync_attempts = 0;
-  try_refresh(context);
+  const WatchfaceSettings* settings = (WatchfaceSettings*)app_message_get_context();
+  if (!settings) return false;
+
+  const int theme = settings->theme;
+  if (is_theme_valid(theme)) {
+    if (is_theme_mixed(theme)) {
+      dict_write_uint8(iter, MESSAGE_KEY_THEME_MIXED, 1);
+      dict_write_uint8(iter, MESSAGE_KEY_LIGHT_THEME, settings->theme & LIGHT_THEME_MASK);
+      dict_write_uint8(iter, MESSAGE_KEY_DARK_THEME, settings->theme & DARK_THEME_MASK);
+    } else {
+      dict_write_uint8(iter, MESSAGE_KEY_THEME, settings->theme);
+    }
+  }
+  dict_write_uint8(iter, MESSAGE_KEY_BATTERY_ORIENTATION, settings->battery_orientation);
+#ifdef PBL_HEALTH
+  dict_write_uint32(iter, MESSAGE_KEY_STEPS_GOAL, settings->steps_goal);
+#endif
+  return true;
 }
 
-static void try_refresh(
-    void* context) {
+static void respond_to_sync() {
+  if (sync_msg.timer) {
+    app_timer_cancel(sync_msg.timer);
+    sync_msg.timer = NULL;
+  }
+
+  sync_msg.attempts = 0;
+  // Doesn't use the context but needed for app_timer_callbacks
+  try_sync(NULL);
+}
+
+// Send Settings to Clay
+static void send_settings() {
+  if (settings_msg.timer) {
+    app_timer_cancel(settings_msg.timer);
+    settings_msg.timer = NULL;
+  }
+  settings_msg.attempts = 0;
+  // Doesn't use the context; don't pass it around
+  try_settings_send(NULL);
+}
+
+static void try_sync(
+    void* ctx) {
   // Set the retry-timer to NULL => we got here for 2-reasons:
   // 1. a direct-call from respond_to_sync; or
   // 2. the timer fired after interval elapsed
   // In both cases, we need to start again with a clean retry_timer.
-  *s_retry_timer = NULL;
+  if (sync_msg.timer) {
+    app_timer_cancel(sync_msg.timer);
+    sync_msg.timer = NULL;
+  }
   // Record this as an attempt
-  ++s_weather_sync_attempts;
+  ++(sync_msg.attempts);
 
-  // Don't try if BLE connection isn't available; schedule an attempt in the future.
-  if (!connection_service_peek_pebble_app_connection()) {
-    schedule_retry(context);
-    return;
+  // IF BLE connection is enabled
+  if (connection_service_peek_pebble_app_connection()) {
+    DictionaryIterator* iter = NULL;
+    AppMessageResult result = app_message_outbox_begin(&iter);
+    if (result == APP_MSG_OK && iter) {
+      dict_write_uint8(iter, MESSAGE_KEY_SYNC, 1);
+      (void)write_setting_to_dict(iter);
+      result = app_message_outbox_send();
+      // Delivery failure needs to be handled in outbox_failed_callback.
+      if (result == APP_MSG_OK) {
+        return;
+      }
+    }
   }
 
-  DictionaryIterator* out_iter = NULL;
-  AppMessageResult result = app_message_outbox_begin(&out_iter);
-  if (result != APP_MSG_OK || !out_iter) {
-    APP_LOG(APP_LOG_LEVEL_WARNING, "Weather cadence outbox begin failed: result=%d", result);
-    schedule_retry(context);
-    return;
-  }
+  // If we make it to here, a retry needs to be scheduled
+  retry_sync();
+}
 
-  DictionaryResult dict_result = dict_write_uint8(out_iter, MESSAGE_KEY_SYNC, 1);
-  if (dict_result != DICT_OK) {
-    APP_LOG(APP_LOG_LEVEL_WARNING, "Weather refresh dict write failed: result=%d", dict_result);
-    schedule_retry(context);
-    return;
-  }
+static void retry_sync() {
+  if (sync_msg.timer) return;
 
-  result = app_message_outbox_send();
-  // Will check for immediate delivery issues, such as a busy-mailbox.
-  // Does not confirm that the message was actually delivered or accepted.
-  // Final delivery failure needs to be handled in outbox_failed_callback.
-  if (result != APP_MSG_OK) {
-    APP_LOG(APP_LOG_LEVEL_WARNING, "Weather refresh outbox send failed: result=%d", result);
-    schedule_retry(context);
-    return;
+  if (sync_msg.attempts < MAX_ATTEMPTS) {
+    // Doesn't use the context; don't pass it around
+    sync_msg.timer = app_timer_register(MESSAGE_SEND_RETRY_MS * sync_msg.attempts, try_sync, NULL);
+  } else {
+    // This means no more attempts should be made
+    if (sync_msg.timer) {
+      app_timer_cancel(sync_msg.timer);
+      sync_msg.timer = NULL;
+    }
   }
 }
 
-static void schedule_retry(
-    void* context) {
-  if (s_weather_sync_attempts >= MAX_ATTEMPTS) {
-    // This means no more attempts should be made
-    if (s_retry_timer && *s_retry_timer) {
-      app_timer_cancel(*s_retry_timer);
-      *s_retry_timer = NULL;
-    }
-    return;
+static void try_settings_send(
+    void* ctx) {
+  // Set the retry-timer to NULL => we got here for 2-reasons:
+  // 1. a direct-call from send_setings; or
+  // 2. the timer fired after interval elapsed
+  // In both cases, we need to start again with a clean retry_timer.
+  if (settings_msg.timer) {
+    app_timer_cancel(settings_msg.timer);
+    settings_msg.timer = NULL;
   }
-  if (s_retry_timer && *s_retry_timer) {
-    // A timer has been set; don't set a new one; wait for the current one to fire
-    return;
-  }
+  // Record this as an attempt
+  ++(settings_msg.attempts);
 
-  *s_retry_timer =
-      app_timer_register(MESSAGE_SEND_RETRY_MS * s_weather_sync_attempts, try_refresh, NULL);
+  // IF BLE connection is enabled
+  if (connection_service_peek_pebble_app_connection()) {
+    DictionaryIterator* iter = NULL;
+    AppMessageResult result = app_message_outbox_begin(&iter);
+    if (result == APP_MSG_OK && iter && write_setting_to_dict(iter)) {
+      result = app_message_outbox_send();
+      // Delivery failure needs to be handled in outbox_failed_callback.
+      if (result == APP_MSG_OK) {
+        return;
+      }
+    }
+  }
+  // If we make it to here, a retry needs to be scheduled
+  retry_settings_send();
+}
+
+void retry_settings_send() {
+  if (settings_msg.timer) return;
+  if (settings_msg.attempts < MAX_ATTEMPTS) {
+    // Doesn't use the context; don't pass it around
+    settings_msg.timer =
+        app_timer_register(MESSAGE_SEND_RETRY_MS * settings_msg.attempts, try_settings_send, NULL);
+  } else {
+    // This means no more attempts should be made
+    if (settings_msg.timer) {
+      app_timer_cancel(settings_msg.timer);
+      settings_msg.timer = NULL;
+    }
+  }
 }
 
 // Inbox, Outbox Callbacks
 void inbox_dropped_callback(
     AppMessageResult reason,
-    void* context) {
-  (void)context;
-  APP_LOG(APP_LOG_LEVEL_WARNING, "AppMessage inbox dropped: reason=%d", reason);
-}
+    void* context) {}
 
 // Send failed; retry
 void outbox_failed_callback(
-    DictionaryIterator* iterator,
+    DictionaryIterator* iter,
     AppMessageResult reason,
-    void* context) {
-  (void)iterator;
-  APP_LOG(APP_LOG_LEVEL_ERROR, "AppMessage outbox failed: reason=%d", reason);
-  schedule_retry(context);
+    void* ctx) {
+  if (!iter) return;
+  Tuple* tuple = dict_find(iter, MESSAGE_KEY_SYNC);
+  if (tuple) {
+    // Request another sync.
+    // When it is attempted, the #attempts wi[l be updated.
+    retry_sync();
+  } else {
+    // Request another settings send.
+    // When it is attempted, the #attempts wi[l be updated.
+    retry_settings_send();
+  }
 }
 
 // Send succeeded
 void outbox_sent_callback(
-    DictionaryIterator* iterator,
-    void* context) {
-  (void)iterator;
-  s_weather_sync_attempts = 0;
-  if (s_retry_timer && *s_retry_timer) {
-    app_timer_cancel(*s_retry_timer);
-    *s_retry_timer = NULL;
-  }
-}
+    DictionaryIterator* iter,
+    void* ctx) {}

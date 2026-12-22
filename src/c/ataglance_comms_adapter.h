@@ -18,7 +18,7 @@
  *   transport handling stay distinct.
  */
 // Inbox-Outbox handling
-void initialize_inbox_outbox(AppTimer** retry_timer);
+void initialize_inbox_outbox();
 void inbox_received_handler(
     DictionaryIterator* iter,
     void* context);

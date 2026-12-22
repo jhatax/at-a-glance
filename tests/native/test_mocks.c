@@ -65,12 +65,20 @@ struct AppTimer {
 };
 static AppTimer timers[16];
 static DictionaryIterator outbox;
+static TestTuple outbox_tuples[ARRAY_LENGTH(outbox.tuples)];
+static void* app_message_context;
 
 void test_pebble_reset() {
   memset(timers, 0, sizeof(timers));
   memset(&test_pebble, 0, sizeof(test_pebble));
   test_pebble.connected = true;
-  memset(&outbox, 0, sizeof(outbox));
+  outbox.count = 0;
+  app_message_context = NULL;
+}
+
+DictionaryIterator* test_outbox(
+    void) {
+  return &outbox;
 }
 
 unsigned test_active_timers() {
@@ -105,7 +113,6 @@ AppTimer* app_timer_register(
     if (!timers[i].active) {
       timers[i] = (AppTimer){true, delay, callback, data};
       test_note("timer register: delay=%u ms", delay);
-      ++test_pebble.registrations;
       return &timers[i];
     }
   }
@@ -115,7 +122,8 @@ AppTimer* app_timer_register(
 
 void app_timer_cancel(
     AppTimer* timer) {
-  assert(timer && timer->active);
+  assert(timer);
+  if (!timer->active) return;  // Pebble ignores cancellation of an elapsed timer.
   timer->active = false;
   test_note("timer cancel: delay=%u ms", timer->delay);
   ++test_pebble.cancellations;
@@ -130,15 +138,53 @@ uint32_t test_dict_calc_buffer_size(
   return size;
 }
 
+static DictionaryResult write_outbox_tuple(
+    DictionaryIterator* iter,
+    uint32_t key,
+    TupleType type,
+    const void* value,
+    uint16_t size) {
+  assert(iter == &outbox);
+  ++test_pebble.writes;
+  if (key == test_pebble.rejected_outbox_key) return DICT_NOT_ENOUGH_STORAGE;
+  Tuple* tuple = add_tuple(iter, &outbox_tuples[iter->count], key);
+  tuple->type = type;
+  tuple->length = size;
+  memcpy(tuple->value, value, size);
+  return DICT_OK;
+}
+
 DictionaryResult dict_write_uint8(
     DictionaryIterator* iter,
     uint32_t key,
     uint8_t value) {
-  assert(iter == &outbox);
-  ++test_pebble.writes;
-  test_pebble.written_key = key;
-  test_pebble.written_value = value;
-  return test_pebble.write_result;
+  return write_outbox_tuple(iter, key, TUPLE_UINT, &value, sizeof(value));
+}
+
+DictionaryResult dict_write_int8(
+    DictionaryIterator* iter,
+    uint32_t key,
+    int8_t value) {
+  return write_outbox_tuple(iter, key, TUPLE_INT, &value, sizeof(value));
+}
+
+DictionaryResult dict_write_uint32(
+    DictionaryIterator* iter,
+    uint32_t key,
+    uint32_t value) {
+  return write_outbox_tuple(iter, key, TUPLE_UINT, &value, sizeof(value));
+}
+
+void* app_message_set_context(
+    void* context) {
+  void* previous_context = app_message_context;
+  app_message_context = context;
+  return previous_context;
+}
+
+void* app_message_get_context(
+    void) {
+  return app_message_context;
 }
 
 AppMessageResult app_message_open(
@@ -153,7 +199,11 @@ AppMessageResult app_message_open(
 AppMessageResult app_message_outbox_begin(
     DictionaryIterator** iter) {
   ++test_pebble.begins;
-  *iter = test_pebble.null_outbox ? NULL : &outbox;
+  *iter = NULL;
+  if (test_pebble.begin_result == APP_MSG_OK && !test_pebble.null_outbox) {
+    outbox.count = 0;
+    *iter = &outbox;
+  }
   return test_pebble.begin_result;
 }
 
@@ -171,8 +221,10 @@ static struct {
   size_t size;
 } storage[5];
 
+unsigned test_storage_read_calls;
 unsigned test_storage_write_calls;
 unsigned test_storage_delete_calls;
+int test_storage_next_read_result;
 int test_storage_read_result;
 int test_storage_write_result;
 
@@ -184,7 +236,8 @@ const uint8_t* test_storage_bytes(
 
 void test_storage_reset() {
   memset(storage, 0, sizeof(storage));
-  test_storage_write_calls = test_storage_delete_calls = 0;
+  test_storage_read_calls = test_storage_write_calls = test_storage_delete_calls = 0;
+  test_storage_next_read_result = NORMAL_IO;
   test_storage_read_result = test_storage_write_result = NORMAL_IO;
 }
 
@@ -213,13 +266,16 @@ int persist_read_data(
     uint32_t key,
     void* buffer,
     size_t buffer_size) {
-  if (test_storage_read_result == -1 || !persist_exists(key)) {
+  ++test_storage_read_calls;
+  int result = test_storage_next_read_result != NORMAL_IO ? test_storage_next_read_result
+                                                          : test_storage_read_result;
+  test_storage_next_read_result = NORMAL_IO;
+  if (result == -1 || !persist_exists(key)) {
     return -1;
   }
   size_t size = storage[key].size;
   if (size > buffer_size) size = buffer_size;
-  if (test_storage_read_result >= 0 && size > (size_t)test_storage_read_result)
-    size = (size_t)test_storage_read_result;
+  if (result >= 0 && size > (size_t)result) size = (size_t)result;
   memcpy(buffer, storage[key].data, size);
   return (int)size;
 }

@@ -8,20 +8,21 @@
 #define STYLIST_INVALID_FONT_RESOURCE_ID 0
 
 static const uint32_t c_custom_fonts[WATCHFACE_FONT_ROLE_COUNT] = {
-#if IS_LARGE_DISPLAY
 #ifdef PBL_PLATFORM_EMERY
     RESOURCE_ID_FONT_TIME_64,
-#else
+    RESOURCE_ID_FONT_TEXT_18,
+    RESOURCE_ID_FONT_TEXT_18,
+    RESOURCE_ID_FONT_TEXT_18,
+#elif PBL_PLATFORM_GABBRO
     RESOURCE_ID_FONT_TIME_72,
-#endif
     RESOURCE_ID_FONT_TEXT_20,
     RESOURCE_ID_FONT_TEXT_20,
     RESOURCE_ID_FONT_TEXT_20,
 #else
-    RESOURCE_ID_FONT_TIME_48,
-    RESOURCE_ID_FONT_TEXT_15,
-    RESOURCE_ID_FONT_TEXT_15,
-    RESOURCE_ID_FONT_TEXT_15,
+    RESOURCE_ID_FONT_TIME_44,
+    RESOURCE_ID_FONT_TEXT_14,
+    RESOURCE_ID_FONT_TEXT_14,
+    RESOURCE_ID_FONT_TEXT_14,
 #endif
 };
 
@@ -170,7 +171,7 @@ static const ColorPalette oxford_palette = {
     .background = GColorOxfordBlue,
     .time_text = GColorCeleste,
     .date_text = GColorCeleste,
-    .primary_text = GColorWhite,
+    .primary_text = GColorCeleste,
     .outofrange_text = GColorLightGray,
 };
 
@@ -179,7 +180,7 @@ static const ColorPalette celeste_palette = {
     .background = GColorCeleste,
     .time_text = GColorOxfordBlue,
     .date_text = GColorOxfordBlue,
-    .primary_text = GColorBlack,
+    .primary_text = GColorOxfordBlue,
     .outofrange_text = GColorDarkGray,
 };
 #endif

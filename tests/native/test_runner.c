@@ -56,7 +56,9 @@ void test_app_log(
   (void)level;
   va_list args;
   va_start(args, format);
-  append(format, args);
+  fputs("APP_LOG: ", stderr);
+  vfprintf(stderr, format, args);
+  fputc('\n', stderr);
   va_end(args);
 }
 
@@ -77,7 +79,7 @@ static void trace(
       return;
     }
     if (context[0]) fprintf(stderr, "Context: %s\n", context);
-    if (used) fprintf(stderr, "Captured calls and application logs:\n%s", messages);
+    if (used) fprintf(stderr, "Captured calls:\n%s", messages);
     if (truncated) fprintf(stderr, "[captured log truncated at %zu bytes]\n", sizeof(messages) - 1);
     fprintf(stderr, "Rerun: npm run test:native -- --suite ");
     // Clar renders underscores in suite names as double colons. Restore the filename.

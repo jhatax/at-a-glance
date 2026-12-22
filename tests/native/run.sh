@@ -167,6 +167,9 @@ for suite in $selected_suites; do
     parser)
       printf '%s\n' src/c/ataglance_message_parser.c
       ;;
+    renderer)
+      # The suite includes the renderer with isolated SDK symbols.
+      ;;
     runtime)
       printf '%s\n' src/modules/watchface_runtime_boundary.c src/modules/settings.c \
         src/modules/layout_stylist.c

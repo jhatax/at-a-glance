@@ -18,7 +18,7 @@
     "test:harness": "PYTHONPATH=tools/harness_py uv run --python 3.13 python -m unittest discover -s tools/harness_py/unittests -p 'test_*.py'",
     "test:native": "tests/native/run.sh",
     "typecheck:pkjs": "tsc -p tsconfig.pkjs.json",
-    "test:js": "npm run typecheck:pkjs && node --test tests/js/*.test.js",
+    "test:js": "npm run typecheck:pkjs && node --test --test-reporter=spec tests/js/*.test.js",
     "test:smoke": "aag-build-qa.sh --exec visual-refresh --force",
     "check": "npm run format && npm run docs:check &&  npm test",
     "compile": "uv run --python 3.13 python -m compileall tools/"
@@ -76,7 +76,7 @@
       "BATTERY_ORIENTATION": 10011,
       "LIGHT_THEME": 10012,
       "DARK_THEME": 10013,
-      "THEME_SCHEDULE": 10014
+      "THEME_MIXED": 10014
     },
     "resources": {
       "media": [
@@ -96,14 +96,22 @@
             "basalt",
             "diorite"
           ],
-          "name": "FONT_TEXT_15",
+          "name": "FONT_TEXT_14",
           "type": "font"
         },
         {
           "characterRegex": "[a-z A-ZÀ-ÿ0-9·°,'._-]",
           "file": "fonts/Cabin-SemiCondensed-Medium.ttf",
           "targetPlatforms": [
-            "emery",
+            "emery"
+          ],
+          "name": "FONT_TEXT_18",
+          "type": "font"
+        },
+        {
+          "characterRegex": "[a-z A-ZÀ-ÿ0-9·°,'._-]",
+          "file": "fonts/Cabin-Medium.ttf",
+          "targetPlatforms": [
             "gabbro"
           ],
           "name": "FONT_TEXT_20",
@@ -111,7 +119,7 @@
         },
         {
           "characterRegex": "[0-9:]",
-          "file": "fonts/Cabin-Medium.ttf",
+          "file": "fonts/Cabin-SemiCondensed-Medium.ttf",
           "targetPlatforms": [
             "aplite",
             "chalk",
@@ -119,12 +127,12 @@
             "basalt",
             "diorite"
           ],
-          "name": "FONT_TIME_48",
+          "name": "FONT_TIME_44",
           "type": "font"
         },
         {
           "characterRegex": "[0-9:]",
-          "file": "fonts/Cabin-Medium.ttf",
+          "file": "fonts/Cabin-SemiCondensed-Medium.ttf",
           "targetPlatforms": [
             "emery"
           ],

@@ -30,24 +30,26 @@ typedef struct {
   AppMessageResult open_result;
   AppMessageResult begin_result;
   AppMessageResult send_result;
-  DictionaryResult write_result;
+  uint32_t rejected_outbox_key;
   bool connected;
   bool null_outbox;
-  unsigned opens, begins, sends, writes, cancellations, registrations;
-  uint32_t inbox_size, outbox_size, written_key;
-  uint8_t written_value;
+  unsigned opens, begins, sends, writes, cancellations;
+  uint32_t inbox_size, outbox_size;
 } TestPebble;
 
 extern TestPebble test_pebble;
 void test_pebble_reset(void);
+DictionaryIterator* test_outbox(void);
 unsigned test_active_timers(void);
 uint32_t test_next_timer_delay(void);
 void test_fire_timer(void);
 
 // Storage controls and observations.
 enum { NORMAL_IO = -2 };
+extern unsigned test_storage_read_calls;
 extern unsigned test_storage_write_calls;
 extern unsigned test_storage_delete_calls;
+extern int test_storage_next_read_result;
 extern int test_storage_read_result;
 extern int test_storage_write_result;
 void test_storage_reset(void);

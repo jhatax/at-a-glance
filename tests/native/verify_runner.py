@@ -56,7 +56,6 @@ def main():
     expected = {"emery-health", "chalk-health", "aplite-no-health", "flint-health"}
     assert {path.parent.name for path in builds.glob("*/native_tests")} == expected
     assert "settings::defaults: ok" in output and "requires PBL_HEALTH" in output
-    assert "comms::open_retries: ok\ncomms::reinitialize_cancels_timer: ok" in output
     assert "Native C: running settings / emery / health" in output
     assert "Loaded " not in output and "Started (test status codes:" not in output
     expected_rows = []
@@ -137,26 +136,25 @@ void test_new_suite__failure(void) { cl_fail("underscore replay probe"); }
     comms.write_text(
       '#include <stdlib.h>\n' + original + '''
 static void runner_check_cleanup(void) {
-  if (test_active_timers() || retry_timer) _Exit(87);
+  if (test_active_timers()) _Exit(87);
   puts("cleanup verified after failure");
 }
 void test_comms__runner_cleanup_probe(void) {
   cl_assert_equal_i(0, atexit(runner_check_cleanup));
   test_pebble_reset();
   test_pebble.open_result = APP_MSG_BUSY;
-  initialize_inbox_outbox(&retry_timer);
+  initialize_inbox_outbox();
   test_context("deliberate failure with a pending timer");
   cl_fail("runner cleanup probe");
 }
 void test_comms__runner_after_cleanup_probe(void) {
   cl_assert_equal_i(0, test_active_timers());
-  cl_assert_equal_p(NULL, retry_timer);
 }
 '''
     )
     failed = run(root, *focus, succeeds=False)
     assert "runner cleanup probe" in failed and "deliberate failure with a pending timer" in failed
-    assert "timer register: delay=2000 ms" in failed
+    assert "timer register: delay=1000 ms" in failed
     assert "cleanup verified after failure" in failed
     assert "runner_cleanup_probe: fail (process status 1)" in failed
     assert "comms::runner_after_cleanup_probe: ok" in failed, failed
@@ -234,7 +232,7 @@ void test_layout__runner_rectangle_probe(void) {
   int violations = 0;
   for (int vertical = 0; vertical <= 1; ++vertical) {
     WatchfaceSurface surface;
-    cl_assert(layout_watchface_prepare(PBL_DISPLAY_WIDTH, PBL_DISPLAY_HEIGHT, vertical, &surface));
+    cl_assert(layout_watchface_prepare(&surface, vertical));
     surface.time.frame.origin.x = -3;
     surface.location.frame.origin.x = PBL_DISPLAY_WIDTH - 1;
     surface.location.frame.size.w = 4;

@@ -2,9 +2,12 @@
 
 // The ID / key that specifies where settings are persisted in storage
 // Need to be declared in ascending-order
+// Pebble makes no guarantees about persistence, so we make a best effort
+// to build settings from the WF and Clay.
 enum {
   SETTINGS_OG = 2,
   SETTINGS_1_8,
+  SETTINGS_PREV = SETTINGS_1_8,
   SETTINGS_CURR,
 };
 
@@ -85,7 +88,7 @@ static bool read_og_key(
 
   // Get the original settings shape:
   // + time_format, hr_sample_minutes, weather_update_minutes
-  struct LegacySettings {
+  struct Settings_OG {
     uint8_t temp_unit;
     uint8_t time_format;
     SupportedTheme theme;
@@ -96,22 +99,11 @@ static bool read_og_key(
 #endif
     uint8_t battery_orientation;
   };
-  struct LegacySettings legacy = {0};
-  const uint16_t to_read = sizeof(legacy);
-  int32_t bytes_read = persist_read_data(key, &legacy, to_read);
-  if (bytes_read != to_read) {
-    APP_LOG(
-        APP_LOG_LEVEL_WARNING,
-        "Persisted settings read failed: result=%d expected=%d",
-        bytes_read,
-        to_read);
-    if (bytes_read > 0) {
-      // Indicates an incomplete write in the earlier step
-      persist_delete(key);
-    }
-    return false;
-  } else {
-    size_t cached = (size_t)legacy.theme;
+  struct Settings_OG legacy = {0};
+  const size_t to_read = sizeof(legacy);
+
+  if ((to_read == persist_get_size(key)) && (to_read == persist_read_data(key, &legacy, to_read))) {
+    const size_t cached = (size_t)legacy.theme;
     *settings = (WatchfaceSettings){
         .theme = HELPER_IF_ELSE(
             (cached < c_legacy_themes_count),
@@ -124,6 +116,7 @@ static bool read_og_key(
     };
     return true;
   }
+  return false;
 }
 
 static bool read_18_key(
@@ -135,7 +128,7 @@ static bool read_18_key(
 
   // Get the 1_8 settings shape:
   // + hr_sample_minutes, weather_update_minutes
-  struct LegacySettings {
+  struct Settings_1_8 {
     uint8_t temp_unit;
     SupportedTheme theme;
     uint8_t weather_update_minutes;
@@ -145,22 +138,11 @@ static bool read_18_key(
 #endif
     uint8_t battery_orientation;
   };
-  struct LegacySettings legacy = {0};
-  const uint16_t to_read = sizeof(legacy);
-  int32_t bytes_read = persist_read_data(key, &legacy, to_read);
-  if (bytes_read != to_read) {
-    APP_LOG(
-        APP_LOG_LEVEL_WARNING,
-        "Persisted settings read failed: result=%d expected=%d",
-        bytes_read,
-        to_read);
-    if (bytes_read > 0) {
-      // Indicates an incomplete write in the earlier step
-      persist_delete(key);
-    }
-    return false;
-  } else {
-    size_t cached = (size_t)legacy.theme;
+  struct Settings_1_8 legacy = {0};
+  const size_t to_read = sizeof(legacy);
+
+  if ((to_read == persist_get_size(key)) && (to_read == persist_read_data(key, &legacy, to_read))) {
+    const size_t cached = (size_t)legacy.theme;
     *settings = (WatchfaceSettings){
         .theme = HELPER_IF_ELSE(
             (cached < c_legacy_themes_count),
@@ -173,30 +155,30 @@ static bool read_18_key(
     };
     return true;
   }
+  return false;
 }
 
-static bool read_legacy_key(
-    const uint8_t key,
+static bool read_legacy_keys(
     WatchfaceSettings* settings) {
   if (!settings) return false;
 
-  switch (key) {
-    case SETTINGS_1_8:
-      return read_18_key(settings);
-    case SETTINGS_OG:
-      return read_og_key(settings);
-    default:
-      return false;
-  }
-}
-
-static void delete_keys_descending_order(
-    uint8_t key_start) {
-  for (uint8_t key = key_start; key >= SETTINGS_OG; --key) {
-    if (persist_exists(key)) {
-      persist_delete(key);
+  for (int key = SETTINGS_PREV; key >= SETTINGS_OG; --key) {
+    switch (key) {
+      case SETTINGS_1_8:
+        if (read_18_key(settings))
+          return true;
+        else
+          continue;
+      case SETTINGS_OG:
+        if (read_og_key(settings))
+          return true;
+        else
+          continue;
+      default:
+        break;
     }
   }
+  return false;
 }
 
 // This "API" block is called by other modules or main
@@ -249,6 +231,22 @@ bool settings_set_steps_goal(
 }
 #endif
 
+/*
+ * Settings load state after sanitization and any requested write.
+ * `write result` is true when the full key 4 record was written.
+ * `try_legacy_cleanup` permits a best-effort delete of any remaining legacy keys.
+ *
+ * | Case                  | defaults | persist | clean | Outcome |
+ * | --------------------- | -------- | ------- | ----- | ------- |
+ * | A. No saved record    | true     | false   | false | Defaults in-memory |
+ * | B. #4 read & valid    | false    | false   | true  | Load; cleanup |
+ * | C. #4 read, sanitized | false    | true    | true  | Sanitzed; persist; cleanup |
+ * | D. #4 read-err        | true     | false   | false | Defaults; no deletions |
+ * | E. #4 key-err & #old  | false    | true    | (#4-save) => true | del #4; save newest; clean |
+ * | F. #4 key-err & solo  | true     | false   | false | del #4; defaults in-memory. |
+ * | G. #old, no #4        | false    | true    | (#4-save) => true | save newest; clean |
+ * | H. CLEAN SLATE.       | true     | false   | false | Use defaults |
+ */
 void settings_load(
     WatchfaceSettings* settings) {
   if (!settings) {
@@ -257,10 +255,13 @@ void settings_load(
 
   int32_t to_read = 0;
   uint8_t key = SETTINGS_CURR;
-  int32_t bytes_read = 0;
-  bool should_persist = false;
-  bool reset = false;
 
+  // Start with defaults in memory and no storage changes requested.
+  bool apply_defaults = true;
+  bool to_persist = false;
+  bool try_legacy_cleanup = false;
+
+  // Find a key that exists
   for (; key >= SETTINGS_OG; --key) {
     if (persist_exists(key)) {
       to_read = persist_get_size(key);
@@ -271,64 +272,89 @@ void settings_load(
     }
   }
 
-  // Some data exists to be read
+  // Some data exists to be read -> otherwise no change to state
   if (to_read > 0) {
-    if (key == SETTINGS_CURR) {
-      if (to_read == sizeof(PersistedSettings)) {
-        PersistedSettings saved = {0};
-        bytes_read = persist_read_data(key, &saved, to_read);
-        if (bytes_read != to_read) {
-          APP_LOG(
-              APP_LOG_LEVEL_WARNING,
-              "Persisted settings read failed: result=%d expected=%d",
-              bytes_read,
-              to_read);
-          // The write number of bytes exist to be read; there was just a read-error
-          // It has been logged; start the watch with reset / sanitized settings this time
-          // Don't persist anything because settings might be good.
-          reset = true;
-        } else {
-          settings->battery_orientation = saved.battery_orientation;
-          settings->theme = saved.theme;
+    // A wrong-sized key 4 can redirect the loop to the legacy lookup once.
+    do {
+      // Last statement of do has to be a break to end the loop;
+      switch (key) {
+        case SETTINGS_CURR:
+          if (to_read == sizeof(PersistedSettings)) {
+            PersistedSettings saved = {0};
+            // A short read or error leaves the initial flags in place.
+            if (to_read == persist_read_data(key, &saved, to_read)) {
+              // The RIGHT number of bytes were read
+              settings->battery_orientation = saved.battery_orientation;
+              settings->theme = saved.theme;
 #ifdef PBL_HEALTH
-          settings->steps_goal = saved.steps_goal;
+              settings->steps_goal = saved.steps_goal;
 #endif
-        }
-      } else {
-        // Wrong size of the current settings object to read
-        // Therefore, settings should be deleted and persisted anew
-        persist_delete(key);
-        reset = should_persist = true;
+              apply_defaults = false;
+              try_legacy_cleanup = true;
+            }
+            break;
+          } else {
+            // Wrong size of the current settings object was persisted.
+            // There should be a state change now:
+            // 1. settings should be deleted:
+            persist_delete(key);
+
+            // state variables are the same as their default values
+            // 2. Check if there are any legacy keys to read
+            // -> Handler will set state appropriately
+            --key;
+            continue;
+          }
+        case SETTINGS_1_8:
+        case SETTINGS_OG:
+          // change state *only* if a legacy key was read
+          // Defaults: NO, Persist: YES
+          if (read_legacy_keys(settings)) {
+            to_persist = true;
+            apply_defaults = false;
+          }
+          break;
+        default:
+          // Reset to initialization values
+          apply_defaults = true;
+          to_persist = false;
+          break;
       }
-    } else {
-      // There is a legacy key for which a size was read
-      if (read_legacy_key(key, settings)) {
-        should_persist = true;
-      } else {
-        // Couldn't read the legacy key either, reset settings
-        reset = true;
+      break;
+    } while (true);
+  }
+  // Flow:
+  // CHANGE STATE variables IFFf the result of an operation warrants state change.
+  // DO NOT assign the return value of an operation to a STATE variable.
+  // 1. Check if defaults need to be applied.
+  // 2. Sanitize `loaded` settings
+  // 3. Persist if needed
+  // 4. Cleanup legacy is needed
+
+  // 1.
+  if (apply_defaults) settings_apply_defaults(settings);
+
+  // 2.
+  if (settings_sanitize(settings)) to_persist = true;
+
+  // Attempt a requested write even when a full read already permits cleanup.
+  try_legacy_cleanup |= (to_persist && settings_save(settings));
+
+  // 4.
+  if (try_legacy_cleanup) {
+    // Delete all legacy keys
+    for (uint8_t key = SETTINGS_PREV; key >= SETTINGS_OG; --key) {
+      if (persist_exists(key)) {
+        persist_delete(key);
       }
     }
-  } else {
-    // Nothing has been persisted as no text exists to be read
-    reset = true;
-  }
-
-  if (reset) settings_apply_defaults(settings);
-  if (settings_sanitize(settings)) should_persist = true;
-  bool did_persist = false;
-  if (should_persist) {
-    did_persist = settings_save(settings);
-  }
-  if (SETTINGS_CURR == key || did_persist) {
-    // Delete all legacy keys
-    delete_keys_descending_order(SETTINGS_1_8);
   }
 }
 
-// It is critical that you are deliberately frugal with writing to persisted storage
+// It is critical that you are deliberately frugal with writing to persisted storage.
 // This is on the watchface and Pebble has specific documentation about persistent writes.
 // Pebble provides no guarantee that identical data is internally deduplicated.
+// Pebble provides no guarantee that data will be read back or written as requested.
 bool settings_save(
     const WatchfaceSettings* settings) {
   if (!settings) {

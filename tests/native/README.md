@@ -43,7 +43,7 @@ npm run test:native -- --matrix full
 
 ## Debug a failure
 
-Start with the printed replay command. An assertion failure identifies the case, source line, and assertion. Fatal failures also show the current input context and captured logs. Capture is limited to 4,095 bytes and marks truncation. The runner continues with remaining cases after a failure or crash.
+The runner prints `APP_LOG` messages with each case's result, including passing cases. Start debugging a failure with the printed replay command. An assertion failure identifies the case, source line, and assertion. Fatal failures also show the current input context and captured mock calls. Mock call capture is limited to 4,095 bytes and marks truncation. The runner continues with remaining cases after a failure or crash.
 
 Use `--sanitize` or `NATIVE_SANITIZE=1` to test for memory errors and undefined behavior. The flag works with a focused case or either matrix.
 

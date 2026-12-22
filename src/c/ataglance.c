@@ -39,9 +39,6 @@ static WatchfaceSettings s_settings = {0};
 static bool s_health_events_subscribed = false;
 #endif
 
-// Timers for synchronization with PKJS
-static AppTimer* s_retry_timer = NULL;
-
 // Lifecycle
 static void init();
 static void deinit();
@@ -126,13 +123,12 @@ static void subscribe_to_services() {
 }
 
 static void initialize_mailboxes() {
-  s_retry_timer = NULL;
   app_message_set_context(&s_settings);
   app_message_register_inbox_received(inbox_received_handler);
   app_message_register_inbox_dropped(inbox_dropped_callback);
   app_message_register_outbox_failed(outbox_failed_callback);
   app_message_register_outbox_sent(outbox_sent_callback);
-  initialize_inbox_outbox(&s_retry_timer);
+  initialize_inbox_outbox();
 }
 
 static void main_window_load(
@@ -177,11 +173,6 @@ static void main_window_unload(
     s_health_events_subscribed = false;
   }
 #endif
-  // Cancel timers for refresh and retry
-  if (s_retry_timer) {
-    app_timer_cancel(s_retry_timer);
-  }
-  s_retry_timer = NULL;
   watchface_destroy();
 }
 
