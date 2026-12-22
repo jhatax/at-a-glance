@@ -2,9 +2,10 @@
 set -e
 
 # Read staged versions and formatter configuration from a private checkout.
-staged_paths=$(git diff --cached --name-only --diff-filter=ACMR -z)
+staged_paths=$(git diff --cached --name-only -z)
 [[ -n "$staged_paths" ]] || exit 0
 
+repo_git_dir=$(git rev-parse --absolute-git-dir)
 staged_tree=$(git write-tree)
 scratch_dir=$(mktemp -d)
 trap 'rm -rf -- "$scratch_dir"' EXIT
@@ -31,29 +32,37 @@ js_files=(${(M)staged_files:#*.(js|jsx|ts|tsx|json|css|scss|yaml|yml)})
 py_files=(${py_files:#tests/native/vendor/*})
 c_files=(${c_files:#tests/native/vendor/*})
 
-# Format only the private copies.
-if (( ${#sh_files} )); then
-  shfmt -i 2 -sr -ci -w "$snapshot/"${^sh_files[@]}
+# Reuse the installed npm tools while keeping source and configuration in the snapshot.
+if [[ -d node_modules && ! -e "$snapshot/node_modules" && ! -L "$snapshot/node_modules" ]]; then
+  ln -s "$PWD/node_modules" "$snapshot/node_modules"
 fi
 
-if (( ${#py_files} )); then
-  uv run --locked yang --style="$snapshot/.style.yapf" -i "$snapshot/"${^py_files[@]}
-fi
+# Format and validate the same copy before applying any changes to the real index.
+(
+  cd "$snapshot"
+  export GIT_DIR="$repo_git_dir" GIT_WORK_TREE="$snapshot" GIT_INDEX_FILE="$snapshot_index"
 
-if (( ${#c_files} )); then
-  clang-format -i "$snapshot/"${^c_files[@]}
-fi
+  if (( ${#sh_files} )); then
+    shfmt -i 2 -sr -ci -w "$snapshot/"${^sh_files[@]}
+  fi
 
-if (( ${#js_files} )); then
-  npx --no-install prettier --write "$snapshot/"${^js_files[@]}
-fi
-# Enforce the repository Markdown prose rule.
-npm run docs:check
+  if (( ${#py_files} )); then
+    uv run --locked yang --style=.style.yapf -i "$snapshot/"${^py_files[@]}
+  fi
 
-# Run deterministic harness tests before allowing the commit.
-npm run test:harness
-npm run test:native -- --matrix commit
-npm run test:js
+  if (( ${#c_files} )); then
+    clang-format --style="file:$snapshot/.clang-format" -i "$snapshot/"${^c_files[@]}
+  fi
+
+  if (( ${#js_files} )); then
+    npx --no-install prettier --write "$snapshot/"${^js_files[@]}
+  fi
+
+  npm run docs:check
+  npm run test:harness
+  npm run test:native -- --matrix commit
+  npm run test:js
+)
 
 # Apply only the formatting changes to the real index.
 formatted_files=("${sh_files[@]}" "${py_files[@]}" "${c_files[@]}" "${js_files[@]}")
