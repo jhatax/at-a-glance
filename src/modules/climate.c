@@ -123,6 +123,12 @@ static void climate_icon_update_proc(
       &s_climate_palette);
 }
 
+static inline bool use_wallclock_is_day() {
+  const time_t now = time(NULL);
+  const int hour = localtime(&now)->tm_hour;
+  return (hour >= 7 && hour < 19);
+}
+
 // APIs called by other components of the watchface
 bool climate_module_create(
     Layer* root,
@@ -154,6 +160,8 @@ bool climate_module_create(
     }
   }
 
+  s_is_day = use_wallclock_is_day();
+
   return true;
 }
 
@@ -178,8 +186,7 @@ void climate_module_destroy() {
 
 void climate_module_update_climate(
     const ClimateUpdate* update) {
-  if (update == NULL) {
-    APP_LOG(APP_LOG_LEVEL_WARNING, "Null weather data");
+  if (!update) {
     return;
   }
 
@@ -188,14 +195,7 @@ void climate_module_update_climate(
   int is_day = update->is_day;
   if (update->complete && TEMPERATURE_IS_VALID(celsius_tenths) &&
       CLIMATE_CONDITION_IS_VALID(weather_condition)) {
-    if (!(0 == is_day || 1 == is_day)) {
-      // Calculate is_day using wallclock time
-      const time_t now = time(NULL);
-      const int hour = localtime(&now)->tm_hour;
-      s_is_day = (hour >= 7 && hour < 19);
-    } else {
-      s_is_day = (is_day == 1);
-    }
+    s_is_day = HELPER_VALUE_IN_RANGE(is_day, 0, 1) ? (1 == is_day) : use_wallclock_is_day();
     s_temp_celsius_tenths = celsius_tenths;
     s_weather_condition = weather_condition;
   } else {

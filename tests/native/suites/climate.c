@@ -247,7 +247,10 @@ static void show_night_reading(
       .parsed = fields,
       .temperature_celsius_tenths = 265,
       .weather_condition = 0,
-      .is_day = 0};
+      .is_day = 1};
+  apply_climate_case_event(settings, &reading);
+
+  reading.is_day = 0;
   apply_climate_case_event(settings, &reading);
   cl_assert(!climate_module_get_is_day());
   cl_assert_equal_s("80°F", temperature_layers[0].text);
@@ -420,12 +423,6 @@ void test_climate__bluetooth_repaint_does_not_replay_disconnect(
   test_pebble.connected = true;
   WFElementUpdateFlag connection = {.raw = WF_SLOT_BIT(SLOT_BLUETOOTH)};
   const WFElementUpdateFlag repaint = {.raw = WF_SLOT_BIT(SLOT_REPAINT)};
-  WF_CLEAR(s_created, SLOT_LOCATION);
-  render_watchface_updates(connection, &data);
-  cl_assert(bt_layer.hidden);
-  cl_assert_equal_i(0, disconnect_pulses);
-
-  WF_SET(s_created, SLOT_LOCATION);
   render_watchface_updates(connection, &data);
   cl_assert(!bt_layer.hidden);
   cl_assert(bt_layer.dirty);

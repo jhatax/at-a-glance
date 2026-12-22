@@ -113,18 +113,10 @@ bool watchface_create(
       success = false;
     }
   }
-  if (success) {
-    SupportedTheme theme = s_wf_settings->theme;
-    // Load & Apply Theme -> at startup, if the user has chosen a scheduled theme switch,
-    // we do not have data to conclude whether it is night or day. Therefore,
-    // I'm making a product decision to start with the light theme for maximum readability
-    // until we get the first weather packet which will establish day or night.
-    // Once we have data, we will honor the user's preference and select the right theme.
-    // If this decision changes, update is_day's default / init value in `climate.c`.
-    theme = is_theme_mixed(theme) ? (theme & LIGHT_THEME_MASK) : theme;
-    watchface_load_and_apply_palette(theme);
 
+  if (success) {
     // Load & Apply Fonts (one-time activity for every launch)
+    // Only fonts are needed on launch
     watchface_load_and_apply_fonts();
 
     if (date_module_create(
@@ -163,40 +155,45 @@ bool watchface_create(
     if (watchface_chrome_create_horiz_rule(root, &s_surface.horiz_rule)) {
       WF_SET(s_created, SLOT_HORIZ_RULE);
     }
+
+    success = (MUST_HAVE_SLOTS == (s_created.raw & MUST_HAVE_SLOTS));
   }
 
-  if (!success) {
-    return false;
-  }
-  if (!(MUST_HAVE_SLOTS == (s_created.raw & MUST_HAVE_SLOTS))) {
-    APP_LOG(APP_LOG_LEVEL_ERROR, "Watchface must-initialize controls failed");
-    return false;
-  }
-
-  if (watchface_chrome_create_bt(root, &s_surface.bt_icon)) {
-    WF_SET(s_created, SLOT_BLUETOOTH);
-  }
+  if (success) {
+    if (watchface_chrome_create_bt(root, &s_surface.bt_icon)) {
+      WF_SET(s_created, SLOT_BLUETOOTH);
+    }
 #ifdef PBL_HEALTH
-  if (bpm_module_create(
-          root,
-          &s_surface.bpm.text,
-          &s_surface.bpm.icon,
-          s_surface.style.fontbook.display_fonts[s_surface.bpm.text.font_role])) {
-    WF_SET(s_created, SLOT_BPM);
-  }
+    if (bpm_module_create(
+            root,
+            &s_surface.bpm.text,
+            &s_surface.bpm.icon,
+            s_surface.style.fontbook.display_fonts[s_surface.bpm.text.font_role])) {
+      WF_SET(s_created, SLOT_BPM);
+    }
 
-  if (steps_module_create(
-          root,
-          &s_surface.steps.text,
-          &s_surface.steps.icon,
-          &s_surface.steps.progress,
-          s_surface.style.fontbook.display_fonts[s_surface.steps.text.font_role])) {
-    WF_SET(s_created, SLOT_STEPS);
-  }
+    if (steps_module_create(
+            root,
+            &s_surface.steps.text,
+            &s_surface.steps.icon,
+            &s_surface.steps.progress,
+            s_surface.style.fontbook.display_fonts[s_surface.steps.text.font_role])) {
+      WF_SET(s_created, SLOT_STEPS);
+    }
 #endif
 
-  watchface_refresh(s_created, s_created, &s_surface, s_wf_settings);
-  return true;
+    // Determine the theme
+    SupportedTheme theme = s_wf_settings->theme;
+    theme = is_theme_mixed(theme) ? climate_module_get_is_day() ? (theme & LIGHT_THEME_MASK)
+                                                                : (theme & DARK_THEME_MASK)
+                                  : theme;
+    // Load the theme and palette right before the watchface is refreshed
+    watchface_load_and_apply_palette(theme);
+
+    watchface_refresh(s_created, s_created, &s_surface, s_wf_settings);
+  }
+
+  return success;
 }
 
 void watchface_destroy() {
@@ -250,7 +247,7 @@ static void watchface_maybe_relayout(
 void watchface_dispatch(
     WFElementUpdateFlag updates,
     const WatchfaceEventData* data) {
-  if (!(MUST_HAVE_SLOTS == (s_created.raw & MUST_HAVE_SLOTS)) || !updates.raw || !data) {
+  if (!updates.raw || !data) {
     return;
   }
 
@@ -263,8 +260,9 @@ void watchface_dispatch(
   }
 
   SupportedTheme theme = s_wf_settings->theme;
-  const bool is_day = climate_module_get_is_day();
+
   if (is_theme_mixed(theme)) {
+    const bool is_day = climate_module_get_is_day();
     if (was_day != is_day) {
       WF_SET(updates, SLOT_REPAINT);
     }
