@@ -1,6 +1,6 @@
 # User Interface
 
-This document records how _At A Glance_ implements the visual vocabulary: information placement, typography, palettes, icon sizes, glyphs, and captured screenshots. Live source defines the current implementation.
+Compare the watch face across Pebbles, pick a theme, or look up the fonts and colors each display uses.
 
 ## Adjacent
 
@@ -11,7 +11,18 @@ This document records how _At A Glance_ implements the visual vocabulary: inform
 
 ### Watch face
 
-Checked-in screenshots are under `docs/assets/screenshots/`. Tables below describe live source. The gallery compares 2.0 with captures made from the `v1.8.1` tag using the same themes and battery orientations.
+Here's the visual layout of _At A Glance_. On watches with Pebble Health, steps appear at the top and heart rate at the bottom.
+
+```text
+Steps
+Time
+Battery track or horizontal rule
+Temperature, weather icon, and date
+Location
+Heart rate
+```
+
+The gallery below compares the latest release to its predecessor using the same themes and battery positions.
 
 <table>
     <thead>
@@ -50,64 +61,70 @@ Checked-in screenshots are under `docs/assets/screenshots/`. Tables below descri
     </tbody>
 </table>
 
-[Contributing](Contributing.md) describes the glyph-development workflow. [Validation](Validation.md) defines the required evidence for visual changes.
-
 ### Settings
 
-<img src="assets/screenshots/at-a-glance-settings.png" alt="At A Glance settings page" width="320"/>
+<table>
+    <tbody>
+      <tr>
+        <td valign="top"><img src="assets/screenshots/at-a-glance-settings.png" alt="At A Glance settings page" width="240" /></td>
+        <td valign="top">
+          <ul>
+            <li>Choose a <a href="#supported-themes">fixed theme</a> or turn on <strong>Sunrise / Sunset</strong>.</li>
+            <li>Put the battery bar between the time and date or along the right edge. With the bar on the right, a horizontal rule takes its place under the clock.</li>
+            <li>On Health-capable watches, select a preset or enter a daily step goal. The progress bar shows how close you are to that goal.</li>
+            <li>See the <a href="SettingsandConfiguration.md#settings-catalog">settings catalog</a> for defaults and accepted values.</li>
+          </ul>
+        </td>
+      </tr>
+    </tbody>
+</table>
 
-- Choose a fixed theme or turn on **Sunrise / Sunset**.
-- Choose a horizontal battery bar between time and date or a vertical bar along the right margin.
-- Select a preset or enter your preferred daily steps goal. The watch face displays your progress towards the goal visually.
+## Supported Themes
 
-Read [SettingsandConfiguration](SettingsandConfiguration.md) for more information on managing settings.
+In **Settings**, choose a fixed theme or turn on **Sunrise / Sunset** to use a mixed theme. Turning on Sunrise / Sunset hides the fixed theme picker.
 
-## Current Visual Stack
+### Fixed Themes
 
-The information hierarchy remains consistent across display families. Health-capable targets add steps and heart-rate context:
+**Color watches** have **four** choices:
 
-```text
-top steps context
-dominant centered time
-battery track or horizontal rule
-temperature, weather icon, and date from left to right
-centered location
-bottom heart-rate context
-```
+1. Black on White
+2. White on Black
+3. Clear as Celeste
+4. Night in Oxford
 
-Horizontal orientation places the battery track between time and date. Vertical orientation places the battery track along the right margin and shows a horizontal rule in the central stack.
+**Monochrome watches** have **two** choices:
 
-### Typography
+1. Black on White
+2. White on Black
 
-The watch uses Cabin Medium for time. Date, metrics, and location share Cabin SemiCondensed Medium at 15 px on compact displays and 20 px on full displays. The shared font includes lowercase and accented letters. Each role keeps its system font if its custom font fails to load. The system fallback uses bold Gothic for date and regular Gothic for metrics and location.
+- Black on White is the **default** for all watches.
 
-| Role | Compact system font | Compact custom font | Full system font | Full custom font |
-| :-- | :-- | :-- | :-- | :-- |
-| Time | `FONT_KEY_BITHAM_42_MEDIUM_NUMBERS` | `RESOURCE_ID_FONT_TIME_48` | `FONT_KEY_LECO_60_NUMBERS_AM_PM` (Emery)<br>`FONT_KEY_LECO_60_BOLD_NUMBERS_AM_PM` (Gabbro) | `RESOURCE_ID_FONT_TIME_64` (Emery)<br>`RESOURCE_ID_FONT_TIME_72` (Gabbro) |
-| Date | `FONT_KEY_GOTHIC_14_BOLD` | `RESOURCE_ID_FONT_TEXT_15` | `FONT_KEY_GOTHIC_18_BOLD` | `RESOURCE_ID_FONT_TEXT_20` |
-| Metrics and location | `FONT_KEY_GOTHIC_14` | `RESOURCE_ID_FONT_TEXT_15` | `FONT_KEY_GOTHIC_18` | `RESOURCE_ID_FONT_TEXT_20` |
+### Mixed Themes
 
-The watch draws each text label in two layers offset one pixel horizontally to give the strokes more weight. The date uses a three-letter weekday, the day of the month, and an uppercase three-letter month separated by spaces, as in `Mon 14 DEC`.
+Every watch can switch between Black on White by day and White on Black by night. Color watches have three more pairs.
 
-## Supported Display Modes
+| Day              | Night           | Watches |
+| :--------------- | :-------------- | :------ |
+| Black on White   | White on Black  | All     |
+| Black on White   | Night in Oxford | Color   |
+| Clear as Celeste | White on Black  | Color   |
+| Clear as Celeste | Night in Oxford | Color   |
 
-Black on White and White on Black are available on every watch. Color watches also offer Clear as Celeste and Night in Oxford. Black on White is the default.
+**When the theme switches**
 
-With **Sunrise / Sunset** on, the watch starts in the light theme and follows the day/night state from weather updates. Color watches let you choose Black on White or Clear as Celeste for daytime and White on Black or Night in Oxford for nighttime. Monochrome watches use Black on White by day and White on Black by night.
+- At startup, the watch uses the scheduled light theme from 07:00 through 18:59 local time and the scheduled dark theme outside those hours.
+- A valid weather reading supplies the day/night value for the schedule. If that value is missing or unusable, the watch uses the same local hours as at startup.
+- When the watch clears a weather reading, it resets the weather's day/night state to day.
 
-### Display Mode Palette Characteristics
+### Intentional Visual Choices
 
-`layout_stylist.c` maps the active theme to its base palette. Battery, BPM, climate, and steps derive feature colors from it. Location, the horizontal rule, and the Bluetooth icon use the base palette.
+- Time, date, and available readings use the theme’s main text color.
+- Unavailable readings show `---` in the theme’s out-of-range text color. Weather, steps, and heart rate also show a dashed slash when their icons are visible.
+- Color watches use state colors in every theme, including Black on White and White on Black.
 
-### Realization of Shared Visual Identity
+### Consolidated Color Palettes for Supported Themes
 
-- Light and dark modes swap colors for time and date with the background color.
-- Module `normal` colors follow base primary text. Module `outofrange` colors follow base out-of-range text.
-- State colors depend on display capability and the light/dark palette. Color hardware retains colored metric-state cues even in Black on White and White on Black modes.
-
-### Consolidated Color Palettes for Display Modes
-
-**Source of truth**: Current palette code in `layout_stylist.c`, `climate.c`, `bpm.c`, `steps.c`, `battery.c`.
+The palette values come from `layout_stylist.c`, `climate.c`, `bpm.c`, `steps.c`, and `battery.c`.
 
 **Columns**
 
@@ -123,26 +140,26 @@ With **Sunrise / Sunset** on, the watch starts in the light theme and follows th
 | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
 | **PRIMARY** |  |  |  |  |  |  |
 | Background | `GColorWhite` | `GColorBlack` | `GColorWhite` | `GColorBlack` | `GColorCeleste` | `GColorOxfordBlue` |
-| Primary text | `GColorBlack` | `GColorWhite` | `GColorBlack` | `GColorWhite` | `GColorBlack` | `GColorWhite` |
+| Primary text | `GColorBlack` | `GColorWhite` | `GColorBlack` | `GColorWhite` | `GColorOxfordBlue` | `GColorCeleste` |
 | Out-of-Range text | `GColorDarkGray` | `GColorLightGray` | `GColorDarkGray` | `GColorLightGray` | `GColorDarkGray` | `GColorLightGray` |
 | Date | `GColorBlack` | `GColorWhite` | `GColorBlack` | `GColorWhite` | `GColorOxfordBlue` | `GColorCeleste` |
 | Time | `GColorBlack` | `GColorWhite` | `GColorBlack` | `GColorWhite` | `GColorOxfordBlue` | `GColorCeleste` |
 | **BATTERY** |  |  |  |  |  |  |
 | Background | `GColorWhite` | `GColorBlack` | `GColorWhite` | `GColorBlack` | `GColorCeleste` | `GColorOxfordBlue` |
 | Track | `GColorLightGray` | `GColorDarkGray` | `GColorLightGray` | `GColorDarkGray` | `GColorLightGray` | `GColorDarkGray` |
-| Normal (`>50`) | `GColorBlack` | `GColorWhite` | `GColorBlack` | `GColorWhite` | `GColorBlack` | `GColorWhite` |
+| Normal (`>50`) | `GColorBlack` | `GColorWhite` | `GColorBlack` | `GColorWhite` | `GColorOxfordBlue` | `GColorCeleste` |
 | Medium (`21-50`) | `GColorBlack` | `GColorWhite` | `GColorVividViolet` | `GColorYellow` | `GColorVividViolet` | `GColorYellow` |
 | Critical (`<=20`) | `GColorBlack` | `GColorWhite` | `GColorRed` | `GColorRed` | `GColorRed` | `GColorRed` |
 | Plugged In | `GColorBlack` | `GColorWhite` | `GColorIslamicGreen` | `GColorBrightGreen` | `GColorIslamicGreen` | `GColorBrightGreen` |
 | **STEPS** |  |  |  |  |  |  |
 | Background | `GColorWhite` | `GColorBlack` | `GColorWhite` | `GColorBlack` | `GColorCeleste` | `GColorOxfordBlue` |
-| Normal | `GColorBlack` | `GColorWhite` | `GColorBlack` | `GColorWhite` | `GColorBlack` | `GColorWhite` |
+| Normal | `GColorBlack` | `GColorWhite` | `GColorBlack` | `GColorWhite` | `GColorOxfordBlue` | `GColorCeleste` |
 | Out-of-Range | `GColorDarkGray` | `GColorLightGray` | `GColorDarkGray` | `GColorLightGray` | `GColorDarkGray` | `GColorLightGray` |
 | Approaching (`>=70%` of goal, below goal) | `GColorBlack` | `GColorWhite` | `GColorVividViolet` | `GColorYellow` | `GColorVividViolet` | `GColorYellow` |
 | Achieved (`>= goal`) | `GColorBlack` | `GColorWhite` | `GColorIslamicGreen` | `GColorBrightGreen` | `GColorIslamicGreen` | `GColorBrightGreen` |
 | **CLIMATE** |  |  |  |  |  |  |
 | Background | `GColorWhite` | `GColorBlack` | `GColorWhite` | `GColorBlack` | `GColorCeleste` | `GColorOxfordBlue` |
-| Normal | `GColorBlack` | `GColorWhite` | `GColorBlack` | `GColorWhite` | `GColorBlack` | `GColorWhite` |
+| Normal | `GColorBlack` | `GColorWhite` | `GColorBlack` | `GColorWhite` | `GColorOxfordBlue` | `GColorCeleste` |
 | Out-of-Range | `GColorDarkGray` | `GColorLightGray` | `GColorDarkGray` | `GColorLightGray` | `GColorDarkGray` | `GColorLightGray` |
 | Sun | `GColorBlack` | `GColorWhite` | `GColorWindsorTan` | `GColorChromeYellow` | `GColorWindsorTan` | `GColorChromeYellow` |
 | Cold | `GColorDarkGray` | `GColorWhite` | `GColorDarkGray` | `GColorWhite` | `GColorDarkGray` | `GColorWhite` |
@@ -151,28 +168,57 @@ With **Sunrise / Sunset** on, the watch starts in the light theme and follows th
 | Clear Fill | `GColorLightGray` | `GColorDarkGray` | `GColorLightGray` | `GColorBabyBlueEyes` | `GColorLightGray` | `GColorBabyBlueEyes` |
 | **HEART-RATE BPM** |  |  |  |  |  |  |
 | Background | `GColorWhite` | `GColorBlack` | `GColorWhite` | `GColorBlack` | `GColorCeleste` | `GColorOxfordBlue` |
-| Normal | `GColorBlack` | `GColorWhite` | `GColorBlack` | `GColorWhite` | `GColorBlack` | `GColorWhite` |
+| Normal | `GColorBlack` | `GColorWhite` | `GColorBlack` | `GColorWhite` | `GColorOxfordBlue` | `GColorCeleste` |
 | Out-of-Range | `GColorDarkGray` | `GColorLightGray` | `GColorDarkGray` | `GColorLightGray` | `GColorDarkGray` | `GColorLightGray` |
 | Elevated (`100-119`) | `GColorBlack` | `GColorWhite` | `GColorVividViolet` | `GColorYellow` | `GColorVividViolet` | `GColorYellow` |
 | Critical (`>=120`) | `GColorBlack` | `GColorWhite` | `GColorRed` | `GColorRed` | `GColorRed` | `GColorRed` |
 
+## Typography
+
+Compact watches and Emery use Cabin SemiCondensed Medium. Gabbro uses Cabin Medium. The watch draws each label twice, with the second layer one pixel to the right, to make the text easier to read. The date looks like `Mon 14 DEC`.
+
+| Font set | Time | Date | Metrics | Location |
+| :-- | :-- | :-- | :-- | :-- |
+| Compact-System | `FONT_KEY_BITHAM_42_MEDIUM_NUMBERS` | `FONT_KEY_GOTHIC_14_BOLD` | `FONT_KEY_GOTHIC_14` | `FONT_KEY_GOTHIC_14` |
+| Emery-System | `FONT_KEY_LECO_60_NUMBERS_AM_PM` | `FONT_KEY_GOTHIC_18_BOLD` | `FONT_KEY_GOTHIC_18` | `FONT_KEY_GOTHIC_18` |
+| Gabbro-System | `FONT_KEY_LECO_60_BOLD_NUMBERS_AM_PM` | `FONT_KEY_GOTHIC_18_BOLD` | `FONT_KEY_GOTHIC_18` | `FONT_KEY_GOTHIC_18` |
+| Compact-Custom | `RESOURCE_ID_FONT_TIME_44` | `RESOURCE_ID_FONT_TEXT_14` | `RESOURCE_ID_FONT_TEXT_14` | `RESOURCE_ID_FONT_TEXT_14` |
+| Emery-Custom | `RESOURCE_ID_FONT_TIME_64` | `RESOURCE_ID_FONT_TEXT_18` | `RESOURCE_ID_FONT_TEXT_18` | `RESOURCE_ID_FONT_TEXT_18` |
+| Gabbro-Custom | `RESOURCE_ID_FONT_TIME_72` | `RESOURCE_ID_FONT_TEXT_20` | `RESOURCE_ID_FONT_TEXT_20` | `RESOURCE_ID_FONT_TEXT_20` |
+
 ## Current Icon Sizes
 
-- **Compact** data icon size: `18x18`
-- **Full** data icon size: `28x28`
-- **Compact** battery bolt and Bluetooth icon size: `14x14`
-- **Full** battery bolt and Bluetooth icon size: `16x16`
+| Icon                           | Compact displays | Emery and Gabbro |
+| :----------------------------- | :--------------- | :--------------- |
+| Weather, steps, and heart rate | 18×18 px         | 28×28 px         |
+| Charging bolt and Bluetooth    | 14×14 px         | 16×16 px         |
 
 ## Watchface Chrome
 
-- Location stays centered under weather and date in a frame that spans 92% of the face width. The layout targets 19 characters on full displays and 17 on compact displays. Fit depends on the font and individual character widths. The label shows the place name in primary text color or `---` in the unavailable text color.
-- The centered horizontal rule spans 56% of the face width and is 4 px thick on both display sizes. It uses primary text color and appears when the battery track runs vertically.
+**Edge-to-edge content**
+
+- Time and location share the same edge-to-edge text width, with a left margin and an inset on the battery-bar side.
+
+**Location Text**
+
+- Location stays centered under weather and date.
+- The layout targets 19 characters on full displays and 17 on compact displays.
+- Fit depends on the font and individual character widths.
+- The place name uses the primary text color. When the name is unavailable, the label shows `---` in the out-of-range text color.
+
+**Horizontal Rule when Battery is Vertical**
+
+- The centered horizontal rule spans 56% of the face width and is 4 px thick on both display sizes.
+- It uses primary text color and appears when the battery track runs vertically.
+
+**Bluetooth Connection & Battery Charging Status**
+
 - The slashed Bluetooth icon appears when the phone disconnects and clears on reconnect. A disconnect also triggers a double pulse.
 - The Bluetooth icon and charging bolt sit at opposite ends of the central band. Their positions stay fixed when the battery track moves.
 
-## Current Glyph Realization
+## Displaying Glyphs and Icons
 
-The current glyph system uses familiar heart-and-waveform, weather, walking, battery, and power marks that read at watch scale.
+The watch face uses heart-and-waveform, weather, walking, battery, and power icons that are easy to read at watch size.
 
 ### Health Glyphs
 
@@ -193,27 +239,29 @@ The current glyph system uses familiar heart-and-waveform, weather, walking, bat
 
 ### Climate Glyphs
 
-Climate glyphs are drawn in the climate icon frame on a `28x28` reference grid. [PKJS](../src/pkjs/index.js) maps Pebble weather plugin condition names to watch codes and skips the climate update when it cannot map the condition.
+The table lists the watch’s condition-code ranges, including values QA can send directly. [PKJS](../src/pkjs/index.js) maps Pebble weather plugin condition names to watch codes and skips the climate update when it cannot map the condition.
 
-| Icon Family   | Pebble plugin                         | Fall-back OpenMeteo Engine |
-| :------------ | :------------------------------------ | :------------------------- |
-| Out-of-range  | —                                     | `<0` or `>99`              |
-| Clear         | `sun`                                 | `0-1`                      |
-| Partly cloudy | `partly_cloudy`                       | `2`                        |
-| Cloud         | `cloudy                               | `3`                        |
-| Fog           | —                                     | `4-48`                     |
-| Drizzle       | —                                     | `49-55`                    |
-| Sleet drizzle | —                                     | `56-57`                    |
-| Rain          | `light_rain`: `61`                    | `58-63`                    |
-| Heavy rain    | `heavy_rain`: `65`                    | `64-65`                    |
-| Heavy sleet   | `rain_and_snow`: `66`                 | `66-67`                    |
-| Snow          | `light_snow`:`71`, `heavy_snow`: `75` | `68-77`                    |
-| Showers       | —                                     | `78-81`                    |
-| Heavy showers | —                                     | `82`                       |
-| Snow showers  | —                                     | `83-86`                    |
-| Thunderstorm  | —                                     | `87-99`                    |
+| Icon Family   | Pebble plugin                          | Watch condition code |
+| :------------ | :------------------------------------- | :------------------- |
+| Out-of-range  | —                                      | `<0` or `>99`        |
+| Clear         | `sun`                                  | `0-1`                |
+| Partly cloudy | `partly_cloudy`                        | `2`                  |
+| Cloud         | `cloudy`                               | `3`                  |
+| Fog           | —                                      | `4-48`               |
+| Drizzle       | —                                      | `49-55`              |
+| Sleet drizzle | —                                      | `56-57`              |
+| Rain          | `light_rain`: `61`                     | `58-63`              |
+| Heavy rain    | `heavy_rain`: `65`                     | `64-65`              |
+| Heavy sleet   | `rain_and_snow`: `66`                  | `66-67`              |
+| Snow          | `light_snow`: `71`, `heavy_snow`: `75` | `68-77`              |
+| Showers       | —                                      | `78-81`              |
+| Heavy showers | —                                      | `82`                 |
+| Snow showers  | —                                      | `83-86`              |
+| Thunderstorm  | —                                      | `87-99`              |
 
-**Current climate glyph realization**
+The weather glyphs use a 28×28 design grid. Drawing helpers in `substratum_renderer.c` scale them to fit smaller displays.
+
+**Current climate glyphs**
 
 - Day clear weather uses a sun glyph.
 - Night clear weather uses a filled/ringed clear glyph.
@@ -235,7 +283,7 @@ Out-of-range metric and weather states use a shared diagonal slash. Three line s
 
 ## Read Next
 
-- [RuntimeArchitecture](RuntimeArchitecture.md) for runtime ownership and update flows behind this display.
-- [WatchfaceImplementationFlow](WatchfaceImplementationFlow.md) for implementation flow, source responsibilities, and interconnections.
-- [SettingsandConfiguration](SettingsandConfiguration.md) for the settings catalog.
+- [Runtime Architecture](RuntimeArchitecture.md) for runtime ownership and update flows behind this display.
+- [Watchface Implementation Flow](WatchfaceImplementationFlow.md) for implementation flow, source responsibilities, and interconnections.
+- [Settings and Configuration](SettingsandConfiguration.md) for the settings catalog.
 - [Validation](Validation.md) for validation contract, scenarios, and visual review evidence.

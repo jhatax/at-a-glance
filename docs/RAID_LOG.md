@@ -2,6 +2,46 @@
 
 This log records decisions, risks, assumptions, and issues that shaped _At A Glance_. Read entries in reverse date order, then follow their links to see what changed and why.
 
+## December 21, 2026
+
+### Use the watch clock for the startup palette
+
+Watch testing showed a jarring flash after dark when Sunrise / Sunset started in the light theme and the first weather update switched it to the dark theme. That result supersedes the earlier startup rule. Before the first weather update, the watchface now uses `use_wallclock_is_day()` to choose the initial palette. It starts in the configured light theme from 07:00 through 18:59 local time and the configured dark theme outside those hours. Weather updates still supply day or night once they arrive. [Earlier startup decision](#the-watchface-chooses-the-palette) · [Earlier local-hours decision](#local-hours-for-missing-or-malformed-daynight) · [Watchface startup](../src/modules/watchface.c)
+
+### Keep AppMessage retries independent
+
+Give AppMessage initialization, startup `SYNC` replies, and settings sends separate attempt counts and timers. Each operation can try four times, starting immediately and waiting one, two, and three seconds between attempts. Keep the pending retry when a late outbox failure arrives for the same message type. A failed dictionary write alone does not schedule a retry. [Communications handler](../src/c/ataglance_comms_handler.c) · [Native regression tests](../tests/native/suites/comms.c)
+
+### Restore Clay settings from the watch
+
+Send current watch settings in the startup `SYNC` reply and after a successful settings save. Reserve `SYNC=1` for starting companion weather delivery. Restore the active theme and step-goal controls in Clay. Clear inactive fields so stale values cannot affect the next save. [Watch-to-Clay settings flow](SettingsandConfiguration.md#from-the-watch-back-to-clay) · [Clay round-trip tests](../tests/js/index.test.js)
+
+### Fixed and Mixed themes are mutually exclusive
+
+**Accepted.** `FIXED` stores one `THEME` choice. `MIXED` stores the scheduled `LIGHT_THEME` and `DARK_THEME` choices. When PKJS restores a fixed theme from the watch, it clears both scheduled choices. When it restores a mixed theme, it clears `THEME`. [Watch-to-Clay settings flow](SettingsandConfiguration.md#from-the-watch-back-to-clay) · [PKJS settings receiver](../src/pkjs/index.js)
+
+### Pre-commit validates the staged snapshot
+
+**Accepted.** Format a private copy of the staged tree and run the pre-commit checks from that same copy. This makes the checks reflect what Git will commit, including when a file is partially staged. Apply the formatting patch to the index only after all checks pass. [Contributor guide](Contributing.md#review-and-commit) · [Pre-commit hook](../.githooks/pre-commit)
+
+### Read key 4 once at startup
+
+**Accepted.** Supersedes the [earlier retry decision](#retry-a-failed-key-4-read-once). The settings loader reads a correctly sized key `4` once. On a short read or error, use defaults in memory for that launch and preserve all stored records. A nonempty key `4` of the wrong size is discarded on a best-effort basis. Try key `3`, then key `2`, and migrate the first readable record. Use defaults in memory if neither is readable. A full read or successful write of key `4` permits best-effort legacy cleanup. A later user change still triggers the usual best-effort write of the full record. [Settings loader](../src/modules/settings.c) · [Persistence](SettingsandConfiguration.md#persistence)
+
+### Retry a failed key 4 read once
+
+**Accepted for implementation.** If the settings loader fails to read a correctly sized key `4` record at startup, pause briefly and retry once. Use the saved settings if the retry succeeds. If it fails, leave key `4` in place and start with defaults. A later change to a persisted setting takes effect immediately and triggers the usual best-effort write of the full record. The settings loader owns the retry. This decision is closed. [Earlier key 4 recovery decision](#december-7-2026) · [Best-effort persistence](SettingsandConfiguration.md#persistence)
+
+## December 20, 2026
+
+### Bound polling place names by UTF-8 bytes
+
+Trim and uppercase OpenStreetMap place names before applying a 34-byte UTF-8 limit. Stop before a character crosses the limit so the full name prefix fits the compact location buffer with its terminator. [Earlier location length decision](#location-length-follows-the-source) · [Companion delivery](SettingsandConfiguration.md#weather-location-and-temperature-unit)
+
+### Polling send failures preserve the displayed reading
+
+When a polling climate or Location send exhausts its AppMessage retries, resolve that operation so the other update and later polls can proceed. Only an acknowledgment updates the last-delivered reading, so a later poll can retry the same value. Keep the current watch display after a delivery failure. Send a clear when acquisition fails, following the earlier decision for each reading. This behavior is settled. Reopen it only if evidence from a supported path shows that it violates the agreed behavior. [Independent clears decision](#climate-and-location-clear-independently) · [Polling implementation](../src/pkjs/weather_location.js)
+
 ## December 19, 2026
 
 ### Minify JavaScript in the publish bundle
@@ -36,7 +76,7 @@ Use Cabin SemiCondensed Medium for non-time text at 15 px on compact displays an
 
 ### Platform dimensions and weather-row placement
 
-Use compile-time display dimensions to prepare the watchface surface. Place temperature, the weather icon, and date in that order. Scale icons from one square reference grid and retain the platform-specific frame and battery geometry. [Earlier platform geometry](#reuse-architecture-not-geometry) · [Battery band decision](#battery-band-and-right-edge-clearance) · [Current layout](UserInterface.md#current-visual-stack)
+Use compile-time display dimensions to prepare the watchface surface. Place temperature, the weather icon, and date in that order. Scale icons from one square reference grid and retain the platform-specific frame and battery geometry. [Earlier platform geometry](#reuse-architecture-not-geometry) · [Battery band decision](#battery-band-and-right-edge-clearance) · [Current layout](UserInterface.md#watch-face)
 
 ### Clay supplies numeric settings
 

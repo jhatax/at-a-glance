@@ -49,6 +49,7 @@ Place each concept in its canonical home. Other documents link to that home and 
 flowchart TD
   entry["README"] --> ui
   entry --> build
+  entry --> contribute
 
   subgraph product["Product meaning and evidence"]
     design["Design"] --> invariants["Product Invariants"]
@@ -85,6 +86,7 @@ Arrows show primary reading paths. Use a page's `Adjacent` and `Read Next` secti
 
 ## Supplemental reading
 
+- [Before we build a feature](../LessonsLearned/BeforeWeBuild.md) guides the feature conversation before source discovery.
 - [Collaboration retrospective](../LessonsLearned/CollaborationRetrospective.md) records the team's agreements on scope, review, and evidence.
 - [Promise request chaining](../LessonsLearned/PromiseRequestChaining.md) shows how the weather poller waited for delivery before starting the next operation.
 - [Python lessons from the QA harness](../LessonsLearned/PythonQAHarness.md) follows one battery step through parsing, execution, and reporting.

@@ -1,6 +1,6 @@
 # Watchface Implementation Flow
 
-Use this map to find source files and headers that implement watch face runtime responsibilities described in [RuntimeArchitecture](RuntimeArchitecture.md).
+Use this map to find the source file that owns a watch face behavior.
 
 ## Adjacent
 
@@ -21,7 +21,7 @@ package.json
 |               |
 |               src/pkjs/index.js ──────────────────> package.json message keys
 |               - Clay bootstrap                    - generated message key symbols
-|               - startup SYNC and Pebble plugin subscriptions
+|               - startup SYNC, watch settings mirrored to Clay storage, and plugin subscriptions
 |               - health gating and Clay settings normalization, including theme pairs
 |               - weather condition, day/night, and Celsius-tenths conversion
 |               - requestQ orders sends and sendPayload handles retries
@@ -40,13 +40,12 @@ src/c/ataglance.c ────────────────────�
 - settings load                                    - slot IDs, update and creation flags
 - service subscriptions                            - runtime-visible transport keys
 - AppMessage callback registration
-- startup sync retry-timer lifetime
 - service callbacks supply snapshots or event types
         |
         |   ataglance_comms_handler.c (registered AppMessage callbacks)
         |   - inbox/outbox callbacks and transport opening
-        |   - startup sync replies/retries
-        |   - best-effort save after persisted settings change
+        |   - independent retries for transport open, SYNC replies, and settings sends
+        |   - save changed settings and send a snapshot after a successful save
         |       -> ataglance_message_parser.c
         |          - typed tuple conversion and received/parsed masks
         |
@@ -149,14 +148,7 @@ wscript
 
 ### Documentation
 
-```text
-README.md
-docs/
-qa/docs/
-qa/README.md
-tests/native/README.md
-tests/js/README.md
-```
+Use the [Documentation Ontology](DocumentationOntology.md) to open the guide that owns the subject.
 
 ### Header groups
 
@@ -177,8 +169,7 @@ tests/js/README.md
 
 The optional `ATAGLANCE_DEBUG=1` definition in `wscript` enables watchface diagnostics. Comment it out for normal builds.
 
-- `src/modules/watchface_debug.h` **owns debug-gate normalization only**, with `wscript` as the build-time enable point.
-- `wscript` owns the optional build-time define.
+`src/modules/watchface_debug.h` normalizes the build-time flag for C callers.
 
 ### QA Source
 

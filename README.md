@@ -2,15 +2,26 @@
 
 This is a Pebble watch face inspired by cockpit instrumentation. It displays information with minimal interpretation. Time stays dominant. Icons identify. Numbers quantify. Lines show progress. Color communicates state.
 
-The goal is a display that feels _precise, neutral, obvious, and available at a glance_.
+The goal is a display that feels _precise, neutral, obvious, and available at a glance_ on all seven supported Pebble platforms.
 
-## What’s new since v1.8.1
+## Getting Started
 
-- **A bolder clock.** Two text layers offset by a single pixel give the time more weight. Larger secondary text makes the date, temperature, steps, heart rate, and location easier to read at watch size.
-- **A cleaner layout.** Temperature, the weather icon, and the date share one row. The date reads like `Fri 18 DEC`, with the place name centered below. The battery track has been refined for both orientations, with a sharper charging bolt and a centered rule when the track sits at the edge.
-- **Sunrise / Sunset, universally available.** Automatic light and dark themes work on every supported Pebble, including older models. The schedule uses weather and local time and runs independently of Pebble’s Dark Mode service. Color watches let you pick both themes. If day/night data is missing, **07:00–18:59 local time** counts as day.
-- **Weather on every supported Pebble.** The 2.0 watch face uses the Pebble Plugins API for weather, location, and temperature units when available. Older phone apps poll Open-Meteo for weather every 30 minutes and use OpenStreetMap for place names.
-- **More flexible step goals.** On Health-capable watches, choose a preset or enter a custom daily goal from 1 to 32,000 steps.
+Install from the [Pebble App Store](https://apps.repebble.com/7727666da5c84c259b3a70b3).
+
+To build from source, start with [Install Dependencies](docs/BuildandInstall.md#install-dependencies).
+
+## Features
+
+- Dominant time in 12H/24H format
+- Fixed light and dark themes and automatic switching at Sunrise / Sunset on monochrome and color watches
+- Weather, temperature, and location from the phone
+- Date shown beside weather and temperature
+- Battery progress bar with plugged-in bolt
+- Bluetooth disconnect icon with a double pulse
+- When Pebble Health is enabled and available:
+  - Steps, progress, and configurable daily goal
+  - Heart rate
+- Settings page on the connected phone's `Pebble` app
 
 ## Screenshots
 
@@ -21,94 +32,58 @@ The goal is a display that feels _precise, neutral, obvious, and available at a 
 | Chalk, Clear as Celeste | <img src="docs/assets/screenshots/at-a-glance-chalk-celeste.png" alt="Chalk, Clear as Celeste, vertical battery bar" width="160"> | <img src="docs/assets/screenshots/at-a-glance-chalk-celeste-horizontal.png" alt="Chalk, Clear as Celeste, horizontal battery bar" width="160"> |
 | Flint, White on Black | <img src="docs/assets/screenshots/at-a-glance-flint-whiteonblack.png" alt="Flint, White on Black, vertical battery bar" width="130"> | <img src="docs/assets/screenshots/at-a-glance-flint-whiteonblack-horizontal.png" alt="Flint, White on Black, horizontal battery bar" width="130"> |
 
-## Installation
+## What’s new in v2.0
 
-Install from the [Pebble App Store](https://apps.repebble.com/7727666da5c84c259b3a70b3).
+**Improved Legibility.**
 
-To build from source, clone the repository and follow [Build](#build):
+- Larger Cabin text is easier to read at watch size.
+- The date reads like `Fri 18 DEC`.
+- Sharper icons make changes in conditions easier to recognize.
 
-```sh
-git clone https://github.com/jhatax/at-a-glance.git
-cd at-a-glance
-```
+**Light-Mode/Dark-Mode switch at Sunrise / Sunset, universally available.**
 
-## Features
+- Automatic light and dark themes work on every supported Pebble, including older models.
+- The schedule uses weather and local time and runs independently of Pebble’s Dark Mode service.
+- Color watches offer four fixed themes and three additional Light / Dark pairs beyond the default Black on White / White on Black pair.
+- At startup and when a valid weather reading lacks usable day/night data, the watch uses local time. **07:00–18:59** counts as day. All other hours count as night.
 
-- Dominant time in 12H/24H format
-- Fixed and Sunrise / Sunset themes for monochrome and color devices
-- Weather, temperature, and location from the phone
-- Date shown beside weather and temperature
-- Battery progress bar with plugged-in bolt
-- Bluetooth disconnect icon with a double pulse
-- When Pebble Health is enabled and available:
-  - Steps, progress, and configurable daily goal
-  - Heart rate
-- Settings page on the connected phone's `Pebble` app
+**Weather on every supported Pebble: Plugins or Open-Meteo.**
+
+- The 2.0 watch face uses the _Pebble Plugins API_ for weather, location, and temperature units when available.
+- On phone apps without the Plugins API, the watch face checks Open-Meteo for weather on a 30-minute polling cycle. It looks up the place name in OpenStreetMap when there’s no cached name or when latitude or longitude has changed by at least 0.02° since the last lookup position. Allow location access in the Pebble app to use this fallback.
+
+**Where available, more flexible step goals.**
+
+- On Health-capable watches, you can choose a preset or enter a custom daily goal from 1 to 32,000 steps.
 
 ## Personalization Options
 
-To configure the watch face, open `Settings` for `At A Glance` from the Pebble mobile app. The watch saves your theme choice and battery orientation. Health-capable watches also save the step goal. See [User Interface](docs/UserInterface.md#supported-display-modes) for available themes.
-
-<img src="docs/assets/screenshots/at-a-glance-settings.png" alt="At A Glance settings page" width="320"/>
-
-## Supported Platforms
-
-Supports all seven Pebble platforms. Additional palettes require a color display. Steps and heart rate require Pebble Health.
+<table>
+    <tbody>
+      <tr>
+        <td valign="top"><img src="docs/assets/screenshots/at-a-glance-settings.png" alt="At A Glance settings page" width="240" /></td>
+        <td valign="top">
+          <p>To configure the watch face, open <code>Settings</code> for <code>At A Glance</code> from the Pebble mobile app. The watch saves your theme choice and battery orientation. Health-capable watches also show and save the step goal.</p>
+          <p>See <a href="docs/UserInterface.md#supported-themes">supported themes</a> for the fixed themes and Sunrise / Sunset pairs.</p>
+        </td>
+      </tr>
+    </tbody>
+</table>
 
 ## Build
 
-Prerequisites:
-
-- [Pebble SDK](https://developer.repebble.com/sdk/)
-- Node.js for PebbleKit JS dependencies
-
-Once `Node.js` and the `Pebble SDK` are installed, run these commands from the repository root:
-
-```sh
-npm ci
-pebble build
-```
-
-The build creates `build/at-a-glance.pbw`, which you can install on a watch or emulator. If you're here to make changes, follow the [developer setup](docs/BuildandInstall.md#developer-setup) for Python tooling, VS Code, and Git hooks.
+The build produces a local bundle for testing and a publish bundle for the app store. See [Publishing](docs/BuildandInstall.md#publishing) for the two files and the release version check.
 
 ## Install
 
-Install a local build on a watch:
-
-```sh
-pebble install --phone YOUR_PHONE_IP
-```
-
-`YOUR_PHONE_IP` is the Developer Connection Server IP shown by the Pebble mobile app.
-
-Install on an emulator after building:
-
-```sh
-# Pebble Time 2, color, 200x228
-pebble install --emulator emery
-
-# Pebble 2 Duo, black and white, 144x168
-pebble install --emulator flint
-
-# Pebble Time Round, 180x180
-pebble install --emulator chalk
-
-# Pebble Round 2, 260x260
-pebble install --emulator gabbro
-```
-
-To test the config page in an emulator:
-
-```sh
-pebble emu-app-config
-```
+See [Install a local build](docs/BuildandInstall.md#install-a-local-build) to choose an emulator or install on a watch through Developer Connection. Follow [Config Page checks](docs/Validation.md#config-page) to open the settings form in an emulator.
 
 ## Read Next
 
-- [Build and Install](docs/BuildandInstall.md) for developer setup, installation, and publishing.
+- [User Interface](docs/UserInterface.md) for display modes, settings, and the comparison with v1.8.1.
 - [Contributing](docs/Contributing.md) for the contributor workflow.
 
-The repository includes `qa/` for the harness, `qa/plans/` for named plans, and `qa/qa-runs/` for local validation evidence.
+Use the [Documentation Ontology](docs/DocumentationOntology.md) to find the guide for a specific question.
 
 ## License
 
