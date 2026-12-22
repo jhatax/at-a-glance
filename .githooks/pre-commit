@@ -1,14 +1,26 @@
 #!/usr/bin/env zsh
 set -e
 
-# 1. Grab all currently staged files as a Zsh array
+# Read staged versions and formatter configuration from a private checkout.
+staged_paths=$(git diff --cached --name-only --diff-filter=ACMR -z)
+[[ -n "$staged_paths" ]] || exit 0
+
+staged_tree=$(git write-tree)
+scratch_dir=$(mktemp -d)
+trap 'rm -rf -- "$scratch_dir"' EXIT
+snapshot="$scratch_dir/files"
+snapshot_index="$scratch_dir/index"
+mkdir "$snapshot"
+GIT_INDEX_FILE="$snapshot_index" git read-tree "$staged_tree"
+GIT_INDEX_FILE="$snapshot_index" git checkout-index --all --prefix="$snapshot/"
+
 local -a staged_files
-staged_files=(${(f)"$(git diff --cached --name-only --diff-filter=ACMR)"})
+for staged_file in "${(@0)staged_paths}"; do
+  if [[ -f "$snapshot/$staged_file" && ! -L "$snapshot/$staged_file" ]]; then
+    staged_files+=("$staged_file")
+  fi
+done
 
-# Exit early if there are no staged files to process
-(( ${#staged_files} )) || exit 0
-
-# 2. Use Zsh array filtering to group files by extension
 local -a sh_files py_files c_files js_files
 sh_files=(${(M)staged_files:#*.(sh|zsh)})
 py_files=(${(M)staged_files:#*.py})
@@ -19,23 +31,21 @@ js_files=(${(M)staged_files:#*.(js|jsx|ts|tsx|json|css|scss|yaml|yml)})
 py_files=(${py_files:#tests/native/vendor/*})
 c_files=(${c_files:#tests/native/vendor/*})
 
-# 3. Format and automatically re-stage modified files safely
+# Format only the private copies.
 if (( ${#sh_files} )); then
-  # "${sh_files[@]}" ensures multi-file selections expand cleanly
-  shfmt -i 2 -sr -ci -w "${sh_files[@]}" 2>/dev/null && git add "${sh_files[@]}"
+  shfmt -i 2 -sr -ci -w "$snapshot/"${^sh_files[@]}
 fi
 
 if (( ${#py_files} )); then
-  # Explicitly bind your .style.yapf file to guarantee the new layout applies
-  uv run --locked yang --style=.style.yapf -i "${py_files[@]}" 2>/dev/null && git add "${py_files[@]}"
+  uv run --locked yang --style="$snapshot/.style.yapf" -i "$snapshot/"${^py_files[@]}
 fi
 
 if (( ${#c_files} )); then
-  clang-format -i "${c_files[@]}" 2>/dev/null && git add "${c_files[@]}"
+  clang-format -i "$snapshot/"${^c_files[@]}
 fi
 
 if (( ${#js_files} )); then
-  npx --no-install prettier --write "${js_files[@]}"
+  npx --no-install prettier --write "$snapshot/"${^js_files[@]}
 fi
 # Enforce the repository Markdown prose rule.
 npm run docs:check
@@ -45,4 +55,12 @@ npm run test:harness
 npm run test:native -- --matrix commit
 npm run test:js
 
-git add "${staged_files[@]}"
+# Apply only the formatting changes to the real index.
+formatted_files=("${sh_files[@]}" "${py_files[@]}" "${c_files[@]}" "${js_files[@]}")
+if (( ${#formatted_files} )); then
+  GIT_INDEX_FILE="$snapshot_index" git --work-tree="$snapshot" --literal-pathspecs add -- "${formatted_files[@]}"
+  GIT_INDEX_FILE="$snapshot_index" git diff --cached --binary --no-ext-diff --no-textconv "$staged_tree" > "$scratch_dir/format.patch"
+  if [[ -s "$scratch_dir/format.patch" ]]; then
+    git apply --cached --whitespace=nowarn "$scratch_dir/format.patch"
+  fi
+fi
