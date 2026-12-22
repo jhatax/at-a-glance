@@ -233,7 +233,9 @@ awk '/^```javascript$/ { code = 1; next } /^```$/ && code { exit } code' Lessons
 
 ## Where the same idea shows up now
 
-Pebble now supplies weather and temperature-unit updates through plugins. The watch face's companion code still builds updates when their turn starts, retries the same payload, and records what was sent on acknowledgment. Settings saves share the queue. Those completion and ordering rules also made the poller work.
+The watch sends its settings over AppMessage in the startup `SYNC` reply and after a successful settings save. Startup replies and later settings updates each have their own retry timer. PKJS stores the received settings in Clay's local storage so the next settings form opens with the watch's values. [From the watch back to Clay](../docs/SettingsandConfiguration.md#from-the-watch-back-to-clay)
+
+The watch face uses Pebble plugins for weather and temperature units when the phone app provides the Plugins API. Other phone apps use the polling fallback. The watch face's companion code still builds updates when their turn starts, retries the same payload, and records what was sent on acknowledgment. Settings saves share the queue. Those completion and ordering rules also made the poller work.
 
 - [Weather and location controller before plugins](https://github.com/jhatax/at-a-glance/blob/c6819c518c7bbaacb0854202b7ddfc96eba3b208/src/pkjs/weather_location.js) shows original refresh, replay, and clear paths.
 - [Current PKJS entry point](../src/pkjs/index.js) shows the queue, plugin callbacks, and retry sender.

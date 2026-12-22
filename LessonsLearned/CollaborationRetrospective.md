@@ -39,4 +39,19 @@ Decide what the deliverable needs to show before running QA. Use the smallest re
 - Complete only after reviewing correctness, comprehensibility, verification, documentation, and final diffs. State remaining evidence limits.
 - Keep prose concise and connected. Value productive learning and refinement; elapsed time alone is insufficient.
 
+## Write the guide we would use
+
+The first 2.0 docs pass got many of the facts right. The reader still had to turn them into a plan. A paragraph on native tests jumped from what the suite covers to message IDs, the SDK build, and a reference link. A visual QA section asked us to think through what a glyph should express when we already had a plan to run. Short sentences alone did not solve either problem.
+
+Manoj’s build guide gave us a better example. It lists the tools, puts the fresh-checkout commands in one block, and tells us what we should see on Emery. We used the same approach in the Validation guide and the JavaScript test guide. For a new test case, numbered steps let us move from setup to input to the assertion. In a retry test, each action sits next to the result we should check before moving on.
+
+- Start where someone on the team starts. Name the change they made, the file they need, or the command they’re about to run.
+- Use the tools and plans we already use. For a weather icon, give the `smoke-weather` command and tell the reader what to look for in the captures.
+- Choose the shape that fits the job. Use numbered steps when order matters, bullets for separate facts or checks, and a table when the reader needs to pick an option. Keep commands together when they can run together.
+- Give each paragraph one question to answer. Let each sentence explain, qualify, or follow from the one before it. Move separate facts into bullets or into the section where they help.
+- Put prerequisites and side effects before the command. Put each expected result where the reader needs to check it. Leave the explanation of how the harness works in its source guide.
+- Read the draft like you’re about to use it. If you have to work out what to run, what to look for, or when to stop and check, fix that spot.
+
+The tone is the one we’d use with a teammate at the keyboard. Keep the proper names and code terms they need to find things. Say the rest in plain English. [Build and Install](../docs/BuildandInstall.md#building-from-source) · [Validation](../docs/Validation.md#choose-an-emulator-plan) · [Add a JavaScript test case](../tests/js/README.md#add-a-case)
+
 [Promise request chaining](PromiseRequestChaining.md) demonstrates completion and ordering. [Python QA harness lessons](PythonQAHarness.md) traces ownership and execution boundaries.

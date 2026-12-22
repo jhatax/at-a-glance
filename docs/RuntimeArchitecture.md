@@ -18,8 +18,8 @@ This document maps _At A Glance's_ runtime execution, ownership, boundaries, and
 
 | Responsibility | Owner | Role |
 | --- | --- | --- |
-| Pebble lifecycle | `ataglance.c` | Own the window, load settings, register callbacks, subscribe to services, and cancel the startup sync retry timer on unload. |
-| Communications | `ataglance_comms_handler.c` | Open AppMessage, handle inbox/outbox callbacks, reply to startup synchronization with bounded retries, and save persisted changes after runtime validation. |
+| Pebble lifecycle | `ataglance.c` | Own the window, load settings, register callbacks, subscribe to services, and destroy the watch face on unload. |
+| Communications | `ataglance_comms_handler.c` | Open AppMessage, handle inbox/outbox callbacks, reply to startup synchronization, save changed settings after runtime validation, and send the saved values back to Clay. |
 | Message parsing | `ataglance_message_parser.c` | Convert tuples into typed event data and receipt/parse masks. |
 | Runtime decisions | `watchface_runtime_boundary.c` | Validate and apply settings, build domain updates, and collect refresh and repaint requests. |
 | Visual coordination | `watchface.c` | Own the live surface, manage feature lifecycles, select the active theme, and dispatch visual updates. |
@@ -48,13 +48,14 @@ ataglance.c
             -> settings_load(&settings)
             -> watchface_create(window, &settings)
                  -> prepare frames for the platform and saved battery orientation
-                 -> apply the fixed theme or the light theme of a scheduled pair
                  -> resolve fonts for each role
-                 -> create required slots, then attempt optional slots
+                 -> create required slots and initialize climate day/night from local time
+                 -> check the required slots, then attempt optional slots
+                 -> apply the fixed palette or select the scheduled palette using climate day/night
                  -> watchface_refresh() draws the initial state of created slots
             -> register AppMessage callbacks
-            -> app_message_open(...)
-                 -> retry open with AppTimer only if opening fails
+            -> initialize_inbox_outbox()
+                 -> app_message_open(...) with bounded retries
             -> subscribe tick, battery, connection, and health services
             -> send one clock snapshot to the time and date slots
             -> apply the current Bluetooth connection state
@@ -91,14 +92,15 @@ A temperature-unit change redraws the stored climate reading. An orientation cha
 
 ### 3. Companion PKJS data flow
 
-PKJS uses one queue for readiness, Clay saves, and weather updates from either source. Messages are delivered in order.
+PKJS uses one queue for readiness, Clay saves, and weather updates from either source. Each operation reaches an acknowledgment or final failure before the next starts.
 
 ```text
 PKJS ready
   -> queue SYNC=1
-  -> C replies with bounded retries
+  -> C replies with SYNC=1 and current watch settings
   -> PKJS subscribes to weather/location and preferences/units when the Plugins API exists
   -> otherwise PKJS starts a single 30-minute polling loop
+  -> PKJS copies the settings to Clay storage
 
 Plugin weather callback
   -> enqueue the reading
@@ -110,8 +112,7 @@ Plugin weather callback
 ### 4. Settings application and persistence
 
 - The inbox handler parses settings and passes them to the runtime boundary.
-- Settings (theme, battery bar placement, and steps goal when available) are persisted when the user changes them.
-- A failed save leaves live settings in effect.
+- A change to the theme, battery placement, or step goal triggers a save. A successful save sends current settings to PKJS for the next Clay form. A failed save leaves live settings in effect.
 
 [SettingsandConfiguration](SettingsandConfiguration.md#persistence) owns persistence details and rules for saving and restoring settings.
 
@@ -125,8 +126,6 @@ main_window_unload(window)
   -> if health events were subscribed
        -> unsubscribe health events
        -> clear the subscription flag
-  -> cancel the active startup sync retry timer
-  -> set the timer handle to NULL
   -> watchface_destroy()
        -> destroy date, time, battery, climate, and chrome modules
        -> destroy health modules that were created
@@ -149,7 +148,7 @@ See the [source map](WatchfaceImplementationFlow.md#watch-face-product-implement
 
 ### Stylist
 
-- A scheduled pair starts in its light theme. After applying a climate update, the watchface compares the previous and current day/night values. A change requests a repaint when a schedule is active.
+- During creation, climate initializes day/night from the watch's local clock. A scheduled pair uses its light palette from 07:00 through 18:59 and its dark palette outside those hours. After applying a climate update, the watchface compares the previous and current day/night values. A change requests a repaint when a schedule is active.
 - A theme setting change also requests a repaint. The watchface uses stored day/night to select the palette for a scheduled pair.
 - A repaint sets the window background and publishes the active palette before refreshing created slots. Chrome shares one palette across its three elements.
 
@@ -171,9 +170,11 @@ A location tuple targets Location even if its value fails to parse. Chrome keeps
 
 ## Element lifecycle
 
-Time, date, battery, climate, Location, and the horizontal rule occupy six consecutive slots at the start of `UpdateSlotId`. The required-slot mask defines readiness for startup and dispatch. The battery needs both its track and charging-bolt layers. Climate needs its text layers and can run without its condition icon. Bluetooth, steps, and BPM are optional.
+Time, date, battery, climate, Location, and the horizontal rule occupy six consecutive slots at the start of `UpdateSlotId`. The watchface checks the required-slot mask during creation. Dispatch routes updates and refreshes to created slots. The battery needs both its track and charging-bolt layers. Climate needs its text layers and can run without its condition icon. Bluetooth, steps, and BPM are optional.
 
 The watchface owns the prepared surface. Each module creates and destroys its own layers and receives frames, fonts, and render inputs it uses.
+
+The shared text renderer creates the full requested set of text layers before configuring any of them or attaching them to the parent. If setup stops partway, it destroys every layer created by the call, clears output pointers, and returns failure. This keeps a partial label out of the layer tree. [Text layer creation](../src/modules/substratum_renderer.c) · [Renderer regression tests](../tests/native/suites/renderer.c)
 
 Slot handlers use borrowed context in static storage for a single synchronous pass. They must finish without re-entering dispatch so a nested pass cannot overwrite that context.
 
@@ -187,4 +188,4 @@ A connection update sets icon visibility and pulses if it reports a disconnect. 
 
 - [WatchfaceImplementationFlow](WatchfaceImplementationFlow.md) for implementation flow, source responsibilities, and interconnections.
 - [SettingsandConfiguration](SettingsandConfiguration.md) for the settings catalog, Clay mapping, message-key contract, persistence, and validation obligations.
-- [Validation](Validation.md) for validation contract, evidence, and release profiles.
+- [Validation](Validation.md) for manual checks, evidence review, and the release gate.
