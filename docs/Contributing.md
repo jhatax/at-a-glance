@@ -10,12 +10,7 @@ Start with a build you can run, make one focused change, and give the reviewer e
 
 ## Prepare the repository
 
-```sh
-git clone https://github.com/jhatax/at-a-glance.git
-cd at-a-glance
-```
-
-Follow [Developer Setup](BuildandInstall.md#developer-setup) to install project dependencies, build the watch face, and enable this repository’s Git hooks. If you use VS Code, follow [Work in VS Code](BuildandInstall.md#work-in-vs-code) to set up the interpreter, tests, and clangd.
+Follow [Install Dependencies](BuildandInstall.md#install-dependencies) to clone, build, and install on an emulator. Then follow [Developer Setup](BuildandInstall.md#developer-setup) to install contributor tooling and enable this repository’s Git hooks. If you use VS Code, follow [Work in VS Code](BuildandInstall.md#work-in-vs-code) to set up the interpreter, tests, and clangd.
 
 ## Make a change
 
@@ -27,47 +22,40 @@ Follow [Developer Setup](BuildandInstall.md#developer-setup) to install project 
    git switch -c my-fix
    ```
 
-2. Find the source owner and read relevant decisions. The [implementation map](WatchfaceImplementationFlow.md) tells you where to start. [Runtime Architecture](RuntimeArchitecture.md) explains runtime ownership boundaries.
-3. Follow the change through its callers, tests, and documentation. A settings or message change may reach Clay, PKJS, the manifest, C, and the QA harness. Use the [settings change checklist](SettingsandConfiguration.md#change-checklist) to trace that path.
+2. Use [Find the code to change](#find-the-code-to-change) to pick a starting point.
+3. Check which callers, tests, and docs your change affects.
 4. Run the smallest check that covers the behavior you changed. Use [Validation](Validation.md#choose-a-validation-path) to choose the test and the evidence to review.
 5. Review the diff, generated files, and current evidence before staging. Keep the change focused and preserve unrelated edits.
 
-## Run local checks
+## Find the code to change
 
-Pick the command that fits the change:
-
-| If you want to… | Run |
+| I want to… | Start here |
 | :-- | :-- |
-| Check Markdown without rewriting it | `npm run docs:check` |
-| Run one unit suite | `npm run test:js`, `npm run test:native`, or [QA harness test commands](../qa/README.md#add-a-plan-or-test-the-harness) |
-| Run the repository test sequence, including emulator QA | `npm test` |
-| Format the tracked source, check Markdown, and run the test sequence | `npm run check` |
+| Move or resize something on the watch face | [Layout constants](../src/modules/layout_blueprints.h) and [frame calculations](../src/modules/layout_architect.c). |
+| Change a theme color | [Base palettes](../src/modules/layout_stylist.c). |
+| Find out why a reading hasn’t updated | [Runtime event flow](RuntimeArchitecture.md#2-runtime-event-flow) traces an event from input to redraw. |
+| Change a setting | [Settings change checklist](SettingsandConfiguration.md#change-checklist) follows the value from the phone form to the watch. |
+| Add a case to an emulator run | [Writing Test Cases and Plans](../qa/docs/WritingTestCasesAndPlans.md) shows how to write and preview a scenario. |
 
-See [Automated tests](Validation.md#automated-tests) for `npm test` setup and the build it runs before emulator install. Review formatter changes from `npm run check` before staging. The VS Code **QA: Smoke Test (emulator)** task runs `qa-smoke`.
-
-Use the [Native C guide](../tests/native/README.md) for focused runs and the full device matrix. Use the [JS guide](../tests/js/README.md) to run a single file or case, and the [QA guide](../qa/README.md) for emulator plans and reports.
-
-## Keep the code easy to follow
-
-- Keep feature inputs narrow. Pass only frames, palette, and state needed by that feature. The watchface owns `WatchfaceSurface`. Follow the [dispatch flow](RuntimeArchitecture.md#2-runtime-event-flow) when adding or changing an element.
-- Keep rendering callbacks focused on drawing. Use fixed-size buffers, `snprintf`, integer geometry, capability guards, and paired cleanup. Palette changes repaint. New data refreshes affected parts, and optional icons never block required text.
-- Use the project's `.clang-format` and aim for 100 columns in C and headers. Keep vendored Clar files at the pinned upstream revision.
-- Keep PebbleKit JS compatible with its CommonJS runtime. Validate messages, guard optional APIs, and handle failures explicitly.
-- Keep the QA handoff simple. zsh prepares the environment. Python owns the plan, execution, reports, and screenshots.
-
-`npm run format` runs shfmt, Yang with `.style.yapf`, clang-format, and Prettier on their respective tracked files.
+For any other change, use the [source map](WatchfaceImplementationFlow.md#watch-face-product-implementation-map) to find the file.
 
 ## Check a visual change
 
-For a layout, palette, or glyph change, run the affected render path and inspect screenshots. Use [User Interface](UserInterface.md) for current visual evidence and [Visual Vocabulary](VisualVocabulary.md) for rules that govern the display.
+From the repository root, run the plan for what you changed. Each run wipes emulator state, builds the watch face, and takes screenshots. Add `--dry-run` to see which steps will run and which will be skipped before wiping anything.
 
-For broader glyph work, use `glyph-lab` before changing the production renderer. Identify each state the glyph must express, then check it in color and black and white on Emery, Flint, Chalk, and Gabbro. Port selected drawing rules and check the final watch face at watch scale.
+| I changed… | Run | Look for |
+| :-- | :-- | :-- |
+| A weather icon | `./aag-build-qa.sh --exec smoke-weather` | The icon in both color and black and white. |
+| The charging bolt or battery placement | `./aag-build-qa.sh --exec smoke-bolt` | The bolt stays in place when the bar moves and disappears when unplugged. |
+| Layout or colors | `./aag-build-qa.sh --exec visual-refresh` | Both battery positions on round and rectangular screens. Check that text fits and stays readable when the theme changes. |
+
+Open the screenshots from the run’s [summary report](../qa/README.md#read-results). If you want to try an icon on its own, open [Glyph Lab](../tools/glyph-lab).
 
 ## Update docs
 
 Use the [Documentation Ontology](DocumentationOntology.md) to find the page that owns the change. Explain enough for its reader to act, then link to the source or guide that supplies the next level of detail. Follow its [scope and navigation rules](DocumentationOntology.md#document-scope-and-navigation).
 
-Keep prose on one logical line so the editor can wrap it. Preserve breaks that give lists, tables, blockquotes, and code fences their structure. Use `npm run docs:reflow` to repair unwanted prose breaks and `npm run docs:check` to verify them.
+Don't add artificial line-breaks, especially in `Markdown`. Preserve breaks that give lists, tables, blockquotes, and code fences their structure. Use `npm run docs:reflow` to repair unwanted prose breaks and `npm run docs:check` to verify them.
 
 For a QA change, update the [operator guide](../qa/README.md), [plan grammar](../qa/docs/WritingTestCasesAndPlans.md), or [implementation flow](../qa/docs/QAHarnessImplementationFlow.md) where the behavior changed. If the change establishes a durable contract, record the decision in [Settled QA Harness Decisions](../qa/QAHarness-RAID_LOG.md).
 
@@ -79,10 +67,25 @@ Use [manual QA and release checks](Validation.md) when the change needs emulator
 - Stage only intended files and review the staged diff.
 - Record what changed, what you tested, where to find the evidence, and what still needs a check.
 
+### Run local checks
+
+Select the command that fits the change based on the table below:
+
+| If you want to… | Run |
+| :-- | :-- |
+| Check Markdown without rewriting it | `npm run docs:check` |
+| Run one unit suite | `npm run test:js`, `npm run test:native`, or [QA harness test commands](../qa/README.md#add-a-plan-or-test-the-harness) |
+| Run the repository test sequence, including emulator QA | `PATH="$PWD:$PATH" npm test` |
+| Format the tracked source, check Markdown, and run the test sequence | `PATH="$PWD:$PATH" npm run check` |
+
+Both full sequences wipe emulator state. See [Before running npm test](Validation.md#before-running-npm-test) for the prerequisites and order of operations. Review formatter changes from `npm run check` before staging. The VS Code **QA: Smoke Test (emulator)** task runs `qa-smoke`.
+
+Use the [Native C guide](../tests/native/README.md) for focused runs and the full device matrix. Use the [JS guide](../tests/js/README.md) to run a single file or case, and the [QA guide](../qa/README.md) for emulator plans and reports.
+
 **Commit support**
 
-- Pre-commit formats staged files, checks Markdown, and runs Python, Native C, and JS unit tests. It restages each originally staged file in full, so review those files for unrelated edits before committing.
-- Pre-push runs `npm test`, which includes the `visual-refresh` emulator plan, then runs a clean build with `./aag-build-qa.sh --bc`.
+- Pre-commit formats a private snapshot of the staged tree. It checks Markdown and runs Python, native C, and JS tests from that snapshot, so partially staged files are checked as they will be committed. If every check passes, the hook applies the formatting patch to the index and leaves your working files intact. [Staged snapshot decision](RAID_LOG.md#pre-commit-validates-the-staged-snapshot)
+- Pre-push runs `npm test` and then a clean build with `./aag-build-qa.sh --bc`. The `visual-refresh` plan in `npm test` wipes saved emulator state. Put the repository on `PATH` for the push, as you would when running `npm test` directly. [Full test prerequisites](Validation.md#before-running-npm-test)
 
 ## Read Next
 
