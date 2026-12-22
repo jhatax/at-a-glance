@@ -183,8 +183,8 @@ void inbox_received_handler(
 
   // It is critical that we are deliberately frugal with writing to persisted storage
   // We should persist only if a setting has changed vs. all the time.
-  // Additionally, check whether a new refresh cycle needs to be initiated
-  // We don't need to inform PKJS because that layer has its own copy of settings
+  // After a successful settings change, send the persisted values back to PKJS
+  // so Clay reflects what the watch saved the next time Settings opens.
   if (data.settings_changed && settings_save(settings)) send_settings();
 }
 
