@@ -203,11 +203,6 @@ void vibes_double_pulse(
     void) {
   ++disconnect_pulses;
 }
-GColor substratum_renderer_color_for_role(
-    const ColorPalette* palette,
-    WatchfaceColorRole role) {
-  return palette->primary_text;
-}
 void battery_module_update(
     const BatteryChargeState* state) {}
 void battery_module_refresh(
@@ -235,7 +230,7 @@ static void show_night_reading(
   static char font_token;
   s_wf_window = &window;
   s_wf_settings = settings;
-  s_created.raw = MUST_HAVE_SLOTS;
+  s_created = MUST_HAVE_SLOTS;
   cl_assert(climate_module_create(&root, &temperature_text, NULL, &font_token));
   SupportedTheme theme = settings->theme;
   watchface_load_and_apply_palette(is_theme_mixed(theme) ? theme & LIGHT_THEME_MASK : theme);
@@ -320,7 +315,7 @@ void test_climate__location_survives_palette_repaint_and_clears_on_empty_input(
   WatchfaceSettings settings = {.theme = THEME_B_ON_W};
   s_wf_window = &window;
   s_wf_settings = &settings;
-  s_created.raw = MUST_HAVE_SLOTS;
+  s_created = MUST_HAVE_SLOTS;
   cl_assert(watchface_chrome_create_location(&root, &location_text, &font_token));
   watchface_load_and_apply_palette(settings.theme);
 
@@ -380,13 +375,13 @@ void test_climate__horizontal_rule_uses_orientation_and_palette(
 
   s_wf_window = &window;
   s_wf_settings = &settings;
-  s_created.raw = MUST_HAVE_SLOTS;
+  s_created = MUST_HAVE_SLOTS;
   cl_assert(watchface_chrome_create_horiz_rule(&root, &frame));
   cl_assert(rule_layer.hidden);
   watchface_load_and_apply_palette(settings.theme);
 
   s_surface.battery.is_vertical = true;
-  const WFElementUpdateFlag rule_refresh = {.raw = WF_SLOT_BIT(SLOT_HORIZ_RULE)};
+  const WFElementUpdateFlag rule_refresh = WF_SLOT_BIT(SLOT_HORIZ_RULE);
   render_watchface_updates(rule_refresh, &data);
   cl_assert(!rule_layer.hidden);
   cl_assert(rule_layer.update_proc);
@@ -394,7 +389,7 @@ void test_climate__horizontal_rule_uses_orientation_and_palette(
   cl_assert_equal_i(GColorBlack.argb, ctx.fill_color.argb);
 
   settings.theme = THEME_W_ON_B;
-  const WFElementUpdateFlag repaint = {.raw = WF_SLOT_BIT(SLOT_REPAINT)};
+  const WFElementUpdateFlag repaint = WF_SLOT_BIT(SLOT_REPAINT);
   render_watchface_updates(repaint, &data);
   cl_assert(!rule_layer.hidden);
   rule_layer.update_proc(&rule_layer, &ctx);
@@ -413,7 +408,7 @@ void test_climate__bluetooth_repaint_does_not_replay_disconnect(
   const WatchfaceEventData data = {.event_context = &connected};
   s_wf_window = &window;
   s_wf_settings = &settings;
-  s_created.raw = MUST_HAVE_SLOTS;
+  s_created = MUST_HAVE_SLOTS;
   WF_SET(s_created, SLOT_BLUETOOTH);
   s_surface.bt_icon = GRect(20, 30, 12, 12);
   cl_assert(watchface_chrome_create_bt(&root, &s_surface.bt_icon));
@@ -421,8 +416,8 @@ void test_climate__bluetooth_repaint_does_not_replay_disconnect(
   watchface_load_and_apply_palette(settings.theme);
 
   test_pebble.connected = true;
-  WFElementUpdateFlag connection = {.raw = WF_SLOT_BIT(SLOT_BLUETOOTH)};
-  const WFElementUpdateFlag repaint = {.raw = WF_SLOT_BIT(SLOT_REPAINT)};
+  WFElementUpdateFlag connection = WF_SLOT_BIT(SLOT_BLUETOOTH);
+  const WFElementUpdateFlag repaint = WF_SLOT_BIT(SLOT_REPAINT);
   render_watchface_updates(connection, &data);
   cl_assert(!bt_layer.hidden);
   cl_assert(bt_layer.dirty);
@@ -458,7 +453,7 @@ void test_climate__clock_and_date_draw_from_the_tick_snapshot(
   WatchfaceSettings settings = {.theme = THEME_B_ON_W};
   s_wf_window = &window;
   s_wf_settings = &settings;
-  s_created.raw = MUST_HAVE_SLOTS;
+  s_created = MUST_HAVE_SLOTS;
   cl_assert(time_module_create(&root, &time_text, &font_token));
   cl_assert(date_module_create(&root, &date_text, &font_token));
   watchface_load_and_apply_palette(settings.theme);
@@ -480,7 +475,7 @@ void test_climate__clock_and_date_draw_from_the_tick_snapshot(
   tick.is_24h = true;
   settings.theme = THEME_W_ON_B;
   const WatchfaceEventData no_tick = {0};
-  render_watchface_updates((WFElementUpdateFlag){.raw = WF_SLOT_BIT(SLOT_REPAINT)}, &no_tick);
+  render_watchface_updates((WFElementUpdateFlag)WF_SLOT_BIT(SLOT_REPAINT), &no_tick);
   cl_assert_equal_s("9:07", time_layers[0].text);
   cl_assert_equal_s("Mon 14 DEC", date_layers[0].text);
 

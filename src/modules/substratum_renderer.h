@@ -24,10 +24,6 @@ void substratum_renderer_update_text_layers(
     const char* text,
     GColor text_color);
 
-GColor substratum_renderer_color_for_role(
-    const ColorPalette* palette,
-    WatchfaceColorRole role);
-
 void substratum_renderer_draw_scaled_line_in_frame(
     GContext* ctx,
     const GRect* frame,

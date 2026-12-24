@@ -92,8 +92,9 @@ static void apply_weather_data(
     WF_SET(*updates, SLOT_CLIMATE);
     if (c_weather_mask == (data->parsed & c_weather_mask)) {
       data->current_climate.celsius_tenths = data->temperature_celsius_tenths;
-      data->current_climate.weather_condition = data->weather_condition;
-      data->current_climate.is_day = (data->parsed & WATCHFACE_DATA_IS_DAY) ? data->is_day : -1;
+      data->current_climate.weather_condition = (int8_t)data->weather_condition;
+      data->current_climate.is_day =
+          (int8_t)((data->parsed & WATCHFACE_DATA_IS_DAY) ? data->is_day : -1);
       data->current_climate.complete = true;
     }
   }

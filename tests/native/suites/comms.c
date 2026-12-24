@@ -229,7 +229,7 @@ void test_comms__coalesced_inbox(
   expected |= WF_SLOT_BIT(SLOT_BPM) | WF_SLOT_BIT(SLOT_STEPS);
   cl_assert(test_watchface.bpm == 72 && test_watchface.steps == 12345);
 #endif
-  cl_assert_equal_i(expected, test_watchface.updates.raw);
+  cl_assert_equal_i(expected, test_watchface.updates);
   cl_assert(test_watchface.data.current_climate.complete);
   cl_assert_equal_i(215, test_watchface.data.current_climate.celsius_tenths);
   cl_assert(strcmp(test_watchface.data.pin.name, "San Jose") == 0);
@@ -273,7 +273,7 @@ void test_comms__inbox_persistence_policy(
   cl_assert_equal_i(0, test_active_timers());
   inbox_received_handler(&iter, &settings);
   cl_assert_equal_i(1, test_storage_write_calls);
-  ((Tuple*)tuple.bytes)->value->int32 = BATTERY_ORIENTATION_MAX + 1;
+  ((Tuple*)tuple.bytes)->value->int32 = BATTERY_ORIENTATION_VERT_RIGHT + 1;
   inbox_received_handler(&iter, &settings);
   cl_assert_equal_i(orientation, settings.battery_orientation);
   cl_assert_equal_i(1, test_storage_write_calls);

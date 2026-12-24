@@ -85,5 +85,5 @@ void date_module_refresh(
       s_date_layers,
       OVERLAPPING_TEXT_LAYER_COUNT,
       s_date_buffer,
-      substratum_renderer_color_for_role(palette, WATCHFACE_COLOR_ROLE_DATE));
+      watchface_color_for_role(palette, WATCHFACE_COLOR_ROLE_DATE));
 }

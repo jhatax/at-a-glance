@@ -60,5 +60,5 @@ void time_module_refresh(
       s_time_layers,
       ARRAY_LENGTH(s_time_layers),
       s_time_buffer,
-      substratum_renderer_color_for_role(palette, WATCHFACE_COLOR_ROLE_TIME));
+      watchface_color_for_role(palette, WATCHFACE_COLOR_ROLE_TIME));
 }

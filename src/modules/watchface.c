@@ -82,7 +82,7 @@ static void watchface_load_and_apply_fonts() {
 bool watchface_create(
     Window* window,
     const WatchfaceSettings* settings) {
-  if (MUST_HAVE_SLOTS == (s_created.raw & MUST_HAVE_SLOTS)) {
+  if (MUST_HAVE_SLOTS == (s_created & MUST_HAVE_SLOTS)) {
     return true;
   }
 
@@ -156,7 +156,7 @@ bool watchface_create(
       WF_SET(s_created, SLOT_HORIZ_RULE);
     }
 
-    success = (MUST_HAVE_SLOTS == (s_created.raw & MUST_HAVE_SLOTS));
+    success = (MUST_HAVE_SLOTS == (s_created & MUST_HAVE_SLOTS));
   }
 
   if (success) {
@@ -188,8 +188,10 @@ bool watchface_create(
                                                                 : (theme & DARK_THEME_MASK)
                                   : theme;
     // Load the theme and palette right before the watchface is refreshed
+
     watchface_load_and_apply_palette(theme);
 
+    // Dispatch refreshes as needed
     watchface_refresh(s_created, s_created, &s_surface, s_wf_settings);
   }
 
@@ -235,7 +237,7 @@ static void watchface_maybe_relayout(
     return;
   }
 
-  bool should_be_vert = (BATTERY_ORIENTATION_VERTICAL == s_wf_settings->battery_orientation);
+  bool should_be_vert = (BATTERY_ORIENTATION_VERT_RIGHT == s_wf_settings->battery_orientation);
   if (s_surface.battery.is_vertical != should_be_vert) {
     s_surface.battery.is_vertical = should_be_vert;
     relayout_battery(&s_surface);
@@ -247,7 +249,7 @@ static void watchface_maybe_relayout(
 void watchface_dispatch(
     WFElementUpdateFlag updates,
     const WatchfaceEventData* data) {
-  if (!updates.raw || !data) {
+  if (!updates || !data) {
     return;
   }
 

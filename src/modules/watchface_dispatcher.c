@@ -115,7 +115,7 @@ void watchface_dispatch_updates(
     WFElementUpdateFlag updates,
     WFElementCreationFlag created,
     const WatchfaceEventData* data) {
-  updates.raw &= created.raw;
+  updates &= created;
   s_update_context = (WatchfaceEventData*)data;
   for (UpdateSlotId slot = SLOT_TIME; slot < SLOT_COUNT; ++slot) {
     if (WF_TEST(updates, slot) && s_slots[slot].update) {
@@ -130,7 +130,7 @@ void watchface_refresh(
     const WatchfaceSurface* surface,
     const WatchfaceSettings* settings) {
   s_refresh_view = (WatchfaceView){.surface = surface, .settings = settings};
-  updates.raw &= created.raw;
+  updates &= created;
   for (UpdateSlotId slot = SLOT_TIME; slot < SLOT_COUNT; ++slot) {
     if (WF_TEST(updates, slot) && s_slots[slot].refresh) {
       s_slots[slot].refresh();

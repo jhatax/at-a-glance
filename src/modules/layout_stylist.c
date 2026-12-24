@@ -270,3 +270,24 @@ inline bool is_theme_mixed(
       return false;
   }
 }
+
+inline GColor watchface_color_for_role(
+    const ColorPalette* palette,
+    const WatchfaceColorRole role) {
+  if (!palette) {
+    return GColorWhite;
+  }
+
+  switch (role) {
+    case WATCHFACE_COLOR_ROLE_PRIMARY_TEXT:
+      return palette->primary_text;
+    case WATCHFACE_COLOR_ROLE_OUTOFRANGE_TEXT:
+      return palette->outofrange_text;
+    case WATCHFACE_COLOR_ROLE_DATE:
+      return palette->date_text;
+    case WATCHFACE_COLOR_ROLE_TIME:
+      return palette->time_text;
+    default:
+      return palette->primary_text;
+  }
+}

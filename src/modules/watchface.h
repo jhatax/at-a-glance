@@ -56,33 +56,30 @@ typedef enum {
   SLOT_REPAINT,
 } UpdateSlotId;
 
-typedef struct {
-  uint16_t raw;
-} WFElementUpdateFlag;
-
 #define MUST_HAVE_SLOTS ((uint16_t)((1u << SLOT_REQUIRED_COUNT) - 1u))
 
-typedef WFElementUpdateFlag WFElementCreationFlag;
+typedef uint16_t WFElementUpdateFlag, WFElementCreationFlag;
 
 /* ---- SET / TEST / CLR: take an UpdateSlotId ---- */
 
 #define WF_SLOT_BIT(slot) ((uint16_t)(1u << (slot)))
-#define WF_SET(f, slot) ((f).raw |= WF_SLOT_BIT(slot))
-#define WF_CLEAR(f, slot) ((f).raw &= (uint16_t)~WF_SLOT_BIT(slot))
-#define WF_TEST(f, slot) (((f).raw >> (slot)) & 1u)
-#define WF_SETALL(f) ((f).raw = (uint16_t)((1u << SLOT_COUNT) - 1u))
-#define WF_RESET(f) ((f).raw = 0)
+#define WF_SET(f, slot) ((f) |= WF_SLOT_BIT(slot))
+#define WF_CLEAR(f, slot) ((f) &= (uint16_t)~WF_SLOT_BIT(slot))
+#define WF_TEST(f, slot) (((f) >> (slot)) & 1u)
+#define WF_SETALL(f) ((f) = (uint16_t)((1u << SLOT_COUNT) - 1u))
+#define WF_RESET(f) ((f) = 0)
 
 #ifdef PBL_HEALTH
-enum { WATCHFACE_ONESHOT_MESSAGE_KEY_BPM = 10020, WATCHFACE_ONESHOT_MESSAGE_KEY_STEPS = 10021 };
+static const uint16_t WATCHFACE_ONESHOT_MESSAGE_KEY_BPM = 10020;
+static const uint16_t WATCHFACE_ONESHOT_MESSAGE_KEY_STEPS = 10021;
 #endif
 
 // Runtime supplies an atomic climate update packet. `is_complete` reflects
 // runtime-owned transport completeness; climate owns applying valid weather or
 // clearing stale weather when the packet is incomplete or domain-invalid.
 typedef struct {
-  bool complete : 1;
-  bool received : 1;
+  bool complete;
+  bool received;
   int celsius_tenths;
   int weather_condition;
   int is_day;
@@ -90,7 +87,7 @@ typedef struct {
 
 typedef struct {
   char name[WATCHFACE_EVENT_LOCATION_BUFFER_SIZE];
-  bool received : 1;
+  bool received;
 } LocationUpdate;
 
 typedef struct {
@@ -106,7 +103,7 @@ typedef struct {
   int theme;
   int steps_goal;
   int battery_orientation;
-  bool settings_changed : 1;
+  bool settings_changed;
 
   // Climate data
   int temperature_celsius_tenths;

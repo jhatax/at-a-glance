@@ -114,9 +114,9 @@ static void update_round_vertical_track_fill(
   graphics_context_set_fill_color(ctx, calculate_battery_color(charge_percent));
   graphics_fill_radial(
       ctx,
-      grect_inset(battery_track, GEdgeInsets(BATTERY_TRACK_FILL_INSET)),
+      grect_inset(battery_track, GEdgeInsets(BATTERY_FILL_INSET)),
       GOvalScaleModeFitCircle,
-      BATTERY_TRACK_MINDIM - BATTERY_TRACK_FILL_INSET - BATTERY_TRACK_FILL_INSET,
+      BATTERY_TRACK_MINDIM - BATTERY_FILL_INSET - BATTERY_FILL_INSET,
       DEG_TO_TRIGANGLE(top),
       BOTTOM_DEGREE);
 }
@@ -138,7 +138,7 @@ static void battery_track_update_proc(
 #endif
 
   const GRect bounds = layer_get_bounds(layer);
-  GRect fill = grect_inset(bounds, GEdgeInsets(BATTERY_TRACK_FILL_INSET));
+  GRect fill = grect_inset(bounds, GEdgeInsets(BATTERY_FILL_INSET));
   if (s_battery_is_vertical) {
     const uint16_t height =
         HELPER_CLAMP_MIN(HELPER_SCALE_ROUND(fill.size.h, charge_percent, 100), 1);

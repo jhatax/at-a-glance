@@ -1,15 +1,14 @@
-#include "settings.h"
 
+#include "settings.h"
 // The ID / key that specifies where settings are persisted in storage
 // Need to be declared in ascending-order
 // Pebble makes no guarantees about persistence, so we make a best effort
 // to build settings from the WF and Clay.
-enum {
-  SETTINGS_OG = 2,
-  SETTINGS_1_8,
-  SETTINGS_PREV = SETTINGS_1_8,
-  SETTINGS_CURR,
-};
+
+static const uint8_t SETTINGS_OG = 2;
+static const uint8_t SETTINGS_1_8 = 3;
+static const uint8_t SETTINGS_PREV = SETTINGS_1_8;
+static const uint8_t SETTINGS_CURR = 4;
 
 static const SupportedTheme c_legacy_to_new_theme_map[] = {
     THEME_B_ON_W,
@@ -21,18 +20,6 @@ static const SupportedTheme c_legacy_to_new_theme_map[] = {
 };
 
 static const size_t c_legacy_themes_count = ARRAY_LENGTH(c_legacy_to_new_theme_map);
-
-// Version 4 Persisted keys:
-// 1. Display Mode
-// 2. Battery Orientation
-// 3. If Health, Steps_Goal
-typedef struct AAGSettingsToPersist {
-  SupportedTheme theme;
-  uint8_t battery_orientation;
-#ifdef PBL_HEALTH
-  uint16_t steps_goal;
-#endif
-} PersistedSettings;
 
 static void settings_apply_defaults(
     WatchfaceSettings* settings) {
@@ -91,7 +78,7 @@ static bool read_og_key(
   struct Settings_OG {
     uint8_t temp_unit;
     uint8_t time_format;
-    SupportedTheme theme;
+    uint8_t theme;
     uint8_t weather_update_minutes;
 #ifdef PBL_HEALTH
     uint8_t hr_sample_minutes;
@@ -130,7 +117,7 @@ static bool read_18_key(
   // + hr_sample_minutes, weather_update_minutes
   struct Settings_1_8 {
     uint8_t temp_unit;
-    SupportedTheme theme;
+    uint8_t theme;
     uint8_t weather_update_minutes;
 #ifdef PBL_HEALTH
     uint8_t hr_sample_minutes;
@@ -260,6 +247,8 @@ void settings_load(
   bool apply_defaults = true;
   bool to_persist = false;
   bool try_legacy_cleanup = false;
+  PersistedSettings saved = {0};
+  const size_t expected = sizeof(saved);
 
   // Find a key that exists
   for (; key >= SETTINGS_OG; --key) {
@@ -279,8 +268,7 @@ void settings_load(
       // Last statement of do has to be a break to end the loop;
       switch (key) {
         case SETTINGS_CURR:
-          if (to_read == sizeof(PersistedSettings)) {
-            PersistedSettings saved = {0};
+          if (to_read == expected) {
             // A short read or error leaves the initial flags in place.
             if (to_read == persist_read_data(key, &saved, to_read)) {
               // The RIGHT number of bytes were read
@@ -367,15 +355,15 @@ bool settings_save(
       .steps_goal = settings->steps_goal,
 #endif
   };
-  const uint16_t expected_size = sizeof(toPersist);
-  int32_t bytes_written = persist_write_data(SETTINGS_CURR, &toPersist, expected_size);
-  if (bytes_written != expected_size) {
+  const size_t expected = sizeof(PersistedSettings);
+  const int32_t written = persist_write_data(SETTINGS_CURR, &toPersist, expected);
+  if (written != expected) {
     APP_LOG(
         APP_LOG_LEVEL_WARNING,
         "Persisted settings write failed: result=%d expected=%d",
-        bytes_written,
-        expected_size);
-    if (bytes_written > 0) persist_delete(SETTINGS_CURR);
+        written,
+        expected);
+    if (written > 0) persist_delete(SETTINGS_CURR);
     return false;
   }
 

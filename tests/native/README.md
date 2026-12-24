@@ -14,12 +14,12 @@ Run the commit matrix from the repository root. `npm test` and both Git hooks se
 npm run test:native
 ```
 
-| Platform | Display | Health |
-| --- | --- | --- |
-| Emery | 200×228 rectangle | Enabled |
-| Chalk | 180×180 round | Enabled |
-| Aplite | 144×168 rectangle | Disabled |
-| Flint | 144×168 rectangle | Enabled |
+| Platform | Display           | Health   |
+| -------- | ----------------- | -------- |
+| Emery    | 200×228 rectangle | Enabled  |
+| Chalk    | 180×180 round     | Enabled  |
+| Aplite   | 144×168 rectangle | Disabled |
+| Flint    | 144×168 rectangle | Enabled  |
 
 The runner prints `ok`, `fail`, or `skipped` for each case, grouped by configuration and suite. A skip includes its reason. A failure includes a replay command.
 
@@ -113,9 +113,9 @@ The runner reads rows in order and uses the platform and Health variant to find 
 
    ```c
    void test_settings__rejects_invalid_battery_orientation(void) {
-     WatchfaceSettings settings = {.battery_orientation = BATTERY_ORIENTATION_VERTICAL};
+     WatchfaceSettings settings = {.battery_orientation = BATTERY_ORIENTATION_VERT_RIGHT};
      cl_assert(!settings_set_battery_orientation(&settings, BATTERY_ORIENTATION_MAX + 1));
-     cl_assert_equal_i(BATTERY_ORIENTATION_VERTICAL, settings.battery_orientation);
+     cl_assert_equal_i(BATTERY_ORIENTATION_VERT_RIGHT, settings.battery_orientation);
    }
    ```
 

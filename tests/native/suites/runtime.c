@@ -42,7 +42,7 @@ void test_runtime__settings_dispatch(
         .steps_goal = 20000};
     watchface_apply_received_data(&data, &settings);
     cl_assert_equal_i(cases[i].field != WATCHFACE_DATA_TEMP_UNIT, data.settings_changed);
-    cl_assert_equal_i(cases[i].updates, test_watchface.updates.raw);
+    cl_assert_equal_i(cases[i].updates, test_watchface.updates);
     cl_assert_equal_i(1, test_watchface.dispatches);
     if (cases[i].field == WATCHFACE_DATA_TEMP_UNIT)
       cl_assert_equal_i(TEMP_UNIT_C, settings.temp_unit);
@@ -55,7 +55,7 @@ void test_runtime__settings_dispatch(
     test_watchface_reset();
     data.settings_changed = false;
     watchface_apply_received_data(&data, &settings);
-    cl_assert(!data.settings_changed && test_watchface.updates.raw == 0);
+    cl_assert(!data.settings_changed && test_watchface.updates == 0);
   }
 }
 
@@ -75,11 +75,11 @@ void test_runtime__combined_repaint_dispatch(
   cl_assert_equal_i(
       WF_SLOT_BIT(SLOT_REPAINT) | WF_SLOT_BIT(SLOT_TEMP_UNIT) | WF_SLOT_BIT(SLOT_TIME) |
           WF_SLOT_BIT(SLOT_ORIENTATION),
-      test_watchface.updates.raw);
+      test_watchface.updates);
   test_watchface_reset();
   data = (WatchfaceEventData){.parsed = WATCHFACE_DATA_THEME, .theme = THEME_W_ON_B};
   watchface_apply_received_data(&data, &settings);
-  cl_assert(!data.settings_changed && test_watchface.updates.raw == 0);
+  cl_assert(!data.settings_changed && test_watchface.updates == 0);
 }
 
 void test_runtime__rejected_settings(
@@ -103,7 +103,7 @@ void test_runtime__rejected_settings(
         .steps_goal = 0};
     watchface_apply_received_data(&data, &settings);
     cl_assert(memcmp(&settings, before, sizeof(before)) == 0);
-    cl_assert(!data.settings_changed && test_watchface.updates.raw == 0);
+    cl_assert(!data.settings_changed && test_watchface.updates == 0);
   }
 }
 
@@ -129,7 +129,7 @@ void test_runtime__climate_completeness(
         .weather_condition = 63,
         .is_day = 0};
     watchface_apply_received_data(&data, &settings);
-    cl_assert_equal_i(WF_SLOT_BIT(SLOT_CLIMATE), test_watchface.updates.raw);
+    cl_assert_equal_i(WF_SLOT_BIT(SLOT_CLIMATE), test_watchface.updates);
     cl_assert(test_watchface.dispatches == 1 && !data.settings_changed);
     const bool complete = (parsed & required_weather) == required_weather;
     cl_assert(data.current_climate.received);
@@ -149,7 +149,7 @@ void test_runtime__climate_completeness(
     const bool weather_received = (parts[i] & required_weather) != 0;
     cl_assert_equal_i(weather_received, data.current_climate.received);
     cl_assert(!data.current_climate.complete);
-    cl_assert_equal_i(weather_received ? WF_SLOT_BIT(SLOT_CLIMATE) : 0, test_watchface.updates.raw);
+    cl_assert_equal_i(weather_received ? WF_SLOT_BIT(SLOT_CLIMATE) : 0, test_watchface.updates);
   }
 }
 
@@ -173,15 +173,15 @@ void test_runtime__service_dispatch(
     test_watchface_reset();
     WatchfaceEventData data = {.received = cases[i].field};
     watchface_apply_received_data(&data, &settings);
-    cl_assert_equal_i(0, test_watchface.updates.raw);
+    cl_assert_equal_i(0, test_watchface.updates);
     data.parsed = cases[i].field;
     watchface_apply_received_data(&data, &settings);
-    cl_assert_equal_i(cases[i].update, test_watchface.updates.raw);
+    cl_assert_equal_i(cases[i].update, test_watchface.updates);
   }
   test_watchface_reset();
   WatchfaceEventData location = {.received = WATCHFACE_DATA_LOCATION};
   watchface_apply_received_data(&location, &settings);
-  cl_assert_equal_i(WF_SLOT_BIT(SLOT_LOCATION), test_watchface.updates.raw);
+  cl_assert_equal_i(WF_SLOT_BIT(SLOT_LOCATION), test_watchface.updates);
   cl_assert(!location.settings_changed);
   test_watchface_reset();
   WatchfaceEventData combined = {.received = WATCHFACE_DATA_LOCATION};
@@ -192,14 +192,14 @@ void test_runtime__service_dispatch(
     expected |= cases[i].update;
   }
   watchface_apply_received_data(&combined, &settings);
-  cl_assert(test_watchface.dispatches == 1 && test_watchface.updates.raw == expected);
+  cl_assert(test_watchface.dispatches == 1 && test_watchface.updates == expected);
   test_watchface_reset();
   WatchfaceEventData empty = {0};
   watchface_apply_received_data(&empty, &settings);
   watchface_apply_received_data(NULL, &settings);
   watchface_apply_received_data(&empty, NULL);
   cl_assert_equal_i(1, test_watchface.dispatches);
-  cl_assert_equal_i(0, test_watchface.updates.raw);
+  cl_assert_equal_i(0, test_watchface.updates);
 }
 
 void test_runtime__health_event_dispatch(
@@ -223,7 +223,7 @@ void test_runtime__health_event_dispatch(
         .parsed = WATCHFACE_DATA_HEALTH_EVENT,
         .event_context = &cases[i].event};
     watchface_apply_received_data(&data, &settings);
-    cl_assert_equal_i(cases[i].updates, test_watchface.updates.raw);
+    cl_assert_equal_i(cases[i].updates, test_watchface.updates);
   }
 #else
   test_skip("requires PBL_HEALTH");
@@ -245,7 +245,7 @@ void test_runtime__health_overrides(
   watchface_apply_received_data(&data, &settings);
   cl_assert(
       test_watchface.bpm_calls == 1 && test_watchface.bpm == 72 && !test_watchface.steps_calls);
-  cl_assert_equal_i(WF_SLOT_BIT(SLOT_BPM), test_watchface.updates.raw);
+  cl_assert_equal_i(WF_SLOT_BIT(SLOT_BPM), test_watchface.updates);
   cl_assert(!data.settings_changed);
 
   test_watchface_reset();
@@ -254,7 +254,7 @@ void test_runtime__health_overrides(
   cl_assert(
       test_watchface.steps_calls == 1 && test_watchface.steps == 12345 &&
       !test_watchface.bpm_calls);
-  cl_assert_equal_i(WF_SLOT_BIT(SLOT_STEPS), test_watchface.updates.raw);
+  cl_assert_equal_i(WF_SLOT_BIT(SLOT_STEPS), test_watchface.updates);
   cl_assert(!data.settings_changed);
 #else
   test_skip("requires PBL_HEALTH");

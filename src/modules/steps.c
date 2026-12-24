@@ -7,15 +7,7 @@
 
 #define MAX_STR_LEN 12
 
-enum {
-  STEPS_INVALID = -1,
-  STEPS_MIN = 1,
-  STEPS_APPROACHING_GOAL_PERCENT = 70,
-  STEPS_MAX = 100000,
-};
-
-// Steps should at least be STEPS_MIN and less than STEPS_MAX
-#define STEPS_IN_RANGE(s) (HELPER_VALUE_IN_RANGE((s), STEPS_MIN, STEPS_MAX))
+static const uint8_t STEPS_APPROACHING_GOAL_PERCENT = 70;
 
 #define STEPS_ICON_INITIAL_COLOR GColorBlack
 
@@ -32,8 +24,8 @@ static Layer* s_steps_icon_layer = NULL;
 static Layer* s_steps_progress_layer = NULL;
 static int s_steps = STEPS_INVALID;
 static bool s_steps_is_available = true;
-static uint16_t s_steps_goal = STEPS_INVALID;
-static uint16_t s_steps_threshold = STEPS_INVALID;
+static int16_t s_steps_goal = STEPS_INVALID;
+static int16_t s_steps_threshold = STEPS_INVALID;
 
 static bool s_oneshot_steps_is_set = false;
 static int s_oneshot_steps = STEPS_INVALID;
@@ -69,7 +61,6 @@ static void steps_progress_update_proc(
 static void apply_steps_value(
     int steps,
     bool is_available);
-static void update_steps();
 static void steps_module_oneshot_clear_steps();
 
 static void steps_update_palette(
@@ -99,7 +90,7 @@ static GColor calculate_steps_color(
     return WATCHFACE_UNINITIALIZED_TEXT_COLOR;
   }
 
-  if (!(STEPS_IN_RANGE(steps))) {
+  if (!(STEPS_GOAL_VALID(steps))) {
     return s_steps_palette.outofrange;
   }
 
@@ -225,34 +216,6 @@ static void apply_steps_value(
   }
 }
 
-static void update_steps() {
-  int steps = STEPS_INVALID;
-  bool is_available = false;
-
-  // Store the current total sum first
-  HealthServiceAccessibilityMask steps_mask =
-      health_service_metric_accessible(HealthMetricStepCount, time_start_of_today(), time(NULL));
-
-  if (steps_mask & HealthServiceAccessibilityMaskAvailable) {
-    HealthValue health_steps = health_service_sum_today(HealthMetricStepCount);
-    is_available = STEPS_IN_RANGE((int)health_steps);
-    if (is_available) {
-      steps = (int)health_steps;
-    }
-  }
-
-  // If there is a one-shot steps value, overwrite the retrieved sum of steps
-  if (s_oneshot_steps_is_set) {
-    if (STEPS_IN_RANGE(s_oneshot_steps)) {
-      steps = s_oneshot_steps;
-      is_available = true;
-    }
-    steps_module_oneshot_clear_steps();
-  }
-
-  apply_steps_value(steps, is_available);
-}
-
 bool steps_module_create(
     Layer* root,
     const WatchfaceTextSubstratum* text,
@@ -369,12 +332,36 @@ void steps_module_refresh(
   s_steps_goal = steps_goal;
   s_steps_threshold = HELPER_ROUND_UP((steps_goal * STEPS_APPROACHING_GOAL_PERCENT), 100);
   steps_update_palette(palette);
-  update_steps();
+  int steps = STEPS_INVALID;
+  bool is_available = false;
+
+  // Store the current total sum first
+  HealthServiceAccessibilityMask steps_mask =
+      health_service_metric_accessible(HealthMetricStepCount, time_start_of_today(), time(NULL));
+
+  if (steps_mask & HealthServiceAccessibilityMaskAvailable) {
+    HealthValue health_steps = health_service_sum_today(HealthMetricStepCount);
+    is_available = STEPS_GOAL_VALID(health_steps);
+    if (is_available) {
+      steps = (int)health_steps;
+    }
+  }
+
+  // If there is a one-shot steps value, overwrite the retrieved sum of steps
+  if (s_oneshot_steps_is_set) {
+    if (STEPS_GOAL_VALID(s_oneshot_steps)) {
+      steps = s_oneshot_steps;
+      is_available = true;
+    }
+    steps_module_oneshot_clear_steps();
+  }
+
+  apply_steps_value(steps, is_available);
 }
 
 void steps_module_oneshot_set_steps(
     int steps) {
-  if (STEPS_IN_RANGE(steps)) {
+  if (STEPS_GOAL_VALID(steps)) {
     s_oneshot_steps = steps;
     s_oneshot_steps_is_set = true;
   } else {

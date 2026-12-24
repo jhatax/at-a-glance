@@ -41,7 +41,7 @@ static inline void architect_calculate_health_layout(
   }
 
   // Y: anchored at the same Y for this row
-  const int16_t icon_x = HELPER_ROUND_UP(PBL_DISPLAY_WIDTH, 2) - ICON_DIMS - GAP;
+  const int16_t icon_x = HELPER_ROUND_UP((int16_t)PBL_DISPLAY_WIDTH, 2) - ICON_DIMS - GAP;
   const int16_t metric_x = icon_x + ICON_DIMS + GAP;
   const int16_t steps_x_shift = HELPER_ROUND_UP(ICON_DIMS, 2);
   const int16_t steps_y = Y_MARGIN;
@@ -96,14 +96,12 @@ static inline void place_battery_bar_vertically(
 #ifdef PBL_RECT
   // Inset the x-coordinate by icon_text_gap which is equal to or greater than the gap
   // recommended by Pebble for x-margin.
-  // The battery bar is on the right, so inset the bar by 2-px, established by Pebble
+  // The battery bar is on the right
   surface->battery.track = GRect(
-      PBL_DISPLAY_WIDTH - (BATTERY_TRACK_MINDIM + 2),  // x
-      HELPER_ROUND_UP(
-          (PBL_DISPLAY_HEIGHT - BATTERY_TRACK_MAXHEIGHT),
-          2),                    // y
-      BATTERY_TRACK_MINDIM,      // w
-      BATTERY_TRACK_MAXHEIGHT);  // h
+      PBL_DISPLAY_WIDTH - (BATTERY_TRACK_MINDIM),                       // x
+      HELPER_ROUND_UP((PBL_DISPLAY_HEIGHT - BATTERY_TRACK_MAXDIM), 2),  // y
+      BATTERY_TRACK_MINDIM,                                             // w
+      BATTERY_TRACK_MAXDIM);                                            // h
 #else
   // Reducing the width and height by twice the gap establishes an even margin of width-GAP
   surface->battery.track =
@@ -131,7 +129,7 @@ static inline void architect_calculate_must_have_layout(
   }
 
   // Avoid overlapping with battery-bar when oriented along right-margin
-  const int16_t x_end = PBL_DISPLAY_WIDTH - BATTERY_TRACK_MINDIM;
+  const int16_t x_end = PBL_DISPLAY_WIDTH - X_MARGIN;
   // Use these transient values to establish x and y for each module
   // Time, Battery, Date are separated by stacked together, no gaps
 
@@ -139,7 +137,7 @@ static inline void architect_calculate_must_have_layout(
   // Anchor current row-y using TIME_Y
 
   // Time
-  // Current module's WIDTH (honor the left-margin)
+  // Current module's WIDTH (honor the left-margin), which technically is x_start
   const int16_t e2e_t_w = x_end - X_MARGIN;
   surface->time = (WatchfaceTextStratum){
       .frame = GRect(X_MARGIN, TIME_Y, e2e_t_w + T_F_CREEP, TIME_TEXT_HEIGHT),
@@ -154,12 +152,12 @@ static inline void architect_calculate_must_have_layout(
   // The Y-position of the charging bolt and BT-icon are going to be the same
   // regardless of whether the bar is horizontal or vertical
   // Anchor the status icons at the ends of the horizontal battery band in both orientations.
-  const int16_t batt_row_x = HELPER_ROUND_UP((PBL_DISPLAY_WIDTH - BATTERY_TRACK_MAXWIDTH), 2);
+  const int16_t batt_row_x = HELPER_ROUND_UP((PBL_DISPLAY_WIDTH - BATTERY_TRACK_MAXDIM), 2);
   const int16_t batt_row_y = TIME_Y + TIME_TEXT_HEIGHT + GAP;
   surface->bt_icon =
       GRect(batt_row_x - BATT_BAND_ICON_DIMS, batt_row_y, BATT_BAND_ICON_DIMS, BATT_BAND_ICON_DIMS);
   surface->battery.bolt = GRect(
-      batt_row_x + BATTERY_TRACK_MAXWIDTH,
+      batt_row_x + BATTERY_TRACK_MAXDIM,
       batt_row_y,
       BATT_BAND_ICON_DIMS,
       BATT_BAND_ICON_DIMS);
@@ -223,7 +221,7 @@ bool layout_watchface_prepare(
   }
   // Wipe the "surface" clean
   memset(surface, 0, sizeof(*surface));
-  surface->battery.is_vertical = (BATTERY_ORIENTATION_VERTICAL == battery_orientation);
+  surface->battery.is_vertical = (BATTERY_ORIENTATION_VERT_RIGHT == battery_orientation);
   architect_calculate_must_have_layout(surface);
 #ifdef PBL_HEALTH
   architect_calculate_health_layout(surface);
@@ -244,8 +242,8 @@ inline void relayout_battery(
   } else {
     place_battery_bar_horizontally(
         surface,
-        HELPER_ROUND_UP((PBL_DISPLAY_WIDTH - BATTERY_TRACK_MAXWIDTH), 2),
+        HELPER_ROUND_UP((PBL_DISPLAY_WIDTH - BATTERY_TRACK_MAXDIM), 2),
         TIME_Y + TIME_TEXT_HEIGHT + GAP,
-        BATTERY_TRACK_MAXWIDTH);
+        BATTERY_TRACK_MAXDIM);
   }
 }

@@ -40,7 +40,7 @@ static WatchfaceSettings saved_settings(
   return (WatchfaceSettings){
       .temp_unit = TEMP_UNIT_C,
       .theme = THEME_W_ON_B,
-      .battery_orientation = BATTERY_ORIENTATION_VERTICAL,
+      .battery_orientation = BATTERY_ORIENTATION_VERT_RIGHT,
 #ifdef PBL_HEALTH
       .steps_goal = 20000,
 #endif
@@ -52,7 +52,7 @@ static int seed_current_record(
   cl_assert(settings_save(settings));
   test_storage_write_calls = 0;
   int size = persist_get_size(CURRENT_KEY);
-  cl_assert(size > 1);
+  cl_assert(size == sizeof(PersistedSettings));
   return size;
 }
 
@@ -60,7 +60,7 @@ static void check_saved_values(
     const WatchfaceSettings* settings) {
   cl_assert_equal_i(TEMP_UNIT_DEFAULT, settings->temp_unit);
   cl_assert_equal_i(THEME_W_ON_B, settings->theme);
-  cl_assert_equal_i(BATTERY_ORIENTATION_VERTICAL, settings->battery_orientation);
+  cl_assert_equal_i(BATTERY_ORIENTATION_VERT_RIGHT, settings->battery_orientation);
 #ifdef PBL_HEALTH
   cl_assert_equal_i(20000, settings->steps_goal);
 #endif
@@ -148,7 +148,7 @@ void test_settings__legacy_theme_bounds(
       SupportedTheme expected =
           raw < ARRAY_LENGTH(expected_themes) ? expected_themes[raw] : THEME_DEFAULT;
       cl_assert_equal_i(expected, settings.theme);
-      cl_assert_equal_i(BATTERY_ORIENTATION_VERTICAL, settings.battery_orientation);
+      cl_assert_equal_i(BATTERY_ORIENTATION_VERT_RIGHT, settings.battery_orientation);
     }
   }
 }
@@ -350,7 +350,8 @@ void test_settings__setter_boundaries(
     cl_assert(settings_set_theme(&settings, themes[i]));
     cl_assert_equal_i(themes[i], settings.theme);
   }
-  for (int value = BATTERY_ORIENTATION_MIN; value <= BATTERY_ORIENTATION_MAX; ++value) {
+  for (int value = BATTERY_ORIENTATION_HORIZONTAL; value <= BATTERY_ORIENTATION_VERT_RIGHT;
+       ++value) {
     cl_assert(settings_set_battery_orientation(&settings, value));
     cl_assert_equal_i(value, settings.battery_orientation);
   }

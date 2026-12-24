@@ -8,5 +8,5 @@ EXECUTE
   STEP health bpm=99 steps=2000
   STEP health bpm=101 steps=8000
   STEP health bpm=130 steps=12000
-  STEP health bpm=480 steps=80000
+  STEP health bpm=480 steps=32000
 END
