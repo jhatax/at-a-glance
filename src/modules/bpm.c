@@ -5,14 +5,15 @@
 
 #define MAX_STR_LEN 12
 
-#define BPM_INVALID -1
-#define BPM_MIN 1
-#define BPM_EXTREME 120
-#define BPM_HIGH 100
-#define BPM_MAX 480
+static const int16_t BPM_INVALID = -1;
+static const int16_t BPM_MIN = 1;
+static const int16_t BPM_CARDIO = 120;
+static const int16_t BPM_HIGH = 100;
+static const int16_t BPM_MAX = 480;
+
 #define BPM_IN_RANGE(bpm) HELPER_VALUE_IN_RANGE((bpm), BPM_MIN, BPM_MAX)
 
-#define BPM_ICON_INITIAL_COLOR GColorBlack
+static const GColor BPM_ICON_INITIAL_COLOR = GColorBlack;
 
 typedef struct {
   GColor background;
@@ -53,7 +54,6 @@ static GColor calculate_bpm_color(int bpm);
 static void bpm_icon_update_proc(
     Layer* layer,
     GContext* ctx);
-static void update_bpm();
 static void bpm_module_oneshot_clear_bpm();
 
 static void bpm_update_palette(
@@ -85,7 +85,7 @@ static GColor calculate_bpm_color(
   if (!(BPM_IN_RANGE(bpm))) {
     return s_bpm_palette.outofrange;
   }
-  if (bpm >= BPM_EXTREME) {
+  if (bpm >= BPM_CARDIO) {
     return s_bpm_palette.critical;
   }
   if (bpm >= BPM_HIGH) {
@@ -120,56 +120,6 @@ static void bpm_icon_update_proc(
     if (!s_bpm_is_valid) {
       substratum_renderer_mark_info_outofrange(ctx, &bounds, s_bpm_palette.background);
     }
-  }
-}
-
-// Flow:
-// 1. Peek the current HealthService BPM value as the baseline.
-// 2. In debug builds, apply a queued debug BPM as a one-shot override.
-// 3. Determine validity and color.
-// 4. Render text.
-// 5. Mark icon to be repainted.
-//
-// One-shot values intentionally overwrite the peeked value only for the current
-// refresh. This keeps one-shot messages as a transport/render test hook without
-// needing special-casing.
-static void update_bpm() {
-  int bpm_to_render = BPM_INVALID;
-
-  time_t now = time(NULL);
-  HealthServiceAccessibilityMask hr_mask =
-      health_service_metric_accessible(HealthMetricHeartRateBPM, now, now);
-
-  if (hr_mask & HealthServiceAccessibilityMaskAvailable) {
-    bpm_to_render = (int)health_service_peek_current_value(HealthMetricHeartRateBPM);
-  }
-
-  if (s_oneshot_bpm_is_set) {
-    bpm_to_render = s_oneshot_bpm;
-    bpm_module_oneshot_clear_bpm();
-  }
-
-  // Save this state unconditionally
-  s_bpm_is_valid = BPM_IN_RANGE(bpm_to_render);
-  s_bpm_color = calculate_bpm_color(bpm_to_render);
-
-  // Color the text as either normal or unknown
-  GColor text_color = s_bpm_palette.normal;
-  if (s_bpm_is_valid) {
-    snprintf(s_bpm_buffer, MAX_STR_LEN, "%d", bpm_to_render);
-  } else {
-    snprintf(s_bpm_buffer, MAX_STR_LEN, "%s", WATCHFACE_OUTOFRANGE_TEXT);
-    text_color = s_bpm_palette.outofrange;
-  }
-
-  substratum_renderer_update_text_layers(
-      s_bpm_layers,
-      OVERLAPPING_TEXT_LAYER_COUNT,
-      s_bpm_buffer,
-      text_color);
-
-  if (s_bpm_icon_layer) {
-    layer_mark_dirty(s_bpm_icon_layer);
   }
 }
 
@@ -248,7 +198,53 @@ void bpm_module_refresh(
   }
 
   bpm_update_palette(palette);
-  update_bpm();
+
+  // Flow:
+  // 1. Peek the current HealthService BPM value as the baseline.
+  // 2. In debug builds, apply a queued debug BPM as a one-shot override.
+  // 3. Determine validity and color.
+  // 4. Render text.
+  // 5. Mark icon to be repainted.
+  // One-shot values intentionally overwrite the peeked value only for the current
+  // refresh. This keeps one-shot messages as a transport/render test hook without
+  // needing special-casing.
+  int bpm_to_render = BPM_INVALID;
+
+  time_t now = time(NULL);
+  HealthServiceAccessibilityMask hr_mask =
+      health_service_metric_accessible(HealthMetricHeartRateBPM, now, now);
+
+  if (hr_mask & HealthServiceAccessibilityMaskAvailable) {
+    bpm_to_render = (int)health_service_peek_current_value(HealthMetricHeartRateBPM);
+  }
+
+  if (s_oneshot_bpm_is_set) {
+    bpm_to_render = s_oneshot_bpm;
+    bpm_module_oneshot_clear_bpm();
+  }
+
+  // Save this state unconditionally
+  s_bpm_is_valid = BPM_IN_RANGE(bpm_to_render);
+  s_bpm_color = calculate_bpm_color(bpm_to_render);
+
+  // Color the text as either normal or unknown
+  GColor text_color = s_bpm_palette.normal;
+  if (s_bpm_is_valid) {
+    snprintf(s_bpm_buffer, MAX_STR_LEN, "%d", bpm_to_render);
+  } else {
+    snprintf(s_bpm_buffer, MAX_STR_LEN, "%s", WATCHFACE_OUTOFRANGE_TEXT);
+    text_color = s_bpm_palette.outofrange;
+  }
+
+  substratum_renderer_update_text_layers(
+      s_bpm_layers,
+      OVERLAPPING_TEXT_LAYER_COUNT,
+      s_bpm_buffer,
+      text_color);
+
+  if (s_bpm_icon_layer) {
+    layer_mark_dirty(s_bpm_icon_layer);
+  }
 }
 
 void bpm_module_oneshot_set_bpm(
