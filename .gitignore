@@ -29,3 +29,4 @@ tools/harness_py_refactor
 sync-test.sh
 at-a-glance.code-workspace
 LessonsLearned
+LessonsLearned/*
