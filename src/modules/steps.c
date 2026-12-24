@@ -22,8 +22,7 @@ static GBitmap* s_steps_bitmap = NULL;
 static TextLayer* s_steps_layers[OVERLAPPING_TEXT_LAYER_COUNT];
 static Layer* s_steps_icon_layer = NULL;
 static Layer* s_steps_progress_layer = NULL;
-static int s_steps = STEPS_INVALID;
-static bool s_steps_is_available = true;
+static int s_steps_walked = STEPS_INVALID;
 static int16_t s_steps_goal = STEPS_INVALID;
 static int16_t s_steps_threshold = STEPS_INVALID;
 
@@ -52,9 +51,6 @@ static const StepsPalette c_light_steps_palette = {
 
 static void steps_update_palette(const ColorPalette* palette);
 static GColor calculate_steps_color(int steps);
-static void apply_steps_value(
-    const int steps,
-    const bool is_available);
 static void steps_module_oneshot_clear_steps();
 
 static void steps_update_palette(
@@ -122,7 +118,7 @@ static void steps_icon_update_proc(
     graphics_context_set_compositing_mode(ctx, GCompOpSet);
     substratum_renderer_draw_bitmap_in_rect(ctx, s_steps_bitmap, &bounds, s_steps_palette.normal);
 
-    if (!s_steps_is_available) {
+    if (!STEPS_GOAL_VALID(s_steps_walked)) {
       // Send background color as well as outofrange color
       substratum_renderer_mark_info_outofrange(ctx, &bounds, s_steps_palette.background);
     }
@@ -142,16 +138,16 @@ static void steps_progress_update_proc(
   // It's definitely not the top!
   const GPoint pt1 = bounds.origin;
 
-  // Set a faint-track using the outofrange text color
-  graphics_context_set_fill_color(ctx, s_steps_palette.outofrange);
-  graphics_fill_rect(ctx, bounds, 0, GCornerNone);
+  if (STEPS_GOAL_VALID(s_steps_walked)) {
+    // Set a faint-track using the outofrange text color
+    graphics_context_set_fill_color(ctx, s_steps_palette.outofrange);
+    graphics_fill_rect(ctx, bounds, 1, GCornersAll);
 
-  if (s_steps_is_available) {
-    // Set the fill color to fill the track with the background
     // The text and progress bar need to be the same color. There might not be a steps icon.
     graphics_context_set_fill_color(ctx, s_steps_color);
     // We need to calculate the % that should be filled, i.e. x of the second point
-    int completed = HELPER_CLAMP_TO_RANGE((HELPER_ROUND_UP((s_steps * 100), s_steps_goal)), 0, 100);
+    int completed =
+        HELPER_CLAMP_TO_RANGE((HELPER_ROUND_UP((s_steps_walked * 100), s_steps_goal)), 0, 100);
     // We have completed percent, so let's get the width of the line next
     // If goal achieved, pt2 is already correct.
     int width = 0;
@@ -166,44 +162,6 @@ static void steps_progress_update_proc(
     // Steps are not available. Draw over the rect in the background color
     graphics_context_set_fill_color(ctx, s_steps_palette.background);
     graphics_fill_rect(ctx, bounds, 0, GCornerNone);
-  }
-}
-
-static void apply_steps_value(
-    const int steps,
-    const bool is_available) {
-  if (!MODULE_PALETTE_LOADED(s_steps_palette)) {
-    return;
-  }
-
-  s_steps = steps;
-  s_steps_is_available = is_available;
-
-  // You have to save the steps color even though we show text in only normal / unknown
-  s_steps_color = calculate_steps_color(steps);
-
-  // Do not render the text in the same color as the icon
-  // except when the text is available vs. unavailable
-  const GColor text_color = (is_available) ? s_steps_palette.normal : s_steps_palette.outofrange;
-  if (is_available) {
-    snprintf(s_steps_buffer, MAX_STR_LEN, "%d", steps);
-  } else {
-    snprintf(s_steps_buffer, MAX_STR_LEN, "%s", WATCHFACE_OUTOFRANGE_TEXT);
-  }
-
-  substratum_renderer_update_text_layers(
-      s_steps_layers,
-      OVERLAPPING_TEXT_LAYER_COUNT,
-      s_steps_buffer,
-      text_color);
-
-  // Update visual elements (icon & progress)
-  if (s_steps_icon_layer) {
-    layer_mark_dirty(s_steps_icon_layer);
-  }
-
-  if (s_steps_progress_layer) {
-    layer_mark_dirty(s_steps_progress_layer);
   }
 }
 
@@ -323,8 +281,6 @@ void steps_module_refresh(
   s_steps_goal = steps_goal;
   s_steps_threshold = HELPER_ROUND_UP((steps_goal * STEPS_APPROACHING_GOAL_PERCENT), 100);
   steps_update_palette(palette);
-  int steps_walked = STEPS_INVALID;
-  bool is_available = false;
 
   // Store the current total sum first
   HealthServiceAccessibilityMask steps_mask =
@@ -332,22 +288,42 @@ void steps_module_refresh(
 
   if (steps_mask & HealthServiceAccessibilityMaskAvailable) {
     HealthValue health_steps = health_service_sum_today(HealthMetricStepCount);
-    is_available = STEPS_GOAL_VALID(health_steps);
-    if (is_available) {
-      steps_walked = (int)health_steps;
-    }
+    s_steps_walked = (STEPS_GOAL_VALID(health_steps)) ? (int16_t)health_steps : STEPS_INVALID;
   }
 
   // If there is a one-shot steps value, overwrite the retrieved sum of steps
   if (s_oneshot_steps_is_set) {
-    if (STEPS_GOAL_VALID(s_oneshot_steps)) {
-      steps_walked = s_oneshot_steps;
-      is_available = true;
-    }
+    s_steps_walked = (STEPS_GOAL_VALID(s_oneshot_steps)) ? (int16_t)s_oneshot_steps : STEPS_INVALID;
     steps_module_oneshot_clear_steps();
   }
 
-  apply_steps_value(steps_walked, is_available);
+  // You have to save the steps color even though we show text in only normal / unknown
+  s_steps_color = calculate_steps_color(s_steps_walked);
+
+  // Do not render the text in the same color as the icon
+  // except when the text is available vs. unavailable
+  const bool is_available = STEPS_GOAL_VALID(s_steps_walked);
+  const GColor text_color = (is_available) ? s_steps_palette.normal : s_steps_palette.outofrange;
+  if (is_available) {
+    snprintf(s_steps_buffer, MAX_STR_LEN, "%d", s_steps_walked);
+  } else {
+    snprintf(s_steps_buffer, MAX_STR_LEN, "%s", WATCHFACE_OUTOFRANGE_TEXT);
+  }
+
+  substratum_renderer_update_text_layers(
+      s_steps_layers,
+      OVERLAPPING_TEXT_LAYER_COUNT,
+      s_steps_buffer,
+      text_color);
+
+  // Update visual elements (icon & progress)
+  if (s_steps_icon_layer) {
+    layer_mark_dirty(s_steps_icon_layer);
+  }
+
+  if (s_steps_progress_layer) {
+    layer_mark_dirty(s_steps_progress_layer);
+  }
 }
 
 void steps_module_oneshot_set_steps(

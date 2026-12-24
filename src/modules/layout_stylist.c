@@ -191,7 +191,7 @@ static const ColorPalette w_on_b_palette = {
     .time_text = GColorWhite,
     .date_text = GColorWhite,
     .primary_text = GColorWhite,
-    .outofrange_text = GColorDarkGray,
+    .outofrange_text = GColorLightGray,
 };
 
 static const ColorPalette b_on_w_palette = {
