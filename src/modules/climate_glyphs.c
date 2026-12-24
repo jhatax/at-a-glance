@@ -33,24 +33,24 @@
  *   4. public climate glyph contract
  */
 
-typedef enum {
-  WEATHER_ICON_CLEAR = 0,
-  WEATHER_ICON_SUNNY,
-  WEATHER_ICON_PARTLY_CLOUDY,
-  WEATHER_ICON_CLOUD,
-  WEATHER_ICON_FOG,
-  WEATHER_ICON_DRIZZLE,
-  WEATHER_ICON_RAIN,
-  WEATHER_ICON_HEAVY_RAIN,
-  WEATHER_ICON_SLEET_DRIZZLE,
-  WEATHER_ICON_SLEET_HEAVY,
-  WEATHER_ICON_SNOW,
-  WEATHER_ICON_SHOWERS,
-  WEATHER_ICON_HEAVY_SHOWERS,
-  WEATHER_ICON_SNOW_SHOWERS,
-  WEATHER_ICON_THUNDERSTORM,
-  WEATHER_ICON_OUTOFRANGE,
-} WeatherIconKind;
+static const int8_t WEATHER_ICON_CLEAR = 0;
+static const int8_t WEATHER_ICON_SUNNY = 1;
+static const int8_t WEATHER_ICON_PARTLY_CLOUDY = 2;
+static const int8_t WEATHER_ICON_CLOUD = 3;
+static const int8_t WEATHER_ICON_FOG = 4;
+static const int8_t WEATHER_ICON_DRIZZLE = 5;
+static const int8_t WEATHER_ICON_RAIN = 6;
+static const int8_t WEATHER_ICON_HEAVY_RAIN = 7;
+static const int8_t WEATHER_ICON_SLEET_DRIZZLE = 8;
+static const int8_t WEATHER_ICON_SLEET_HEAVY = 9;
+static const int8_t WEATHER_ICON_SNOW = 10;
+static const int8_t WEATHER_ICON_SHOWERS = 12;
+static const int8_t WEATHER_ICON_HEAVY_SHOWERS = 13;
+static const int8_t WEATHER_ICON_SNOW_SHOWERS = 14;
+static const int8_t WEATHER_ICON_THUNDERSTORM = 15;
+static const int8_t WEATHER_ICON_OUTOFRANGE = -1;
+
+typedef int8_t WeatherIconKind;
 
 static inline void draw_scaled_line(
     GContext* ctx,

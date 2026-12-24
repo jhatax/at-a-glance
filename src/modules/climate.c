@@ -7,11 +7,10 @@
 
 #define MAX_TEMPERATURE_STR_LEN 16
 
-enum {
-  WEATHER_TEMP_MIN_CELSIUS_TENTHS = -1600,
-  WEATHER_TEMP_MAX_CELSIUS_TENTHS = 1600,
-  WEATHER_TEMP_OUTOFRANGE = WEATHER_TEMP_MIN_CELSIUS_TENTHS - 1,
-};
+// Temperature constants
+static const int16_t WEATHER_TEMP_MIN_CELSIUS_TENTHS = -1600;
+static const int16_t WEATHER_TEMP_MAX_CELSIUS_TENTHS = 1600;
+static const int16_t WEATHER_TEMP_OUTOFRANGE = WEATHER_TEMP_MIN_CELSIUS_TENTHS - 1;
 
 #define TEMPERATURE_IS_VALID(cel_tenths) \
   (HELPER_VALUE_IN_RANGE(                \
@@ -19,12 +18,23 @@ enum {
       WEATHER_TEMP_MIN_CELSIUS_TENTHS,   \
       WEATHER_TEMP_MAX_CELSIUS_TENTHS))
 
+// Weather AppMessage wire sentinels. PebbleKit JS mirrors these values when
+// weather is unavailable; do not change them without updating both sides of
+// the transport contract.
+static const int8_t CLIMATE_CONDITION_OUTOFRANGE = -1;
+static const int8_t CLIMATE_CONDITION_MIN = 0;
+static const int8_t CLIMATE_CONDITION_MAX = 99;
+
+// This macro should reside here where the condition ranges is defined vs. in climate.c
+#define CLIMATE_CONDITION_IS_VALID(cond) \
+  (HELPER_VALUE_IN_RANGE((int8_t)(cond), CLIMATE_CONDITION_MIN, CLIMATE_CONDITION_MAX))
+
 // Initialize static variables to known starting state values
 static Layer* s_climate_icon_layer = NULL;
 static TextLayer* s_temperature_layers[OVERLAPPING_TEXT_LAYER_COUNT];
 static char s_temperature_buffer[MAX_TEMPERATURE_STR_LEN] = {0};
 static int16_t s_temp_celsius_tenths = WEATHER_TEMP_OUTOFRANGE;
-static int16_t s_weather_condition = CLIMATE_CONDITION_OUTOFRANGE;
+static int8_t s_weather_condition = CLIMATE_CONDITION_OUTOFRANGE;
 // In the event that is_day isn't set, we want to show day icons and the light theme
 // Kept in sync with the product decision in `watchface.c`.
 static bool s_is_day = true;
@@ -197,7 +207,7 @@ void climate_module_update_climate(
       CLIMATE_CONDITION_IS_VALID(weather_condition)) {
     s_is_day = HELPER_VALUE_IN_RANGE(is_day, 0, 1) ? (1 == is_day) : use_wallclock_is_day();
     s_temp_celsius_tenths = celsius_tenths;
-    s_weather_condition = weather_condition;
+    s_weather_condition = (int8_t)weather_condition;
   } else {
     s_temp_celsius_tenths = WEATHER_TEMP_OUTOFRANGE;
     s_weather_condition = CLIMATE_CONDITION_OUTOFRANGE;
