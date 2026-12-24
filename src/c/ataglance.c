@@ -142,22 +142,22 @@ static void main_window_load(
   settings_load(&s_settings);
 
   // 2. Create watchface
-  if (!watchface_create(window, &s_settings)) {
+  if (watchface_create(window, &s_settings)) {
+    // 3. Initialize inbox & outbox
+    initialize_mailboxes();
+
+    // 4. Subscribe to services
+    subscribe_to_services();
+
+    // 5. set time, date, BT status
+    const time_t now = time(NULL);
+    tick_handler(localtime(&now), MINUTE_UNIT | DAY_UNIT);
+    bt_handler(connection_service_peek_pebble_app_connection());
+  } else {
     APP_LOG(APP_LOG_LEVEL_ERROR, "Watchface creation failed");
     window_stack_remove(window, true);
     return;
   }
-
-  // 3. Initialize inbox & outbox
-  initialize_mailboxes();
-
-  // 4. Subscribe to services
-  subscribe_to_services();
-
-  // 5. set time, date, BT status
-  const time_t now = time(NULL);
-  tick_handler(localtime(&now), MINUTE_UNIT | DAY_UNIT);
-  bt_handler(connection_service_peek_pebble_app_connection());
 }
 
 static void main_window_unload(
