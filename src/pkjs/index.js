@@ -103,8 +103,8 @@ function calculateStepsGoal(settings) {
 Pebble.addEventListener('showConfiguration', () => {
   clay.meta.activeWatchInfo = watch;
   // The watch must be able to save and apply these settings before Clay offers them.
-  clay.meta.userData.followPebbleAvailable = ['THEME_MIXED', 'LIGHT_THEME', 'DARK_THEME'].every(
-    (key) => Number.isInteger(messageKeys[key])
+  clay.meta.userData.diurnalAvailable = ['THEME_MIXED', 'LIGHT_THEME', 'DARK_THEME'].every((key) =>
+    Number.isInteger(messageKeys[key])
   );
   Pebble.openURL(clay.generateUrl());
 });
@@ -473,12 +473,12 @@ function subscribeToTemperatureUnit() {
 function configureClayThemes() {
   var clayConfig = this;
 
-  if (!clayConfig.meta.userData.followPebbleAvailable) {
+  if (!clayConfig.meta.userData.diurnalAvailable) {
     clayConfig.on(clayConfig.EVENTS.BEFORE_BUILD, function () {
       clayConfig.config.forEach(function (section) {
         if (section.type === 'section') {
           section.items = section.items.filter(function (item) {
-            return item.group !== 'followPebble';
+            return item.group !== 'diurnal';
           });
         }
       });
@@ -487,13 +487,13 @@ function configureClayThemes() {
   }
 
   clayConfig.on(clayConfig.EVENTS.AFTER_BUILD, function () {
-    var followPebble = clayConfig.getItemByMessageKey('THEME_MIXED');
+    var diurnal = clayConfig.getItemByMessageKey('THEME_MIXED');
     var fixedTheme = clayConfig.getItemByMessageKey('THEME');
     var lightTheme = clayConfig.getItemByMessageKey('LIGHT_THEME');
     var darkTheme = clayConfig.getItemByMessageKey('DARK_THEME');
 
     function updateVisibility() {
-      if (followPebble.get()) {
+      if (diurnal.get()) {
         fixedTheme.hide();
         if (lightTheme) lightTheme.show();
         if (darkTheme) darkTheme.show();
@@ -504,7 +504,7 @@ function configureClayThemes() {
       }
     }
 
-    followPebble.on('change', updateVisibility);
+    diurnal.on('change', updateVisibility);
     updateVisibility();
   });
 }

@@ -228,7 +228,7 @@ function buildThemeControls(configuration, displayCapability) {
 
   const themeItems = config
     .flatMap(({ items }) => items || [])
-    .filter((item) => item.messageKey === 'THEME' || item.group === 'followPebble');
+    .filter((item) => item.messageKey === 'THEME' || item.group === 'diurnal');
   for (const item of themeItems) {
     if (item.capabilities && !item.capabilities.includes(displayCapability)) continue;
     assert.equal(controls.has(item.messageKey), false, 'Duplicate Clay item ' + item.messageKey);
@@ -264,7 +264,7 @@ for (const [label, messageKeyOverrides] of [
     harness.emit('showConfiguration');
 
     const [configuration] = harness.configurations;
-    assert.equal(configuration.meta.userData.followPebbleAvailable, false);
+    assert.equal(configuration.meta.userData.diurnalAvailable, false);
     const controls = buildThemeControls(configuration, 'COLOR');
     assert.deepEqual([...controls.keys()], ['THEME']);
     assert.equal(controls.get('THEME').visible, true);
@@ -285,7 +285,7 @@ for (const [platform, displayCapability, minor] of [
     harness.emit('showConfiguration');
 
     const [configuration] = harness.configurations;
-    assert.equal(configuration.meta.userData.followPebbleAvailable, true);
+    assert.equal(configuration.meta.userData.diurnalAvailable, true);
     const controls = buildThemeControls(configuration, displayCapability);
     const visible = () => [...controls].filter(([, item]) => item.visible).map(([key]) => key);
     const pickers = displayCapability === 'COLOR' ? ['LIGHT_THEME', 'DARK_THEME'] : [];

@@ -9,7 +9,7 @@
       },
       {
         "type": "toggle",
-        "group": "followPebble",
+        "group": "diurnal",
         "messageKey": "THEME_MIXED",
         "label": "Sunrise / Sunset",
         "description": "Switch to Light at Sunrise, Dark at Sunset",
@@ -17,7 +17,7 @@
       },
       {
         "type": "select",
-        "group": "followPebble",
+        "group": "diurnal",
         "capabilities": ["COLOR"],
         "messageKey": "LIGHT_THEME",
         "serializeValueAs": "integer",
@@ -30,7 +30,7 @@
       },
       {
         "type": "select",
-        "group": "followPebble",
+        "group": "diurnal",
         "capabilities": ["COLOR"],
         "messageKey": "DARK_THEME",
         "serializeValueAs": "integer",
