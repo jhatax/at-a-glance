@@ -50,18 +50,25 @@ fi
     uv run --locked yang --style=.style.yapf -i "$snapshot/"${^py_files[@]}
   fi
 
+  if (( ${#sh_files} ) || ( ${#py_files} )); then
+    npm run test:harness
+  fi
+
+  if (( ${#py_files} )); then
+    uv run --locked yang --style=.style.yapf -i "$snapshot/"${^py_files[@]}
+  fi
+
   if (( ${#c_files} )); then
     clang-format --style="file:$snapshot/.clang-format" -i "$snapshot/"${^c_files[@]}
+    npm run test:native -- --matrix commit
   fi
 
   if (( ${#js_files} )); then
     npx --no-install prettier --write "$snapshot/"${^js_files[@]}
+    npm run test:js
   fi
 
   npm run docs:check
-  npm run test:harness
-  npm run test:native -- --matrix commit
-  npm run test:js
 )
 
 # Apply only the formatting changes to the real index.
