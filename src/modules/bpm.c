@@ -51,9 +51,6 @@ static const BpmPalette c_light_bpm_palette = {
 
 static void bpm_update_palette(const ColorPalette* palette);
 static GColor calculate_bpm_color(int bpm);
-static void bpm_icon_update_proc(
-    Layer* layer,
-    GContext* ctx);
 static void bpm_module_oneshot_clear_bpm();
 
 static void bpm_update_palette(
@@ -101,7 +98,7 @@ static void bpm_icon_update_proc(
     return;
   }
 
-  GRect bounds = layer_get_bounds(layer);
+  const GRect bounds = layer_get_bounds(layer);
 
   graphics_context_set_fill_color(ctx, s_bpm_palette.background);
   graphics_fill_rect(ctx, bounds, 0, GCornerNone);

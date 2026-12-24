@@ -213,7 +213,7 @@ void bpm_module_refresh(
     const ColorPalette* palette) {}
 void steps_module_refresh(
     const ColorPalette* palette,
-    uint16_t steps_goal) {}
+    int16_t steps_goal) {}
 #endif
 
 static void apply_climate_case_event(

@@ -52,15 +52,9 @@ static const StepsPalette c_light_steps_palette = {
 
 static void steps_update_palette(const ColorPalette* palette);
 static GColor calculate_steps_color(int steps);
-static void steps_icon_update_proc(
-    Layer* layer,
-    GContext* ctx);
-static void steps_progress_update_proc(
-    Layer* layer,
-    GContext* ctx);
 static void apply_steps_value(
-    int steps,
-    bool is_available);
+    const int steps,
+    const bool is_available);
 static void steps_module_oneshot_clear_steps();
 
 static void steps_update_palette(
@@ -111,7 +105,7 @@ static void steps_icon_update_proc(
     return;
   }
 
-  GRect bounds = layer_get_bounds(layer);
+  const GRect bounds = layer_get_bounds(layer);
 
   // Bitmap can be optional; text is primary information source
   if (s_steps_bitmap) {
@@ -142,20 +136,18 @@ static void steps_progress_update_proc(
     return;
   }
 
-  GRect bounds = layer_get_bounds(layer);
+  const GRect bounds = layer_get_bounds(layer);
   // Testing the situation with the stroke width
   // Is the x,y the bottom of the stroke, center?
   // It's definitely not the top!
-  GPoint pt1 = bounds.origin;
+  const GPoint pt1 = bounds.origin;
+
+  // Set a faint-track using the outofrange text color
+  graphics_context_set_fill_color(ctx, s_steps_palette.outofrange);
+  graphics_fill_rect(ctx, bounds, 0, GCornerNone);
 
   if (s_steps_is_available) {
     // Set the fill color to fill the track with the background
-    // Set the stroke color to be the steps color to outline the track
-    // This is particularly important for monochrome displays
-    graphics_context_set_stroke_color(ctx, s_steps_color);
-    graphics_context_set_fill_color(ctx, s_steps_palette.background);
-    graphics_fill_rect(ctx, bounds, 0, GCornerNone);
-    graphics_draw_rect(ctx, bounds);
     // The text and progress bar need to be the same color. There might not be a steps icon.
     graphics_context_set_fill_color(ctx, s_steps_color);
     // We need to calculate the % that should be filled, i.e. x of the second point
@@ -178,8 +170,8 @@ static void steps_progress_update_proc(
 }
 
 static void apply_steps_value(
-    int steps,
-    bool is_available) {
+    const int steps,
+    const bool is_available) {
   if (!MODULE_PALETTE_LOADED(s_steps_palette)) {
     return;
   }
@@ -192,12 +184,11 @@ static void apply_steps_value(
 
   // Do not render the text in the same color as the icon
   // except when the text is available vs. unavailable
-  GColor text_color = s_steps_palette.normal;
+  const GColor text_color = (is_available) ? s_steps_palette.normal : s_steps_palette.outofrange;
   if (is_available) {
     snprintf(s_steps_buffer, MAX_STR_LEN, "%d", steps);
   } else {
     snprintf(s_steps_buffer, MAX_STR_LEN, "%s", WATCHFACE_OUTOFRANGE_TEXT);
-    text_color = s_steps_palette.outofrange;
   }
 
   substratum_renderer_update_text_layers(
@@ -324,7 +315,7 @@ void steps_module_destroy() {
 
 void steps_module_refresh(
     const ColorPalette* palette,
-    uint16_t steps_goal) {
+    int16_t steps_goal) {
   if (!palette) {
     return;
   }
@@ -332,7 +323,7 @@ void steps_module_refresh(
   s_steps_goal = steps_goal;
   s_steps_threshold = HELPER_ROUND_UP((steps_goal * STEPS_APPROACHING_GOAL_PERCENT), 100);
   steps_update_palette(palette);
-  int steps = STEPS_INVALID;
+  int steps_walked = STEPS_INVALID;
   bool is_available = false;
 
   // Store the current total sum first
@@ -343,20 +334,20 @@ void steps_module_refresh(
     HealthValue health_steps = health_service_sum_today(HealthMetricStepCount);
     is_available = STEPS_GOAL_VALID(health_steps);
     if (is_available) {
-      steps = (int)health_steps;
+      steps_walked = (int)health_steps;
     }
   }
 
   // If there is a one-shot steps value, overwrite the retrieved sum of steps
   if (s_oneshot_steps_is_set) {
     if (STEPS_GOAL_VALID(s_oneshot_steps)) {
-      steps = s_oneshot_steps;
+      steps_walked = s_oneshot_steps;
       is_available = true;
     }
     steps_module_oneshot_clear_steps();
   }
 
-  apply_steps_value(steps, is_available);
+  apply_steps_value(steps_walked, is_available);
 }
 
 void steps_module_oneshot_set_steps(

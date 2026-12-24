@@ -106,12 +106,12 @@ static void bt_icon_draw(
     return;
   }
 
-  GRect bounds = layer_get_bounds(layer);
-  GColor background = s_watchface_palette->background;
+  const GRect bounds = layer_get_bounds(layer);
+  const GColor background = s_watchface_palette->background;
   graphics_context_set_fill_color(ctx, background);
   graphics_fill_rect(ctx, bounds, 0, GCornerNone);
 
-  GColor icon_color = s_watchface_palette->outofrange_text;
+  const GColor icon_color = s_watchface_palette->outofrange_text;
   if (!HELPER_COLOR_EQUAL(s_bt_bitmap_color, icon_color) &&
       helper_replace_color_in_bitmap(s_bt_icon, s_bt_bitmap_color, icon_color)) {
     s_bt_bitmap_color = icon_color;

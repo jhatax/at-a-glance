@@ -82,9 +82,6 @@ static GColor calculate_battery_color(
 static void battery_track_update_proc(
     Layer* layer,
     GContext* ctx);
-static void battery_bolt_update_proc(
-    Layer* layer,
-    GContext* ctx);
 
 #ifdef PBL_ROUND
 static const int16_t PIE_SLICE = HELPER_SCALE_ROUND(BATTERY_TRACK_MAXDIM_PERCENT, 180, 100);
@@ -99,7 +96,7 @@ static void update_round_vertical_track_fill(
   uint16_t top = DEGREE_OFFSET;
   // Erase the battery background so that the latest percent is displayed
   graphics_context_set_fill_color(ctx, s_battery_palette.track);
-  GRect battery_track = layer_get_bounds(layer);
+  const GRect battery_track = layer_get_bounds(layer);
   graphics_fill_radial(
       ctx,
       battery_track,
@@ -163,7 +160,7 @@ static void battery_bolt_update_proc(
   if (!layer || !ctx || !MODULE_PALETTE_LOADED(s_battery_palette)) {
     return;
   }
-  GRect bounds = layer_get_bounds(layer);
+  const GRect bounds = layer_get_bounds(layer);
   substratum_renderer_draw_filled_bolt(
       ctx,
       &bounds,

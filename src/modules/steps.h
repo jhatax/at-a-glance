@@ -14,7 +14,7 @@ bool steps_module_create(
 void steps_module_destroy();
 void steps_module_refresh(
     const ColorPalette* palette,
-    uint16_t steps_goal);
+    int16_t steps_goal);
 
 void steps_module_oneshot_set_steps(int steps);
 #endif

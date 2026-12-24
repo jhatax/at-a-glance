@@ -191,7 +191,7 @@ static const ColorPalette w_on_b_palette = {
     .time_text = GColorWhite,
     .date_text = GColorWhite,
     .primary_text = GColorWhite,
-    .outofrange_text = GColorLightGray,
+    .outofrange_text = GColorDarkGray,
 };
 
 static const ColorPalette b_on_w_palette = {
@@ -200,7 +200,7 @@ static const ColorPalette b_on_w_palette = {
     .time_text = GColorBlack,
     .date_text = GColorBlack,
     .primary_text = GColorBlack,
-    .outofrange_text = GColorDarkGray,
+    .outofrange_text = GColorLightGray,
 };
 
 // API Contract: If style is a valid value, the palette will always be non-NULL
