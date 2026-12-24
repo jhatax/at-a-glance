@@ -59,7 +59,7 @@ typedef struct {
   uint16_t steps_goal;
 #endif
   bool emulate_mono;
-  FontsPreference typography;
+  FontsPreference fonts;
   ScheduleType schedule_type;
 } PersistedSettings;
 
