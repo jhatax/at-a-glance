@@ -2,7 +2,7 @@
 set -e
 
 # Read staged versions and formatter configuration from a private checkout.
-staged_paths=$(git diff --cached --name-only -z)
+staged_paths=$(git diff --cached --name-only --no-renames -z)
 [[ -n "$staged_paths" ]] || exit 0
 
 repo_git_dir=$(git rev-parse --absolute-git-dir)
@@ -16,7 +16,13 @@ GIT_INDEX_FILE="$snapshot_index" git read-tree "$staged_tree"
 GIT_INDEX_FILE="$snapshot_index" git checkout-index --all --prefix="$snapshot/"
 
 local -a staged_files
+run_harness_tests=0
 for staged_file in "${(@0)staged_paths}"; do
+  case "$staged_file" in
+    *.py | *.sh | *.zsh | .githooks/pre-commit | .githooks/pre-push)
+      run_harness_tests=1
+      ;;
+  esac
   if [[ -f "$snapshot/$staged_file" && ! -L "$snapshot/$staged_file" ]]; then
     staged_files+=("$staged_file")
   fi
@@ -50,12 +56,8 @@ fi
     uv run --locked yang --style=.style.yapf -i "$snapshot/"${^py_files[@]}
   fi
 
-  if (( ${#sh_files} ) || ( ${#py_files} )); then
+  if (( run_harness_tests )); then
     npm run test:harness
-  fi
-
-  if (( ${#py_files} )); then
-    uv run --locked yang --style=.style.yapf -i "$snapshot/"${^py_files[@]}
   fi
 
   if (( ${#c_files} )); then

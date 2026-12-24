@@ -84,13 +84,6 @@ flowchart TD
 
 Arrows show primary reading paths. Use a page's `Adjacent` and `Read Next` sections to find related material.
 
-## Supplemental reading
-
-- [Before we build a feature](../LessonsLearned/BeforeWeBuild.md) guides the feature conversation before source discovery.
-- [Collaboration retrospective](../LessonsLearned/CollaborationRetrospective.md) records the team's agreements on scope, review, and evidence.
-- [Promise request chaining](../LessonsLearned/PromiseRequestChaining.md) shows how the weather poller waited for delivery before starting the next operation.
-- [Python lessons from the QA harness](../LessonsLearned/PythonQAHarness.md) follows one battery step through parsing, execution, and reporting.
-
 ## Emergent Properties
 
 These topics stay within those canonical documents:

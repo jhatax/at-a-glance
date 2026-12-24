@@ -84,8 +84,8 @@ Use the [Native C guide](../tests/native/README.md) for focused runs and the ful
 
 **Commit support**
 
-- Pre-commit formats a private snapshot of the staged tree. It checks Markdown and runs Python, native C, and JS tests from that snapshot, so partially staged files are checked as they will be committed. If every check passes, the hook applies the formatting patch to the index and leaves your working files intact. [Staged snapshot decision](RAID_LOG.md#pre-commit-validates-the-staged-snapshot)
-- Pre-push runs `npm test` and then a clean build with `./aag-build-qa.sh --bc`. The `visual-refresh` plan in `npm test` wipes saved emulator state. Put the repository on `PATH` for the push, as you would when running `npm test` directly. [Full test prerequisites](Validation.md#before-running-npm-test)
+- Pre-commit formats a private snapshot of the staged tree and checks Markdown. Python or shell changes trigger the harness tests, C changes trigger the native tests, and JavaScript or configuration changes trigger the JS tests. If every check passes, the hook applies the formatting patch to the index and leaves your working files intact. [Staged snapshot decision](RAID_LOG.md#pre-commit-validates-the-staged-snapshot)
+- Pre-push runs the full `npm test` sequence and then a clean build with `./aag-build-qa.sh --build-clean`. The hook adds the repository to `PATH` for the test sequence. The `visual-refresh` plan wipes saved emulator state. [Full test prerequisites](Validation.md#before-running-npm-test)
 
 ## Read Next
 
@@ -93,4 +93,3 @@ Use the [Native C guide](../tests/native/README.md) for focused runs and the ful
 - [Settings and Configuration](SettingsandConfiguration.md) for settings and message contracts.
 - [Native C tests](../tests/native/README.md) and [JS tests](../tests/js/README.md) for running, debugging, and adding cases.
 - [QA README](../qa/README.md) for emulator plans and run evidence.
-- [Collaboration retrospective](../LessonsLearned/CollaborationRetrospective.md) for the team's agreements on review, evidence, and scope.

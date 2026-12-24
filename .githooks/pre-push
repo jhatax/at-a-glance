@@ -5,7 +5,7 @@ repo_root="$(git rev-parse --show-toplevel)"
 cd "${repo_root}"
 
 echo "Running all unit and visual validation tests before push."
-npm test
+PATH="$repo_root:$PATH" npm test
 
 echo "Building the watchface before push."
-./aag-build-qa.sh --bc
+./aag-build-qa.sh --build-clean

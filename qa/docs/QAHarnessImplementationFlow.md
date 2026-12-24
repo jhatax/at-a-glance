@@ -92,4 +92,3 @@ Compile the Python harness, check shell syntax, and run `npm run test:harness` a
 ## Read Next
 
 - [Watchface Implementation Flow](../../docs/WatchfaceImplementationFlow.md) to follow an AppMessage from the C inbox to the display.
-- [Python lessons from the QA harness](../../LessonsLearned/PythonQAHarness.md) to follow a battery step from plan to report.

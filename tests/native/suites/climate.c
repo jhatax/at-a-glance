@@ -275,6 +275,29 @@ void test_climate__celsius_display_rounding(
   cl_assert_equal_s("20°C", temperature_layers[0].text);
 }
 
+void test_climate__rejects_weather_code_that_would_wrap_to_clear(
+    void) {
+  Layer root = {0};
+  char font_token = 0;
+  cl_assert(climate_module_create(&root, &temperature_text, NULL, &font_token));
+
+  const ColorPalette palette = {.background = GColorBlack, .primary_text = GColorWhite};
+  ClimateUpdate weather = {
+      .received = true,
+      .complete = true,
+      .celsius_tenths = 194,
+      .weather_condition = 0,
+      .is_day = 1};
+  climate_module_update_climate(&weather);
+  climate_module_refresh_climate(&palette, TEMP_UNIT_C);
+  cl_assert_equal_s("19°C", temperature_layers[0].text);
+
+  weather.weather_condition = 256;
+  climate_module_update_climate(&weather);
+  climate_module_refresh_climate(&palette, TEMP_UNIT_C);
+  cl_assert_equal_s("---°C", temperature_layers[0].text);
+}
+
 void test_climate__theme_only_save_uses_stored_night(
     void) {
   WatchfaceSettings settings = {.theme = THEME_B_ON_W, .temp_unit = TEMP_UNIT_F};

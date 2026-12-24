@@ -27,7 +27,7 @@ static const int8_t CLIMATE_CONDITION_MAX = 99;
 
 // This macro should reside here where the condition ranges is defined vs. in climate.c
 #define CLIMATE_CONDITION_IS_VALID(cond) \
-  (HELPER_VALUE_IN_RANGE((int8_t)(cond), CLIMATE_CONDITION_MIN, CLIMATE_CONDITION_MAX))
+  (HELPER_VALUE_IN_RANGE((cond), CLIMATE_CONDITION_MIN, CLIMATE_CONDITION_MAX))
 
 // Initialize static variables to known starting state values
 static Layer* s_climate_icon_layer = NULL;

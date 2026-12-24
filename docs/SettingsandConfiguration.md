@@ -70,8 +70,6 @@ One Promise queue orders startup `SYNC`, Clay saves, and companion updates. Plug
 
 PKJS remembers climate, location, and unit values it delivered successfully. A later identical update is still eligible after a failed send. When a callback has no fields to send, the queue advances immediately.
 
-See [Promise request chaining](../LessonsLearned/PromiseRequestChaining.md) for a worked example of when a Promise chain advances.
-
 ## Weather Scheduling and Delivery
 
 ### Startup synchronization

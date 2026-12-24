@@ -153,6 +153,27 @@ void test_runtime__climate_completeness(
   }
 }
 
+void test_runtime__climate_values_reach_dispatch_without_narrowing(
+    void) {
+  test_watchface_reset();
+  WatchfaceSettings settings = default_settings();
+  const WatchfaceDataMask fields =
+      WATCHFACE_DATA_TEMPERATURE | WATCHFACE_DATA_WEATHER_CONDITION | WATCHFACE_DATA_IS_DAY;
+  WatchfaceEventData data = {
+      .received = fields,
+      .parsed = fields,
+      .temperature_celsius_tenths = 194,
+      .weather_condition = 256,
+      .is_day = 257};
+
+  watchface_apply_received_data(&data, &settings);
+
+  cl_assert_equal_i(WF_SLOT_BIT(SLOT_CLIMATE), test_watchface.updates);
+  cl_assert(test_watchface.data.current_climate.complete);
+  cl_assert_equal_i(256, test_watchface.data.current_climate.weather_condition);
+  cl_assert_equal_i(257, test_watchface.data.current_climate.is_day);
+}
+
 void test_runtime__service_dispatch(
     void) {
   const struct {
