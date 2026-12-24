@@ -20,6 +20,7 @@ static const int16_t STEPS_GOAL_MIN = 1;
 static const int16_t STEPS_GOAL_DEFAULT = 10000;
 static const int16_t STEPS_GOAL_MAX = 32000;
 
+/*
 static const ScheduleType SCHED_DIURNAL = 0;
 static const ScheduleType SCHED_PEBBLE = 1;
 static const ScheduleType SCHED_DEFAULT = SCHED_DIURNAL;
@@ -27,6 +28,7 @@ static const ScheduleType SCHED_DEFAULT = SCHED_DIURNAL;
 static const FontsPreference FONTS_CUSTOM = 0;
 static const FontsPreference FONTS_SYSTEM = 1;
 static const FontsPreference FONTS_DEFAULT = FONTS_CUSTOM;
+ */
 
 #define TEMP_UNIT_VALID(value) (HELPER_VALUE_IN_RANGE((value), TEMP_UNIT_F, TEMP_UNIT_C))
 #define BATTERY_ORIENTATION_VALID(value) \
